@@ -47,6 +47,7 @@ export interface Enemy {
   minion: boolean;
   /** currently airborne (rolling dice pass under) */
   flying: boolean;
+  elite: boolean;
 }
 
 export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
@@ -140,6 +141,7 @@ export type GameEvent =
   | { t: 'bosskill'; kind: EnemyKind }
   | { t: 'enrage' }
   | { t: 'overtime' }
+  | { t: 'elite'; id: number }
   | { t: 'gold'; amount: number }
   | { t: 'gameover' }
   | { t: 'victory' };
@@ -173,7 +175,7 @@ export class Game {
   waveTime = 0;
   waveBreak = 0;
   waveDur = 0;
-  spawnQueue: { t: number; kind: EnemyKind; x: number }[] = [];
+  spawnQueue: { t: number; kind: EnemyKind; x: number; elite?: boolean }[] = [];
   bossAlive = false;
 
   wallHp: number;
@@ -256,7 +258,7 @@ export class Game {
     const dur = Math.min(6 + w * 0.5, 18);
     this.waveDur = dur;
     const pool = (Object.values(ENEMIES) as EnemyDef[]).filter((d) => d.weight > 0 && d.fromWave <= w);
-    const q: { t: number; kind: EnemyKind; x: number }[] = [];
+    const q: { t: number; kind: EnemyKind; x: number; elite?: boolean }[] = [];
     let n = 0;
     // Spawn in clusters for more interesting aiming.
     while (n < count) {
@@ -273,6 +275,11 @@ export class Game {
       }
     }
     if (boss) q.push({ t: 1.5, kind: boss, x: 0 });
+    // elites: tough, glowing, drop a treasure chest
+    else if (w >= 6 && this.rng.chance(0.12 + w * 0.006)) {
+      const kinds = pool.filter((d) => d.kind !== 'archer').map((d) => d.kind);
+      q.push({ t: this.rng.range(dur * 0.3, dur * 0.8), kind: this.rng.pick(kinds), x: this.rng.range(-5, 5), elite: true });
+    }
     q.sort((a, b) => a.t - b.t);
     this.spawnQueue = q;
     this.emit({ t: 'wave', wave: w, boss });
@@ -312,10 +319,20 @@ export class Game {
       phase: kind === 'boss_dragon' ? 0 : this.rng.range(0, Math.PI * 2),
       minion,
       flying: !!def.flying,
+      elite: false,
     };
     if (def.boss) this.bossAlive = true;
     this.enemies.push(e);
     return e;
+  }
+
+  private makeElite(e: Enemy) {
+    e.elite = true;
+    e.maxHp = e.hp = e.hp * 7;
+    e.radius *= 1.3;
+    e.speed *= 0.85;
+    e.dps *= 2;
+    this.emit({ t: 'elite', id: e.id });
   }
 
   // ───────────────────────────── throwing ─────────────────────────────
@@ -460,8 +477,9 @@ export class Game {
     this.kills++;
     const s = this.stats;
     const w = this.wave;
-    const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat);
-    const xp = e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul;
+    const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat) * (e.elite ? 3 : 1);
+    const xp = e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul * (e.elite ? 3 : 1);
+    if (e.elite) this.pendingChests++;
     this.gold += gold;
     this.gainXp(xp);
     this.emit({ t: 'kill', id: e.id, x: e.x, y: e.y, z: e.z, kind: e.kind, gold, xp, color: e.def.color, boss: !!e.def.boss });
@@ -943,6 +961,7 @@ export class Game {
         if (o !== e && o.alive && Math.abs(o.x - e.x) < 2 && Math.abs(o.z - e.z) < 3) score += 1;
       }
       if (e.def.boss) score += 3;
+      if (e.elite) score += 2;
       if (e.kind === 'shaman' || e.kind === 'archer') score += 2;
       if (score > bestScore) {
         bestScore = score;
@@ -968,7 +987,8 @@ export class Game {
       this.waveTime += dt;
       while (this.spawnQueue.length && this.spawnQueue[0].t <= this.waveTime) {
         const sp = this.spawnQueue.shift()!;
-        this.spawnEnemy(sp.kind, sp.x);
+        const e = this.spawnEnemy(sp.kind, sp.x);
+        if (sp.elite) this.makeElite(e);
       }
       // anti-stall: a wave that drags on far past its spawn window lets the next one in
       if (this.spawnQueue.length === 0 && this.enemies.length > 0 && this.waveTime > this.waveDur + 35 && this.wave < FINAL_WAVE) {

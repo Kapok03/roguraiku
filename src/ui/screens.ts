@@ -187,7 +187,7 @@ function codexTab(save: SaveData): string {
   const groups: [string, CardDef[]][] = [
     ['スキル（枠を使う・最大Lv5）', CARDS.filter((c) => c.kind === 'skill')],
     ['強化カード', CARDS.filter((c) => c.kind === 'stat')],
-    ['進化（スキルLv5＋対応カードでボス宝箱に出現）', CARDS.filter((c) => c.kind === 'evo')],
+    ['進化（スキルLv5＋対応カードで宝箱に出現）', CARDS.filter((c) => c.kind === 'evo')],
   ];
   const evoInfo = CARDS.filter((c) => c.kind === 'evo')
     .map((c) => `<div style="font-size:11px;color:var(--muted);margin:2px 4px">${c.name} ＝ ${CARD_MAP[c.evo!.skill].name} Lv5 ＋ ${CARD_MAP[c.evo!.partner].name}</div>`)
@@ -229,7 +229,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
   <div class="wrap lv-wrap">
     <div class="lv-title ${offer.chest ? 'chest' : ''}">
       <h2>${offer.chest ? '宝箱！' : 'LEVEL UP!'}</h2>
-      <p>${offer.chest ? 'ボス撃破報酬：強力なカードを1枚' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
+      <p>${offer.chest ? '撃破報酬：強力なカードを1枚（進化の可能性あり）' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
     </div>
     <div class="cards">${cards}</div>
     <div class="lv-actions">

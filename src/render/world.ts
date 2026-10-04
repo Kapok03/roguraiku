@@ -100,6 +100,7 @@ export class World {
   private freezeColor = new THREE.Color(0x4cc9f0);
   private poisonColor = new THREE.Color(0x70e000);
   private flashColor = new THREE.Color(0xffffff);
+  private eliteColor = new THREE.Color(0xffb703);
   private tmpColor = new THREE.Color();
 
   constructor(private container: HTMLElement, textRoot: HTMLElement) {
@@ -509,6 +510,9 @@ export class World {
       if (k >= 1) {
         this.scene.remove(v.model.root);
         for (const m of v.model.mats) m.dispose();
+        v.model.root.traverse((o) => {
+          if (o.userData.ownMat) ((o as THREE.Mesh).material as THREE.Material).dispose();
+        });
         this.enemyViews.delete(id);
       }
     }
@@ -580,6 +584,19 @@ export class World {
   private createEnemyView(e: Enemy): EnemyView {
     const model = buildEnemy(e.kind, e.def.color);
     const s = e.def.boss ? 1.5 : (e.radius / 0.5) * 1.25;
+    if (e.elite) {
+      const crown = new THREE.Mesh(sharedGeo.cone, new THREE.MeshBasicMaterial({ color: 0xffd60a }));
+      crown.userData.ownMat = true;
+      crown.scale.set(0.35, 0.4, 0.35);
+      crown.rotation.x = Math.PI;
+      crown.position.y = model.height + 0.5;
+      model.root.add(crown);
+      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffb703, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 }));
+      aura.userData.ownMat = true;
+      aura.scale.setScalar(model.height * 1.8);
+      aura.position.y = model.height * 0.5;
+      model.root.add(aura);
+    }
     model.root.userData.baseScale = s;
     model.root.scale.setScalar(s);
     model.root.position.set(e.x, e.y, e.z);
@@ -641,6 +658,9 @@ export class World {
     } else if (e.poison > 0) {
       em = this.poisonColor;
       amt = 0.25 + Math.sin(t * 8) * 0.12;
+    } else if (e.elite) {
+      em = this.eliteColor;
+      amt = 0.3 + Math.sin(t * 5) * 0.1;
     }
     for (const mat of m.mats) {
       if (em) mat.emissive.copy(em).multiplyScalar(amt);
@@ -649,7 +669,7 @@ export class World {
     if (e.poison > 0 && Math.random() < 0.05) this.particles.spawn(e.x, 1, e.z, 0x70e000, 1, 0.5, 0.15, 0.6, -1, 1);
 
     // hp bar
-    const show = !e.def.boss && e.hp < e.maxHp;
+    const show = !e.def.boss && (e.hp < e.maxHp || e.elite);
     v.hpBg.visible = v.hpFill.visible = show;
     if (show) {
       const h = m.height * root.userData.baseScale + 0.35 + y;

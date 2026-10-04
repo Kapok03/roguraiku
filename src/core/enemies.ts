@@ -117,5 +117,5 @@ export function threatGold(threat: number): number {
 
 /** coins per kill multiplier by wave */
 export function goldScale(wave: number): number {
-  return 0.4 * (1 + 0.06 * (wave - 1));
+  return 0.34 * (1 + 0.06 * (wave - 1));
 }

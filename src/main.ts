@@ -511,6 +511,9 @@ class App {
       case 'bosskill':
         this.hud.bannerShow('BOSS 撃破！', '宝箱を獲得', false);
         break;
+      case 'elite':
+        this.hud.bannerShow('精鋭出現！', '倒すと宝箱を落とす', false);
+        break;
       case 'overtime':
         this.hud.bannerShow('増援接近！', '時間切れ — 次のウェーブが押し寄せる', true);
         break;
