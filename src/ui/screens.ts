@@ -1,4 +1,4 @@
-import { CARDS, CARD_MAP, RARITY_LABEL, type CardDef } from '../core/cards';
+import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
 import { ENEMIES, FINAL_WAVE, threatGold, threatHp } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
@@ -76,7 +76,7 @@ function playTab(save: SaveData): string {
   const di = unlockedDice.findIndex((d) => d.id === dice.id);
   const maxThreat = save.maxThreatCleared + 1;
   const t = Math.min(save.selectedThreat, maxThreat);
-  const best = save.bestWaveByThreat[t] ?? 0;
+  const best = Math.max(save.bestWaveByThreat[t] ?? 0, t === 0 ? save.bestWave : 0);
   const next = WAVE_MILESTONES.find((m) => !save.milestones[`w${m.wave}`]);
   const col = '#' + dice.color.toString(16).padStart(6, '0');
   return `
@@ -106,7 +106,8 @@ function playTab(save: SaveData): string {
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
     <b style="color:var(--text)">遊び方</b><br>
     ・画面を<b style="color:var(--text)">上へスワイプ</b>（またはタップ）でサイコロを投擲。出目×攻撃力のダメージ！<br>
-    ・着弾したサイコロは奥へ転がり、敵をなぎ倒す。敵の少し<b style="color:var(--text)">手前</b>を狙うのがコツ。<br>
+    ・着弾したサイコロは奥へ転がり敵をなぎ倒す。群れの少し<b style="color:var(--text)">手前</b>に落とすと一網打尽！<br>
+    ・硬い敵やボスには<b style="color:var(--text)">直撃</b>を狙おう（ダメージ2倍）。<br>
     ・レベルアップで3択のカードを選んでビルドを作ろう。<br>
     ・倒れても<b style="color:var(--gold)">コイン</b>は持ち帰れる。強化と研究でどんどん先へ！
   </div>`;
@@ -209,12 +210,14 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
       const lv = (g.owned[id] ?? 0) + 1;
       const isNew = lv === 1 && c.kind !== 'util';
       const lvTxt = c.kind === 'util' ? '' : isNew ? '<span class="tag tag-new">NEW</span>' : `<span class="lv">Lv ${lv - 1} → ${lv}</span>`;
+      const hint = c.kind === 'util' || c.kind === 'evo' ? null : cardHint(id, g.owned, g.cfg.unlocked);
+      const hintTxt = hint === 'evo' ? '<span class="tag tag-hint-evo">進化素材</span>' : hint === 'synergy' ? '<span class="tag tag-hint">相性◎</span>' : '';
       return `
       <button class="lcard r-${c.rarity} ${banishMode && c.kind !== 'util' ? 'banishing' : ''}" data-card="${id}" style="animation-delay:${i * 0.06}s">
         <span class="rar" style="color:var(--${c.rarity})">${RARITY_LABEL[c.rarity]}</span>
         <div class="up-ico r-${c.rarity}">${icon(c.icon, 28)}</div>
         <div style="flex:1;min-width:0">
-          <div class="lname">${c.name}${KIND_TAG[c.kind]}${lvTxt}</div>
+          <div class="lname">${c.name}${KIND_TAG[c.kind]}${lvTxt}${hintTxt}</div>
           <div class="ldesc">${c.desc(lv)}</div>
         </div>
       </button>`;

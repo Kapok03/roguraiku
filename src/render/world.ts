@@ -4,6 +4,7 @@ import {
   FIELD_HALF_W, SPAWN_Z, THROW_ORIGIN, type Die, type Enemy, type Game, type GameEvent, type Projectile, type Zone,
 } from '../core/game';
 import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
+import { SK } from '../core/cards';
 import { FloatingText, Particles, Transients } from './fx';
 import {
   diceFaceTextures, fireTexture, grassTexture, groundTexture, radialTexture, ringTexture, rockTexture, skyTexture,
@@ -70,6 +71,8 @@ export class World {
   private wallMat!: THREE.MeshLambertMaterial;
   private torches: THREE.Mesh[] = [];
   private portal!: THREE.Mesh;
+  private thorns!: THREE.Group;
+  private thornZone!: THREE.Mesh;
 
   private aimGroup = new THREE.Group();
   private aimRings: THREE.Mesh[] = [];
@@ -284,6 +287,26 @@ export class World {
       this.scene.add(fl);
       this.torches.push(fl);
     }
+    // thorn field (visible with the thorns skill)
+    this.thorns = new THREE.Group();
+    const spikeMat = new THREE.MeshLambertMaterial({ color: 0x8d99ae, flatShading: true });
+    for (let i = 0; i < 70; i++) {
+      const sp = new THREE.Mesh(sharedGeo.cone, spikeMat);
+      sp.scale.set(0.25, 0.6 + Math.random() * 0.5, 0.25);
+      sp.position.set(-FIELD_HALF_W + Math.random() * FIELD_HALF_W * 2, 0.3, -0.6 - Math.random() * 1.6);
+      sp.rotation.set((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6);
+      this.thorns.add(sp);
+    }
+    this.thornZone = new THREE.Mesh(
+      new THREE.PlaneGeometry(FIELD_HALF_W * 2, 1),
+      new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: 0.12, depthWrite: false }),
+    );
+    this.thornZone.rotation.x = -Math.PI / 2;
+    this.thornZone.position.y = 0.03;
+    this.thorns.add(this.thornZone);
+    this.thorns.visible = false;
+    this.scene.add(this.thorns);
+
     // turrets (hidden until skill)
     for (const side of [-1, 1]) {
       const t = new THREE.Group();
@@ -340,7 +363,7 @@ export class World {
       if (!r.visible) continue;
       const off = (i - (n - 1) / 2) * spacing;
       r.position.set(tx + px * off, 0.06, tz + pz * off);
-      const s = (0.85 * size + 0.5) * 2 * (1 + Math.sin(this.time * 10) * 0.05);
+      const s = (0.75 * size + 0.5) * 2 * (1 + Math.sin(this.time * 10) * 0.05);
       r.scale.set(s, s, s);
     }
     (this.aimRings[0].material as THREE.MeshBasicMaterial).color.setHex(ok ? 0x9bf6ff : 0xff6b6b);
@@ -383,11 +406,11 @@ export class World {
     // keep the whole lane visible on tall phones and wide desktops
     const hfov = 62;
     let vfov = (2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hfov / 2)) / aspect) * 180) / Math.PI;
-    vfov = THREE.MathUtils.clamp(vfov, 46, 82);
-    this.camera.fov = vfov;
     const portrait = aspect < 0.8;
-    this.camBase.set(0, portrait ? 16 : 11.5, portrait ? 8.5 : 9);
-    this.camLook.set(0, 0, portrait ? -18 : -19);
+    vfov = portrait ? THREE.MathUtils.clamp(vfov, 46, 82) : 52;
+    this.camera.fov = vfov;
+    this.camBase.set(0, portrait ? 16 : 20, portrait ? 8.5 : 14);
+    this.camLook.set(0, 0, portrait ? -18 : -17);
     this.camera.updateProjectionMatrix();
   }
 
@@ -459,6 +482,13 @@ export class World {
 
   private sync(g: Game, dt: number) {
     for (const t of this.turretMeshes) t.visible = !!g.stats.skills.turret;
+    const tl = g.stats.skills.thorns ?? 0;
+    this.thorns.visible = tl > 0;
+    if (tl) {
+      const r = SK.thornsRange(tl);
+      this.thornZone.scale.set(1, r, 1);
+      this.thornZone.position.z = -r / 2;
+    }
 
     // enemies
     const seen = new Set<number>();
@@ -523,11 +553,13 @@ export class World {
       let o = this.projViews.get(p.id);
       if (!o) {
         o = this.createProjectile(p);
+        o.position.set(p.x, p.y, p.z);
         this.projViews.set(p.id, o);
       }
+      const prev = o.position.clone();
       o.position.set(p.x, p.y, p.z);
       if (p.kind === 'arrow') {
-        o.lookAt(0, 1.5, 1);
+        if (prev.distanceToSquared(o.position) > 1e-6) o.lookAt(o.position.clone().multiplyScalar(2).sub(prev));
       } else if (Math.random() < 0.6) {
         this.particles.spawn(p.x, p.y, p.z, Math.random() < 0.5 ? 0xff6d00 : 0xffd166, 1, 1, 0.3, 0.4, -2, 0.5);
       }
@@ -547,7 +579,7 @@ export class World {
 
   private createEnemyView(e: Enemy): EnemyView {
     const model = buildEnemy(e.kind, e.def.color);
-    const s = e.def.boss ? 1 : (e.radius / 0.5) * 1.25;
+    const s = e.def.boss ? 1.5 : (e.radius / 0.5) * 1.25;
     model.root.userData.baseScale = s;
     model.root.scale.setScalar(s);
     model.root.position.set(e.x, e.y, e.z);
@@ -576,10 +608,11 @@ export class World {
     const speed = e.speed * (1 - e.slow);
     const ph = t * (4 + speed * 2.5) + e.phase;
     let y = e.y;
-    if (e.def.flying) y += Math.sin(t * 3 + e.phase) * 0.25;
+    if (e.flying) y += Math.sin(t * 3 + e.phase) * 0.25;
+    else if (e.def.flying) y = Math.max(0, root.position.y - _dt * 3);
     else if (moving) y += Math.abs(Math.sin(ph)) * 0.12;
     root.position.y = y;
-    m.body.rotation.z = moving && !e.def.flying ? Math.sin(ph) * 0.08 : 0;
+    m.body.rotation.z = moving && !e.flying ? Math.sin(ph) * 0.08 : 0;
     // attacking lunge
     if (e.state === 'wall' || e.state === 'shoot') m.body.position.z = Math.max(0, Math.sin(t * 6 + e.phase)) * 0.25;
     else m.body.position.z = 0;
@@ -774,17 +807,17 @@ export class World {
       case 'land': {
         const s = e.size;
         this.particles.spawn(e.x, 0.1, e.z, 0xb08968, e.mini ? 3 : 8, 3, 0.16 * s, 0.45, 12, 2);
-        this.ring(e.x, e.z, 0.85 * s + 0.6, 0xffffff, 0.3);
+        this.ring(e.x, e.z, 0.75 * s + 0.6, 0xffffff, 0.3);
         if (!e.mini) {
           const cls = e.combo === 3 ? 'face face-triple' : e.combo === 2 ? 'face face-pair' : e.face === 6 ? 'face face-six' : e.face === 1 ? 'face face-one' : 'face';
-          this.texts.add(String(e.value), e.x, 1.6, e.z, cls, 0.7, 2.5, 1);
+          this.texts.add(String(e.value), e.x, 0.9, e.z + 0.6, cls, 0.6, 1.2, 0.75);
         }
         break;
       }
       case 'hit': {
         if (this.numbersEnabled) {
           const cls = e.big ? 'dmg dmg-big' : e.src === 'lightning' ? 'dmg dmg-bolt' : e.src === 'explosion' || e.src === 'shock' ? 'dmg dmg-boom' : 'dmg';
-          this.texts.add(fmt(e.dmg), e.x + (Math.random() - 0.5) * 0.6, e.y + 1.8, e.z, cls, 0.6, 2.6, e.big ? 1.15 : 0.85);
+          this.texts.add(fmt(e.dmg), e.x + (Math.random() - 0.5) * 0.8, e.y + 2.2, e.z, cls, 0.6, 2.6, e.big ? 1.15 : 0.85);
         }
         this.particles.spawn(e.x, e.y + 0.8, e.z, 0xffffff, 2, 3, 0.1, 0.25, 8, 2);
         break;
@@ -811,6 +844,9 @@ export class World {
         this.ring(e.x, e.z, e.r, 0xff70a6, 0.4, 0.5);
         this.particles.spawn(e.x, 0.3, e.z, 0xff70a6, 14, 7, 0.18, 0.5, 6, 2);
         this.addShake(0.2);
+        break;
+      case 'direct':
+        this.texts.add('直撃!', e.x, e.y + 2.6, e.z, 'direct', 0.6, 1.8, 0.9);
         break;
       case 'combo':
         this.texts.add(e.kind === 3 ? '3つ揃い!!' : 'ゾロ目!', e.x, 3.2, e.z, e.kind === 3 ? 'combo combo-3' : 'combo', 1.1, 1.6, 1);

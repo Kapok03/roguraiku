@@ -71,7 +71,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     fromWave: 999, weight: 0, heavy: true, boss: true, color: 0xb5452f, desc: '手下を呼び出す巨人。',
   },
   boss_dragon: {
-    kind: 'boss_dragon', name: '紅蓮のドラゴン', hp: 450, speed: 1.1, dps: 20, radius: 1.8, gold: 150, xp: 60,
+    kind: 'boss_dragon', name: '紅蓮のドラゴン', hp: 380, speed: 1.1, dps: 20, radius: 1.8, gold: 150, xp: 60,
     fromWave: 999, weight: 0, flying: true, boss: true, color: 0xd62828,
     desc: '飛行しながら火球を吐き、コウモリを呼ぶ。転がるダイスは届かない。',
   },
@@ -92,7 +92,7 @@ export const FINAL_WAVE = 30;
 /** Enemy HP multiplier by wave (before threat level). */
 export function hpScale(wave: number): number {
   const w = wave - 1;
-  return Math.pow(1.165, w) * (1 + 0.03 * w);
+  return Math.pow(1.165, w) * (1 + 0.03 * w) * (1 + 0.05 * Math.max(0, wave - 12));
 }
 
 export function dmgScale(wave: number): number {
@@ -109,7 +109,7 @@ export function waveEnemyCount(wave: number): number {
 
 /** threat (difficulty after first clear) multipliers */
 export function threatHp(threat: number): number {
-  return Math.pow(2, threat);
+  return 1 + 1.5 * threat + 0.5 * threat * threat;
 }
 export function threatGold(threat: number): number {
   return 1 + 0.35 * threat;

@@ -31,7 +31,7 @@ export class Hud {
   private hurtT = 0;
   private waveTotal = 1;
 
-  constructor(el: HTMLElement, onPause: () => void) {
+  constructor(el: HTMLElement, onPause: () => void, onSpeed: () => number) {
     this.el = el;
     el.innerHTML = `
       <div class="vignette"></div>
@@ -46,6 +46,7 @@ export class Hud {
         </div>
         <div class="hud-right">
           <button class="btn-icon" data-act="pause" aria-label="一時停止">${icon('pause', 20)}</button>
+          <button class="btn-icon speed" data-act="speed" aria-label="速度切替">×1</button>
           <div class="coins">${icon('coin', 14)}<span>0</span></div>
         </div>
       </div>
@@ -75,10 +76,18 @@ export class Hud {
     this.vignette = this.q('.vignette');
     this.tutorial = this.q('.tutorial');
     this.q('[data-act=pause]').addEventListener('click', onPause);
+    const sp = this.q('[data-act=speed]');
+    sp.addEventListener('click', () => {
+      sp.textContent = `×${onSpeed()}`;
+    });
   }
 
   show(on: boolean) {
     this.el.classList.toggle('on', on);
+  }
+
+  setSpeedLabel(v: number) {
+    this.q('[data-act=speed]').textContent = `×${v}`;
   }
 
   reset() {

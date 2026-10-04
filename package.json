@@ -9,7 +9,9 @@
     "preview": "vite preview --port=4173 --host=0.0.0.0",
     "lint": "tsc --noEmit",
     "sim": "tsx tools/balance.ts",
-    "sim:meta": "tsx tools/metaProgression.ts"
+    "sim:meta": "tsx tools/metaProgression.ts",
+    "sim:cards": "tsx tools/cards.ts",
+    "test": "tsx tools/smoke.ts"
   },
   "dependencies": {
     "three": "^0.186.1"

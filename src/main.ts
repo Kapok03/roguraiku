@@ -30,7 +30,6 @@ class App {
   private banishMode = false;
   private settingsReturn: Mode = 'hub';
   private throwsThisRun = 0;
-  private saveTimer = 0;
 
   // input state
   private drag: { id: number; sx: number; sy: number; t: number; moved: boolean } | null = null;
@@ -39,17 +38,27 @@ class App {
   constructor() {
     const gl = document.getElementById('gl')!;
     this.world = new World(gl, document.getElementById('ftxt')!);
-    this.hud = new Hud(document.getElementById('hud')!, () => this.pause());
+    this.hud = new Hud(
+      document.getElementById('hud')!,
+      () => this.pause(),
+      () => {
+        this.timeScale = this.timeScale >= 2 ? 1 : 2;
+        audio.play('click');
+        return this.timeScale;
+      },
+    );
     this.screens = document.getElementById('screens')!;
     this.applySettings();
     this.setupInput(gl);
     window.addEventListener('resize', () => this.world.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.mode === 'run') this.pause();
+      audio.suspend(document.hidden);
     });
     this.screens.addEventListener('click', (e) => this.onClick(e));
     this.screens.addEventListener('input', (e) => this.onInput(e));
     this.showHub();
+    this.creditPending();
     document.getElementById('loading')?.remove();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -217,6 +226,21 @@ class App {
     this.persist();
   }
 
+  /** the app was closed during a run last time → hand over that run's loot */
+  private creditPending() {
+    const p = this.save.pending;
+    if (!p) return;
+    const gold = Math.floor(p.gold);
+    this.save.coins += gold;
+    this.save.totalCoins += gold;
+    this.save.totalKills += p.kills;
+    this.save.bestWave = Math.max(this.save.bestWave, p.wave);
+    this.save.pending = null;
+    this.persist();
+    if (gold > 0) setTimeout(() => this.toast(`前回の出撃の戦利品 +${fmt(gold)} コイン`), 600);
+    this.refreshHub();
+  }
+
   // ───────────────────────────── run flow ─────────────────────────────
   startRun() {
     audio.init();
@@ -228,6 +252,7 @@ class App {
     this.world.menuMode = false;
     this.world.resize();
     this.hud.reset();
+    this.hud.setSpeedLabel(this.timeScale);
     this.hud.show(true);
     this.hud.setTutorial(!this.save.seenTutorial);
     this.screens.innerHTML = '';
@@ -288,6 +313,7 @@ class App {
     const g = this.game;
     if (!g) return;
     this.cancelDrag();
+    this.save.pending = null;
     const rew = applyRunResult(this.save, g, this.runTime);
     this.persist();
     this.mode = 'result';
@@ -418,7 +444,6 @@ class App {
       // music intensity follows pressure
       const pressure = Math.min(1, g.enemies.length / 25 + (1 - g.wallHp / g.stats.wallMaxHp) * 0.6);
       audio.setIntensity(0.25 + pressure * 0.75);
-      this.saveTimer += dt;
     }
     this.world.render(this.mode === 'run' || this.mode === 'result' ? dt : this.mode === 'hub' ? dt : 0, g);
     if (g && (this.mode === 'run' || this.mode === 'choice')) this.hud.update(g, dt);
@@ -476,7 +501,8 @@ class App {
           audio.play('wave');
           this.hud.bannerShow(`WAVE ${e.wave}`, e.wave === 1 ? '魔物の群れが来るぞ！' : waveHint(e.wave));
         }
-        if (this.saveTimer > 0) this.persist();
+        this.save.pending = { gold: g.gold, wave: g.wave - 1, kills: g.kills };
+        this.persist();
         break;
       }
       case 'waveclear':
@@ -484,6 +510,9 @@ class App {
         break;
       case 'bosskill':
         this.hud.bannerShow('BOSS 撃破！', '宝箱を獲得', false);
+        break;
+      case 'overtime':
+        this.hud.bannerShow('増援接近！', '時間切れ — 次のウェーブが押し寄せる', true);
         break;
       case 'enrage':
         this.hud.bannerShow('激昂！', '魔王の動きが速くなった', true);

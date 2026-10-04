@@ -109,6 +109,7 @@ button {
 .combo { font-size: 24px; color: #ff70a6; letter-spacing: 0.05em; }
 .combo-3 { font-size: 30px; color: #ffd60a; }
 .gold-pop { font-size: 22px; color: var(--gold); }
+.direct { font-size: 14px; color: #ffe066; letter-spacing: 0.08em; }
 
 /* ───────── HUD ───────── */
 #hud {
@@ -125,6 +126,8 @@ button {
   top: calc(8px + var(--safe-top));
   left: 10px;
   right: 10px;
+  max-width: 720px;
+  margin: 0 auto;
   display: flex;
   gap: 8px;
   align-items: stretch;
@@ -191,6 +194,7 @@ button {
   border: 1px solid var(--line);
 }
 .btn-icon:active { transform: scale(0.94); }
+.btn-icon.speed { font-weight: 900; font-size: 14px; height: 34px; }
 .coins {
   display: flex;
   align-items: center;
@@ -220,6 +224,8 @@ button {
   bottom: calc(10px + var(--safe-bottom));
   left: 10px;
   right: 10px;
+  max-width: 720px;
+  margin: 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -523,6 +529,8 @@ button {
 .tag-stat { background: #343a40; color: #dee2e6; }
 .tag-evo { background: linear-gradient(90deg, #e85d04, #ffb703); color: #2b1600; }
 .tag-new { background: var(--red); color: #fff; }
+.tag-hint { background: rgba(6, 214, 160, 0.2); color: #6ef3c5; border: 1px solid rgba(6, 214, 160, 0.5); }
+.tag-hint-evo { background: rgba(255, 183, 3, 0.2); color: #ffd166; border: 1px solid rgba(255, 183, 3, 0.6); }
 .req { font-size: 10px; color: #ffadad; font-weight: 800; }
 
 /* level up */

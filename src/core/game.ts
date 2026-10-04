@@ -45,6 +45,8 @@ export interface Enemy {
   phase: number;
   /** spawned by the boss → no gold */
   minion: boolean;
+  /** currently airborne (rolling dice pass under) */
+  flying: boolean;
 }
 
 export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
@@ -126,6 +128,7 @@ export type GameEvent =
   | { t: 'explosion'; x: number; z: number; r: number; big: boolean }
   | { t: 'shock'; x: number; z: number; r: number }
   | { t: 'combo'; x: number; z: number; kind: 2 | 3; face: number }
+  | { t: 'direct'; x: number; y: number; z: number }
   | { t: 'zone'; id: number }
   | { t: 'wallhit'; dmg: number; x: number }
   | { t: 'shoot'; id: number }
@@ -136,6 +139,7 @@ export type GameEvent =
   | { t: 'waveclear'; wave: number; gold: number }
   | { t: 'bosskill'; kind: EnemyKind }
   | { t: 'enrage' }
+  | { t: 'overtime' }
   | { t: 'gold'; amount: number }
   | { t: 'gameover' }
   | { t: 'victory' };
@@ -168,6 +172,7 @@ export class Game {
   wave = 0;
   waveTime = 0;
   waveBreak = 0;
+  waveDur = 0;
   spawnQueue: { t: number; kind: EnemyKind; x: number }[] = [];
   bossAlive = false;
 
@@ -249,6 +254,7 @@ export class Game {
     const boss = BOSS_BY_WAVE[w] ?? null;
     const count = Math.round(waveEnemyCount(w) * (boss ? 0.4 : 1) * (1 + 0.04 * this.threat));
     const dur = Math.min(6 + w * 0.5, 18);
+    this.waveDur = dur;
     const pool = (Object.values(ENEMIES) as EnemyDef[]).filter((d) => d.weight > 0 && d.fromWave <= w);
     const q: { t: number; kind: EnemyKind; x: number }[] = [];
     let n = 0;
@@ -305,6 +311,7 @@ export class Game {
       enraged: false,
       phase: kind === 'boss_dragon' ? 0 : this.rng.range(0, Math.PI * 2),
       minion,
+      flying: !!def.flying,
     };
     if (def.boss) this.bossAlive = true;
     this.enemies.push(e);
@@ -420,6 +427,7 @@ export class Game {
   private damage(e: Enemy, amount: number, src: DamageSource, show = true) {
     if (!e.alive || amount <= 0) return;
     if (e.freezeT > 0 && this.stats.evos.evo_zero) amount *= 1.5;
+    if (e.slowT > 0 && this.stats.skills.frost) amount *= 1 + 0.06 * this.stats.skills.frost;
     if (e.def.boss) amount *= this.stats.bossDmg;
     const dealt = Math.min(e.hp, amount);
     e.hp -= amount;
@@ -497,7 +505,7 @@ export class Game {
     const list: [number, Enemy][] = [];
     for (const e of this.enemies) {
       if (!e.alive || exclude.has(e.id)) continue;
-      if (ground && e.def.flying) continue;
+      if (ground && e.flying) continue;
       const d = Math.hypot(e.x - x, e.z - z);
       if (d <= range + e.radius) list.push([d, e]);
     }
@@ -543,12 +551,16 @@ export class Game {
   private impact(d: Die, mulScale: number, src: DamageSource) {
     const s = this.stats;
     const dmg = this.dieDamage(d) * mulScale;
-    const r = 0.85 * d.size * (d.mini ? 0.6 : 1);
+    const r = 0.75 * d.size * (d.mini ? 0.6 : 1);
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      if (Math.hypot(e.x - d.x, e.z - d.z) <= r + e.radius) {
+      const dist = Math.hypot(e.x - d.x, e.z - d.z);
+      if (dist <= r + e.radius) {
         d.hit.add(e.id);
-        this.damage(e, dmg, d.turret ? 'turret' : src);
+        // direct hit: landing right on top of an enemy rewards precise aim
+        const direct = !d.mini && src === 'impact' && dist <= 0.4 * d.size + e.radius * 0.6;
+        if (direct) this.emit({ t: 'direct', x: e.x, y: e.y, z: e.z });
+        this.damage(e, dmg * (direct ? 2 : 1), d.turret ? 'turret' : src);
         this.onDieHit(e);
       }
     }
@@ -688,10 +700,12 @@ export class Game {
         }
         const r = 0.5 * d.size;
         for (const e of this.enemies) {
-          if (!e.alive || e.def.flying || d.hit.has(e.id)) continue;
+          if (!e.alive || e.flying || d.hit.has(e.id)) continue;
           if (Math.hypot(e.x - d.x, e.z - d.z) <= r + e.radius) {
             d.hit.add(e.id);
-            this.damage(e, this.dieDamage(d), d.turret ? 'turret' : d.mini ? 'mini' : 'roll');
+            // heavy targets get crushed: leftover pierce turns into damage
+            const crush = (e.def.heavy ? 1 + 0.4 * Math.max(0, d.pierce) : 1) * this.stats.rollMul;
+            this.damage(e, this.dieDamage(d) * crush, d.turret ? 'turret' : d.mini ? 'mini' : 'roll');
             this.onDieHit(e);
             d.pierce -= e.def.heavy ? 2 : 1;
             d.v *= 0.85;
@@ -730,16 +744,16 @@ export class Game {
       // movement
       let sp = e.speed * (1 - e.slow);
       if (e.enraged) sp *= 1.8;
-      if (e.z > -8 && s.moatSlow > 0 && !e.def.flying) sp *= 1 - s.moatSlow;
+      if (e.z > -8 && s.moatSlow > 0 && !e.flying) sp *= 1 - s.moatSlow;
       if (e.freezeT > 0) sp = 0;
       if (e.pullT > 0) {
         const k = Math.min(1, dt / e.pullT);
-        e.x += (e.pullX - e.x) * k * (e.def.boss ? 0.1 : 1);
-        e.z += (e.pullZ - e.z) * k * (e.def.boss ? 0.1 : 1);
+        e.x += (e.pullX - e.x) * k;
+        e.z += (e.pullZ - e.z) * k;
         e.pullT -= dt;
       } else if (e.state === 'walk') {
         e.z += sp * dt;
-        if (e.def.flying && !e.def.boss) e.x += Math.sin(this.time * 2 + e.phase) * dt * 1.2;
+        if (e.flying && !e.def.boss) e.x += Math.sin(this.time * 2 + e.phase) * dt * 1.2;
         const stopZ = e.def.rangedStopZ;
         if (stopZ !== undefined && e.z >= stopZ + (e.phase % 3)) e.state = 'shoot';
         if (e.z >= WALL_Z - e.radius - 0.2) {
@@ -750,10 +764,13 @@ export class Game {
       e.x = Math.max(-FIELD_HALF_W + e.radius * 0.5, Math.min(FIELD_HALF_W - e.radius * 0.5, e.x));
 
       // attacks
+      if (thornLv && !e.flying && e.z > WALL_Z - SK.thornsRange(thornLv)) {
+        this.damage(e, s.atk * SK.thornsMul(thornLv) * dt, 'thorns', false);
+        if (!e.alive) continue;
+      }
       if (e.state === 'wall' && e.freezeT <= 0) {
         wallDmg += e.dps * dt;
         wallX = e.x;
-        if (thornLv) this.damage(e, s.atk * SK.thornsMul(thornLv) * dt, 'thorns', false);
       } else if (e.state === 'shoot' && e.freezeT <= 0) {
         e.atkT -= dt;
         if (e.atkT <= 0) {
@@ -779,7 +796,7 @@ export class Game {
     }
 
     // separation
-    const list = this.enemies.filter((e) => e.alive && !e.def.flying);
+    const list = this.enemies.filter((e) => e.alive && !e.flying);
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       for (let j = i + 1; j < list.length; j++) {
@@ -830,15 +847,21 @@ export class Game {
         break;
       }
       case 'boss_dragon': {
-        e.abilityT = 3.2;
+        e.abilityT = 3.6;
         e.phase++;
+        if (e.flying && e.hp < e.maxHp * 0.7) {
+          e.flying = false;
+          e.y = 0;
+          e.speed *= 0.8;
+          this.emit({ t: 'enrage' });
+        }
         if (e.phase % 3 === 0) {
           for (let i = 0; i < 3; i++) this.spawnEnemy('bat', e.x + this.rng.range(-3, 3), e.z + 1, true);
           this.emit({ t: 'summon', x: e.x, z: e.z });
         } else if (e.state === 'walk') {
           this.projectiles.push({
             id: this.nextId++, kind: 'fireball', x: e.x, y: e.y, z: e.z, sx: e.x, sy: e.y, sz: e.z,
-            t: 0, dur: 1.3, dmg: e.dps * 1.0,
+            t: 0, dur: 1.3, dmg: e.dps * 0.55,
           });
           this.emit({ t: 'shoot', id: e.id });
         }
@@ -867,7 +890,7 @@ export class Game {
       z.t += dt;
       if (z.kind === 'fire') {
         for (const e of this.enemies) {
-          if (!e.alive || e.def.flying) continue;
+          if (!e.alive || e.flying) continue;
           if (Math.hypot(e.x - z.x, e.z - z.z) <= z.r + e.radius * 0.5) burn.set(e, Math.max(burn.get(e) ?? 0, z.dps));
         }
       } else if (z.kind === 'gravity') {
@@ -875,10 +898,11 @@ export class Game {
           if (!e.alive) continue;
           const d = Math.hypot(e.x - z.x, e.z - z.z);
           if (d <= z.r + e.radius) {
+            if (z.dps > 0) this.damage(e, z.dps * dt, 'gravity', false);
+            if (e.def.boss) continue;
             e.pullX = z.x + (e.x - z.x) * 0.15;
             e.pullZ = z.z + (e.z - z.z) * 0.15;
             e.pullT = 0.25;
-            if (z.dps > 0) this.damage(e, z.dps * dt, 'gravity', false);
           }
         }
         if (z.t >= z.dur && z.burst > 0) {
@@ -946,7 +970,11 @@ export class Game {
         const sp = this.spawnQueue.shift()!;
         this.spawnEnemy(sp.kind, sp.x);
       }
-      if (this.spawnQueue.length === 0 && this.enemies.length === 0) {
+      // anti-stall: a wave that drags on far past its spawn window lets the next one in
+      if (this.spawnQueue.length === 0 && this.enemies.length > 0 && this.waveTime > this.waveDur + 35 && this.wave < FINAL_WAVE) {
+        this.emit({ t: 'overtime' });
+        this.startWave(this.wave + 1);
+      } else if (this.spawnQueue.length === 0 && this.enemies.length === 0) {
         const bonus = (2 + 1 * this.wave) * s.goldMul * threatGold(this.threat);
         this.gold += bonus;
         this.healWall(s.wallMaxHp * 0.08);
@@ -969,9 +997,11 @@ export class Game {
       }
     } else this.reloadProg = 0;
 
-    if (s.autoThrow && this.stock >= s.maxStock && this.enemies.some((e) => e.z > -42)) {
-      const t = this.bestTarget();
-      if (t) this.throwVolley(t[0], t[1]);
+    // auto loader: a safety net that lobs at the closest enemy, never as well as a player aims
+    if (s.autoThrow && this.stock >= s.maxStock) {
+      let near: Enemy | null = null;
+      for (const e of this.enemies) if (e.z > -40 && (!near || e.z > near.z)) near = e;
+      if (near) this.throwVolley(near.x + this.rng.gauss() * 1.2, near.z + 1 + this.rng.gauss() * 1.5);
     }
 
     const tl = s.skills.turret ?? 0;

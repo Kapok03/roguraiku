@@ -42,6 +42,12 @@ class Audio {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   }
 
+  suspend(on: boolean) {
+    if (!this.ctx) return;
+    if (on) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
   setVolumes(sfx: number, bgm: number) {
     this.sfxVol = sfx;
     this.bgmVol = bgm;

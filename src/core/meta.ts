@@ -17,7 +17,7 @@ export interface MetaUpgrade {
 
 export const META_UPGRADES: MetaUpgrade[] = [
   {
-    id: 'm_atk', name: '投擲訓練', icon: 'sword', maxLv: 40, baseCost: 25, growth: 1.28, group: 'attack',
+    id: 'm_atk', name: '投擲訓練', icon: 'sword', maxLv: 100, baseCost: 25, growth: 1.28, group: 'attack',
     effect: (lv) => `攻撃力 +${lv * 12}%`,
     apply: (s, lv) => { s.atk *= 1 + 0.12 * lv; },
   },
@@ -47,7 +47,7 @@ export const META_UPGRADES: MetaUpgrade[] = [
     apply: (s, lv) => { s.dicePerThrow += lv; },
   },
   {
-    id: 'm_hp', name: '城壁増築', icon: 'shield', maxLv: 40, baseCost: 22, growth: 1.27, group: 'defense',
+    id: 'm_hp', name: '城壁増築', icon: 'shield', maxLv: 100, baseCost: 22, growth: 1.27, group: 'defense',
     effect: (lv) => `城壁HP +${lv * 15}%`,
     apply: (s, lv) => { s.wallMaxHp *= 1 + 0.15 * lv; },
   },
@@ -62,7 +62,7 @@ export const META_UPGRADES: MetaUpgrade[] = [
     apply: (s, lv) => { s.armor = 1 - (1 - s.armor) * (1 - 0.03 * lv); },
   },
   {
-    id: 'm_gold', name: '徴税官', icon: 'coin', maxLv: 20, baseCost: 50, growth: 1.4, group: 'economy',
+    id: 'm_gold', name: '徴税官', icon: 'coin', maxLv: 50, baseCost: 50, growth: 1.4, group: 'economy',
     effect: (lv) => `獲得コイン +${lv * 5}%`,
     apply: (s, lv) => { s.goldMul *= 1 + 0.05 * lv; },
   },
@@ -136,9 +136,9 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.dicePerThrow += 1; s.atk *= 0.6; },
   },
   {
-    id: 'd_lead', name: '鉛のダイス', desc: '大きく重い。貫通+2・大きさ+40%・攻撃力+15%、装填は30%遅い。', color: 0x8d99ae, pip: '#edf2f4',
+    id: 'd_lead', name: '鉛のダイス', desc: '大きく重い。貫通+2・大きさ+40%・攻撃力+25%、装填は30%遅い。', color: 0x8d99ae, pip: '#edf2f4',
     unlock: { cost: 600, reqWave: 8 },
-    apply: (s) => { s.size *= 1.4; s.pierce += 2; s.rollDist *= 1.25; s.atk *= 1.15; s.reloadTime *= 1.3; },
+    apply: (s) => { s.size *= 1.4; s.pierce += 2; s.rollDist *= 1.25; s.atk *= 1.25; s.reloadTime *= 1.3; },
   },
   {
     id: 'd_storm', name: '嵐のダイス', desc: '雷撃ダイスLv2を所持して開始。攻撃力 -15%。', color: 0xbde0fe, pip: '#023e8a',
@@ -161,11 +161,18 @@ export const DICE_TYPES: DiceType[] = [
 export const DICE_MAP: Record<string, DiceType> = Object.fromEntries(DICE_TYPES.map((d) => [d.id, d]));
 
 export const WAVE_MILESTONES: { wave: number; reward: number }[] = [
+  { wave: 3, reward: 30 },
   { wave: 5, reward: 50 },
+  { wave: 8, reward: 100 },
   { wave: 10, reward: 150 },
+  { wave: 12, reward: 200 },
   { wave: 15, reward: 300 },
+  { wave: 18, reward: 450 },
   { wave: 20, reward: 600 },
-  { wave: 25, reward: 1000 },
+  { wave: 22, reward: 800 },
+  { wave: 24, reward: 1000 },
+  { wave: 26, reward: 1200 },
+  { wave: 28, reward: 1500 },
   { wave: 30, reward: 2000 },
 ];
 
@@ -188,6 +195,8 @@ export interface SaveData {
   selectedThreat: number;
   settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; quality: 'high' | 'low' };
   seenTutorial: boolean;
+  /** snapshot of an unfinished run (credited on next launch if the app was closed mid-run) */
+  pending?: { gold: number; wave: number; kills: number } | null;
 }
 
 export function newSave(): SaveData {

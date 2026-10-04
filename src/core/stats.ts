@@ -47,6 +47,8 @@ export interface RunStats {
   bossDmg: number;
   /** % of damage dealt that heals wall */
   vampire: number;
+  /** multiplier for rolling hits */
+  rollMul: number;
 }
 
 export function baseStats(): RunStats {
@@ -78,5 +80,6 @@ export function baseStats(): RunStats {
     evos: {},
     bossDmg: 1,
     vampire: 0,
+    rollMul: 1,
   };
 }

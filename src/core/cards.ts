@@ -34,11 +34,11 @@ export const SK = {
   fireRadius: (lv: number) => 1.5 + 0.2 * lv,
   fireDpsMul: (lv: number) => 0.8 + 0.4 * lv,
   fireDur: 3.2,
-  poisonDpsMul: (lv: number) => 0.3 + 0.1 * lv,
+  poisonDpsMul: (lv: number) => 0.4 + 0.12 * lv,
   poisonMaxStacks: (lv: number) => 2 + lv,
   poisonDur: 4,
   splitCount: (lv: number) => 1 + Math.ceil(lv / 2),
-  splitMul: (lv: number) => 0.35 + 0.08 * lv,
+  splitMul: (lv: number) => 0.45 + 0.1 * lv,
   comboPairMul: (lv: number) => 1.6 + 0.35 * lv,
   comboTripleMul: (lv: number) => 2.4 + 0.6 * lv,
   gravityRadius: (lv: number) => 3.2 + 0.35 * lv,
@@ -46,7 +46,8 @@ export const SK = {
   bounceHops: (lv: number) => lv,
   bounceMul: 0.75,
   turretInterval: (lv: number) => 4.2 - 0.5 * lv,
-  thornsMul: (lv: number) => 2 + 2 * lv,
+  thornsMul: (lv: number) => 1.2 + 1.2 * lv,
+  thornsRange: (lv: number) => 6 + lv,
 };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -76,26 +77,26 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'size', name: '巨大化', icon: 'expand', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => 'ダイスの大きさ +18%（当たり判定拡大）',
-    apply: (s, lv) => { s.size *= 1 + 0.18 * lv; },
+    desc: () => 'ダイスの大きさ +20%・ダメージ +10%',
+    apply: (s, lv) => { s.size *= 1 + 0.2 * lv; s.atk *= 1 + 0.1 * lv; },
     tags: ['bowling'],
   },
   {
     id: 'pierce', name: '重量級', icon: 'weight', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => '貫通 +1、転がる距離 +20%',
-    apply: (s, lv) => { s.pierce += lv; s.rollDist *= 1 + 0.2 * lv; },
+    desc: () => '貫通 +1、転がる距離 +25%、転がりダメージ +15%（重い敵には残り貫通ぶん大ダメージ）',
+    apply: (s, lv) => { s.pierce += lv; s.rollDist *= 1 + 0.25 * lv; s.rollMul *= 1 + 0.15 * lv; },
     tags: ['bowling'],
   },
   {
     id: 'wall', name: '城壁補強', icon: 'shield', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => '城壁の最大HP +30%（取得時に回復）',
-    apply: (s, lv) => { s.wallMaxHp *= 1 + 0.3 * lv; },
+    desc: () => '城壁の最大HP +40%（取得時に回復）',
+    apply: (s, lv) => { s.wallMaxHp *= 1 + 0.4 * lv; },
     tags: ['fort'],
   },
   {
     id: 'regen', name: '修理工', icon: 'wrench', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => '城壁が毎秒 最大HPの0.6% 回復',
-    apply: (s, lv) => { s.regen += 0.006 * lv; },
+    desc: () => '城壁が毎秒 最大HPの0.8% 回復',
+    apply: (s, lv) => { s.regen += 0.008 * lv; },
     tags: ['fort'],
   },
   {
@@ -107,8 +108,8 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'xp', name: '学習', icon: 'book', rarity: 'common', kind: 'stat', maxLv: 3,
-    desc: () => '獲得経験値 +25%',
-    apply: (s, lv) => { s.xpMul *= 1 + 0.25 * lv; },
+    desc: () => '獲得経験値 +20%',
+    apply: (s, lv) => { s.xpMul *= 1 + 0.2 * lv; },
   },
   {
     id: 'greed', name: '強欲', icon: 'coin', rarity: 'common', kind: 'stat', maxLv: 3,
@@ -145,8 +146,8 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'moat', name: '堀', icon: 'waves', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: () => '城壁付近（8m以内）の敵の移動速度 -20%',
-    apply: (s, lv) => { s.moatSlow = Math.min(0.6, 0.2 * lv); },
+    desc: () => '城壁付近（8m以内）の敵の移動速度 -25%',
+    apply: (s, lv) => { s.moatSlow = Math.min(0.75, 0.25 * lv); },
     unlock: { cost: 300, reqWave: 7 },
     tags: ['fort'],
   },
@@ -186,13 +187,13 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'frost', name: '氷結ダイス', icon: 'snow', rarity: 'rare', kind: 'skill', maxLv: 5,
-    desc: (lv) => `ダイスに当たった敵を ${pct(SK.frostSlow(lv))} 減速${lv >= 5 ? '、20%で凍結' : ''}`,
+    desc: (lv) => `当たった敵を ${pct(SK.frostSlow(lv))} 減速、減速中は被ダメージ +${lv * 6}%${lv >= 5 ? '、20%で凍結' : ''}`,
     apply: skill('frost'),
     tags: ['element'],
   },
   {
     id: 'thorns', name: '棘の城壁', icon: 'spikes', rarity: 'rare', kind: 'skill', maxLv: 5,
-    desc: (lv) => `城壁に張り付いた敵に毎秒 攻撃力×${SK.thornsMul(lv)} のダメージ`,
+    desc: (lv) => `城壁から${SK.thornsRange(lv)}m以内の敵に毎秒 攻撃力×${SK.thornsMul(lv).toFixed(1)} のダメージ（堀と好相性）`,
     apply: skill('thorns'),
     tags: ['fort'],
   },
@@ -312,3 +313,32 @@ export const CARD_MAP: Record<string, CardDef> = Object.fromEntries(CARDS.map((c
 export const RARITY_WEIGHT: Record<Rarity, number> = { common: 100, rare: 45, epic: 16, legendary: 6 };
 export const RARITY_LUCK: Record<Rarity, number> = { common: 0, rare: 0.1, epic: 0.18, legendary: 0.25 };
 export const RARITY_LABEL: Record<Rarity, string> = { common: 'コモン', rare: 'レア', epic: 'エピック', legendary: 'レジェンド' };
+
+/** Pairs that work well together (shown as hints on level-up cards). */
+const SYNERGY_PAIRS: [string, string][] = [
+  ['loaded', 'combo'], ['multi', 'combo'], ['loaded', 'six'], ['multi', 'split'], ['size', 'split'],
+  ['pierce', 'split'], ['size', 'pierce'], ['moat', 'thorns'], ['frost', 'thorns'], ['frost', 'moat'],
+  ['fire', 'gravity'], ['explosion', 'gravity'], ['poison', 'gravity'], ['lightning', 'reload'],
+  ['lightning', 'multi'], ['turret', 'reload'], ['bounce', 'explosion'], ['bounce', 'lightning'],
+  ['glass', 'wall'], ['glass', 'vampire'], ['snake', 'multi'], ['six', 'glass'], ['wall', 'regen'],
+  ['slayer', 'pierce'], ['fire', 'moat'], ['poison', 'multi'],
+];
+
+export const SYNERGY: Record<string, Set<string>> = {};
+for (const [a, b] of SYNERGY_PAIRS) {
+  (SYNERGY[a] ??= new Set()).add(b);
+  (SYNERGY[b] ??= new Set()).add(a);
+}
+
+/** Hint badge for a card in the current build. */
+export function cardHint(id: string, owned: Record<string, number>, unlocked: Set<string>): 'evo' | 'synergy' | null {
+  for (const c of CARDS) {
+    if (c.kind !== 'evo' || owned[c.id] || !unlocked.has(c.id)) continue;
+    const { skill, partner } = c.evo!;
+    if (id === partner && (owned[skill] ?? 0) > 0) return 'evo';
+    if (id === skill && (owned[partner] ?? 0) > 0) return 'evo';
+  }
+  const syn = SYNERGY[id];
+  if (syn) for (const o of syn) if ((owned[o] ?? 0) > 0) return 'synergy';
+  return null;
+}
