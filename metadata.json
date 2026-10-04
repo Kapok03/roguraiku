@@ -1,0 +1,6 @@
+{
+  "name": "Dice Defense: 3D Roguelike Survivor",
+  "description": "3Dインクリメンタル×ローグライク アクションゲーム。手前から3Dダイスをスワイプ投擲して敵の大群を防衛！ウェーブ制3択スキルビルドと永続強化で生き残れ！",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
