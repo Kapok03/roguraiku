@@ -92,7 +92,7 @@ export const FINAL_WAVE = 30;
 /** Enemy HP multiplier by wave (before threat level). */
 export function hpScale(wave: number): number {
   const w = wave - 1;
-  return Math.pow(1.165, w) * (1 + 0.03 * w) * (1 + 0.05 * Math.max(0, wave - 12));
+  return Math.pow(1.165, w) * (1 + 0.03 * w) * (1 + 0.08 * Math.max(0, wave - 12));
 }
 
 export function dmgScale(wave: number): number {

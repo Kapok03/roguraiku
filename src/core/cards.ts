@@ -32,7 +32,7 @@ export const SK = {
   frostDur: 2.5,
   freezeChance: (lv: number) => (lv >= 5 ? 0.2 : 0),
   fireRadius: (lv: number) => 1.5 + 0.2 * lv,
-  fireDpsMul: (lv: number) => 0.8 + 0.4 * lv,
+  fireDpsMul: (lv: number) => 1.0 + 0.45 * lv,
   fireDur: 3.2,
   poisonDpsMul: (lv: number) => 0.4 + 0.12 * lv,
   poisonMaxStacks: (lv: number) => 2 + lv,
@@ -46,8 +46,8 @@ export const SK = {
   bounceHops: (lv: number) => lv,
   bounceMul: 0.75,
   turretInterval: (lv: number) => 4.2 - 0.5 * lv,
-  thornsMul: (lv: number) => 1.2 + 1.2 * lv,
-  thornsRange: (lv: number) => 6 + lv,
+  thornsMul: (lv: number) => 1.5 + 1.5 * lv,
+  thornsRange: (lv: number) => 7 + lv,
 };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;

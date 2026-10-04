@@ -141,9 +141,9 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.size *= 1.4; s.pierce += 2; s.rollDist *= 1.25; s.atk *= 1.25; s.reloadTime *= 1.3; },
   },
   {
-    id: 'd_storm', name: '嵐のダイス', desc: '雷撃ダイスLv2を所持して開始。攻撃力 -15%。', color: 0xbde0fe, pip: '#023e8a',
+    id: 'd_storm', name: '嵐のダイス', desc: '雷撃ダイスLv2を所持して開始。攻撃力 -20%。', color: 0xbde0fe, pip: '#023e8a',
     unlock: { cost: 900, reqWave: 10 },
-    apply: (s) => { s.atk *= 0.85; },
+    apply: (s) => { s.atk *= 0.8; },
     startCards: { lightning: 2 },
   },
   {
@@ -152,9 +152,9 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.goldMul *= 1.6; s.xpMul *= 1.15; s.atk *= 0.8; },
   },
   {
-    id: 'd_chaos', name: '混沌のダイス', desc: '出目が 0,0,2,5,9,12。選択肢+1、城壁HP -25%。', color: 0x3c096c, pip: '#ff9e00',
+    id: 'd_chaos', name: '混沌のダイス', desc: '出目が 0,0,1,4,8,12。選択肢+1、城壁HP -30%。', color: 0x3c096c, pip: '#ff9e00',
     unlock: { cost: 3000, reqWave: 20 },
-    apply: (s) => { s.faces = [0, 0, 2, 5, 9, 12]; s.choices += 1; s.wallMaxHp *= 0.75; },
+    apply: (s) => { s.faces = [0, 0, 1, 4, 8, 12]; s.choices += 1; s.wallMaxHp *= 0.7; },
   },
 ];
 
