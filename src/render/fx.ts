@@ -139,15 +139,17 @@ export class Transients {
   }
 }
 
+export interface FloatEntry { el: HTMLDivElement; x: number; y: number; z: number; vy: number; t: number; dur: number; scale: number }
+
 /** DOM floating labels projected from world space. */
 export class FloatingText {
   private pool: HTMLDivElement[] = [];
-  private active: { el: HTMLDivElement; x: number; y: number; z: number; vy: number; t: number; dur: number; scale: number }[] = [];
+  private active: FloatEntry[] = [];
   private v = new THREE.Vector3();
 
-  constructor(private root: HTMLElement, private camera: THREE.Camera, private max = 70) {}
+  constructor(private root: HTMLElement, private camera: THREE.Camera, private max = 40) {}
 
-  add(text: string, x: number, y: number, z: number, cls: string, dur = 0.8, vy = 2.2, scale = 1) {
+  add(text: string, x: number, y: number, z: number, cls: string, dur = 0.8, vy = 2.2, scale = 1): FloatEntry {
     if (this.active.length >= this.max) {
       const old = this.active.shift()!;
       old.el.style.display = 'none';
@@ -157,7 +159,21 @@ export class FloatingText {
     el.className = 'ftxt ' + cls;
     el.textContent = text;
     el.style.display = 'block';
-    this.active.push({ el, x, y, z, vy, t: 0, dur, scale });
+    const entry: FloatEntry = { el, x, y, z, vy, t: 0, dur, scale };
+    this.active.push(entry);
+    return entry;
+  }
+
+  /** still on screen? (entries are recycled) */
+  alive(e: FloatEntry) {
+    return this.active.includes(e);
+  }
+
+  /** replace the text of a live entry and give it a little pop */
+  bump(e: FloatEntry, text: string, cls?: string) {
+    e.el.textContent = text;
+    if (cls) e.el.className = 'ftxt ' + cls;
+    e.t = Math.min(e.t, 0.1);
   }
 
   private make() {
@@ -195,5 +211,54 @@ export class FloatingText {
       this.pool.push(a.el);
     }
     this.active = [];
+  }
+}
+
+/** Screen-space enemy HP bars (always on top, readable at any distance). */
+export class HpBars {
+  private pool: HTMLDivElement[] = [];
+  private used = 0;
+  private v = new THREE.Vector3();
+  private root: HTMLDivElement;
+
+  constructor(parent: HTMLElement, private camera: THREE.PerspectiveCamera) {
+    this.root = document.createElement('div');
+    this.root.className = 'hpbars';
+    parent.prepend(this.root);
+  }
+
+  begin() {
+    this.used = 0;
+  }
+
+  /** world position of the bar's center, enemy width in meters, hp ratio */
+  bar(x: number, y: number, z: number, widthM: number, ratio: number, elite: boolean, w: number, h: number) {
+    this.v.set(x, y, z).project(this.camera);
+    if (this.v.z > 1) return;
+    const dist = this.camera.position.distanceTo(new THREE.Vector3(x, y, z));
+    const ppm = h / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * dist);
+    const px = Math.max(30, Math.min(84, widthM * ppm));
+    let el = this.pool[this.used];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'hpb';
+      el.innerHTML = '<i></i>';
+      this.root.appendChild(el);
+      this.pool.push(el);
+    }
+    this.used++;
+    const sx = (this.v.x * 0.5 + 0.5) * w;
+    const sy = (-this.v.y * 0.5 + 0.5) * h;
+    el.style.display = 'block';
+    el.style.width = `${px.toFixed(0)}px`;
+    el.style.transform = `translate(${(sx - px / 2).toFixed(1)}px,${(sy - 4).toFixed(1)}px)`;
+    el.className = elite ? 'hpb elite' : 'hpb';
+    const fill = el.firstChild as HTMLElement;
+    fill.style.width = `${(Math.max(0, ratio) * 100).toFixed(1)}%`;
+    fill.style.background = ratio > 0.6 ? '#4ade80' : ratio > 0.3 ? '#facc15' : '#ef4444';
+  }
+
+  end() {
+    for (let i = this.used; i < this.pool.length; i++) this.pool[i].style.display = 'none';
   }
 }

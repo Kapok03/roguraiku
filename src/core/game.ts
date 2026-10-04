@@ -131,7 +131,7 @@ export type GameEvent =
   | { t: 'explosion'; x: number; z: number; r: number; big: boolean }
   | { t: 'shock'; x: number; z: number; r: number }
   | { t: 'combo'; x: number; z: number; kind: 2 | 3; face: number }
-  | { t: 'direct'; x: number; y: number; z: number }
+  | { t: 'direct'; id: number; x: number; y: number; z: number }
   | { t: 'zone'; id: number }
   | { t: 'wallhit'; dmg: number; x: number }
   | { t: 'shoot'; id: number }
@@ -580,7 +580,7 @@ export class Game {
         d.hit.add(e.id);
         // direct hit: landing right on top of an enemy rewards precise aim
         const direct = !d.mini && src === 'impact' && (e.id === d.bodyHit || dist <= 0.4 * d.size + e.radius * 0.6);
-        if (direct) this.emit({ t: 'direct', x: e.x, y: e.y, z: e.z });
+        if (direct) this.emit({ t: 'direct', id: e.id, x: e.x, y: e.y, z: e.z });
         this.damage(e, dmg * (direct ? 2 : 1), d.turret ? 'turret' : src);
         this.onDieHit(e);
       }

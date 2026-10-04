@@ -57,6 +57,7 @@ class App {
     });
     this.screens.addEventListener('click', (e) => this.onClick(e));
     this.screens.addEventListener('input', (e) => this.onInput(e));
+    this.setupHold();
     this.showHub();
     this.creditPending();
     document.getElementById('loading')?.remove();
@@ -85,8 +86,9 @@ class App {
   }
 
   // ───────────────────────────── screens ─────────────────────────────
-  private screen(html: string, cls = '') {
-    this.screens.innerHTML = `<div class="screen on ${cls}">${html}</div>`;
+  /** `animate` = fade the screen in; re-renders of the same screen stay still (no flicker) */
+  private screen(html: string, cls = '', animate = true) {
+    this.screens.innerHTML = `<div class="screen on ${cls} ${animate ? '' : 'still'}">${html}</div>`;
   }
 
   showHub() {
@@ -99,20 +101,20 @@ class App {
   private refreshHub() {
     const body = this.screens.querySelector('.tabs-body');
     const top = body?.scrollTop ?? 0;
-    this.screen(hubHtml(this.save, this.tab));
+    this.screen(hubHtml(this.save, this.tab), '', false);
     const nb = this.screens.querySelector('.tabs-body');
     if (nb) nb.scrollTop = top;
   }
 
   private onClick(e: Event) {
-    const el = (e.target as HTMLElement).closest('[data-act],[data-tab],[data-buy],[data-research],[data-card],[data-toggle]') as HTMLElement | null;
+    const el = (e.target as HTMLElement).closest('[data-act],[data-tab],[data-buy],[data-research],[data-toggle]') as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
     const d = el.dataset;
     if (d.tab) {
       this.tab = d.tab as HubTab;
       audio.play('click');
-      this.screen(hubHtml(this.save, this.tab));
+      this.screen(hubHtml(this.save, this.tab), '', false);
       return;
     }
     if (d.buy) {
@@ -133,10 +135,6 @@ class App {
       } else audio.play('error');
       return;
     }
-    if (d.card) {
-      this.pickCard(d.card);
-      return;
-    }
     if (d.toggle) {
       const s = this.save.settings;
       if (d.toggle === 'shake') s.shake = !s.shake;
@@ -144,7 +142,10 @@ class App {
       if (d.toggle === 'quality') s.quality = s.quality === 'high' ? 'low' : 'high';
       this.applySettings();
       this.persist();
-      this.screen(settingsHtml(this.save), 'dim');
+      const on = d.toggle === 'shake' ? s.shake : d.toggle === 'numbers' ? s.numbers : s.quality === 'high';
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-pressed', String(on));
+      audio.play('click');
       return;
     }
     switch (d.act) {
@@ -186,13 +187,13 @@ class App {
         if (this.game?.reroll()) {
           audio.play('click');
           this.banishMode = false;
-          this.showChoice();
+          this.showChoice('cards');
         }
         break;
       case 'banish':
         this.banishMode = !this.banishMode;
         audio.play('click');
-        this.showChoice();
+        this.showChoice('none');
         break;
       case 'dice-prev':
       case 'dice-next': {
@@ -279,11 +280,53 @@ class App {
     if (this.game.phase === 'choice') this.showChoice();
   }
 
-  private showChoice() {
+  /** anim: 'full' = fade in, 'cards' = only the cards deal in, 'none' = still (no flicker) */
+  private showChoice(anim: 'full' | 'cards' | 'none' = 'full') {
     if (!this.game) return;
+    if (anim !== 'none') this.choiceShownAt = performance.now();
     this.mode = 'choice';
     this.cancelDrag();
-    this.screen(levelUpHtml(this.game, this.banishMode), 'dim');
+    this.cancelHold();
+    this.screen(levelUpHtml(this.game, this.banishMode), `dim ${anim === 'cards' ? 'still-bg' : ''}`, anim !== 'none');
+  }
+
+  // ── hold-to-pick: a card is chosen only after pressing it for HOLD_MS, so a throw-tap can't pick by accident
+  private hold: { el: HTMLElement; id: string; timer: number; pointer: number } | null = null;
+  private choiceShownAt = 0;
+
+  private setupHold() {
+    const HOLD_MS = 450;
+    this.screens.addEventListener('pointerdown', (e) => {
+      const el = (e.target as HTMLElement).closest('[data-card]') as HTMLElement | null;
+      if (!el || this.mode !== 'choice' || this.hold) return;
+      if (performance.now() - this.choiceShownAt < 250) return;
+      audio.init();
+      el.classList.add('holding');
+      const id = el.dataset.card!;
+      const timer = window.setTimeout(() => {
+        this.hold = null;
+        el.classList.remove('holding');
+        this.pickCard(id);
+      }, HOLD_MS);
+      this.hold = { el, id, timer, pointer: e.pointerId };
+    });
+    const end = (e: PointerEvent) => {
+      if (!this.hold || e.pointerId !== this.hold.pointer) return;
+      this.cancelHold();
+    };
+    this.screens.addEventListener('pointerup', end);
+    this.screens.addEventListener('pointercancel', end);
+    this.screens.addEventListener('pointerleave', end);
+    this.screens.addEventListener('contextmenu', (e) => {
+      if ((e.target as HTMLElement).closest('[data-card]')) e.preventDefault();
+    });
+  }
+
+  private cancelHold() {
+    if (!this.hold) return;
+    clearTimeout(this.hold.timer);
+    this.hold.el.classList.remove('holding');
+    this.hold = null;
   }
 
   private pickCard(id: string) {
@@ -293,7 +336,7 @@ class App {
       if (g.banish(id)) {
         audio.play('error');
         this.banishMode = false;
-        this.showChoice();
+        this.showChoice('cards');
       }
       return;
     }
@@ -301,7 +344,7 @@ class App {
     g.choose(id);
     audio.play(chest ? 'chest' : 'buy');
     this.processEvents();
-    if (g.phase === 'choice') this.showChoice();
+    if (g.phase === 'choice') this.showChoice('cards');
     else {
       this.screens.innerHTML = '';
       this.mode = 'run';

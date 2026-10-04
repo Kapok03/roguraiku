@@ -232,6 +232,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
       <p>${offer.chest ? '撃破報酬：強力なカードを1枚（進化の可能性あり）' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
     </div>
     <div class="cards">${cards}</div>
+    <div class="hold-hint">${banishMode ? '除外するカードを長押し' : 'カードを長押しで決定'}</div>
     <div class="lv-actions">
       <button class="btn-sub" data-act="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
       <button class="btn-sub ${banishMode ? 'active' : ''}" data-act="banish" ${g.banishesLeft <= 0 ? 'disabled' : ''}>${icon('ban', 16)}除外 (${g.banishesLeft})</button>
