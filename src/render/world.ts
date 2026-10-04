@@ -1,0 +1,928 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {
+  FIELD_HALF_W, SPAWN_Z, THROW_ORIGIN, type Die, type Enemy, type Game, type GameEvent, type Projectile, type Zone,
+} from '../core/game';
+import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
+import { FloatingText, Particles, Transients } from './fx';
+import {
+  diceFaceTextures, fireTexture, grassTexture, groundTexture, radialTexture, ringTexture, rockTexture, skyTexture,
+  spiralTexture, stoneTexture,
+} from './textures';
+
+// material index order for BoxGeometry: +x, -x, +y, -y, +z, -z
+const FACE_LAYOUT = [2, 5, 1, 6, 3, 4];
+const FACE_UP: Record<number, THREE.Quaternion> = (() => {
+  const q = (axis: THREE.Vector3, a: number) => new THREE.Quaternion().setFromAxisAngle(axis, a);
+  const X = new THREE.Vector3(1, 0, 0);
+  const Z = new THREE.Vector3(0, 0, 1);
+  return {
+    1: new THREE.Quaternion(),
+    6: q(X, Math.PI),
+    2: q(Z, Math.PI / 2),
+    5: q(Z, -Math.PI / 2),
+    3: q(X, -Math.PI / 2),
+    4: q(X, Math.PI / 2),
+  };
+})();
+
+interface EnemyView {
+  model: EnemyModel;
+  hpBg: THREE.Mesh;
+  hpFill: THREE.Mesh;
+  flash: number;
+  dying: number;
+  lastHp: number;
+}
+
+interface DieView {
+  mesh: THREE.Mesh;
+  q: THREE.Quaternion;
+  settleFrom: THREE.Quaternion | null;
+  settleT: number;
+  yaw: number;
+  trail: number;
+}
+
+export interface DiceLook {
+  color: number;
+  pip: string;
+  values: number[] | null;
+}
+
+export class World {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera: THREE.PerspectiveCamera;
+  particles: Particles;
+  transients: Transients;
+  texts: FloatingText;
+
+  private enemyViews = new Map<number, EnemyView>();
+  private dieViews = new Map<number, DieView>();
+  private zoneViews = new Map<number, THREE.Object3D>();
+  private projViews = new Map<number, THREE.Object3D>();
+  private dieGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.14);
+  private dieMats: THREE.MeshStandardMaterial[] = [];
+  private turretMeshes: THREE.Object3D[] = [];
+  private commander: THREE.Group;
+  private wallMesh!: THREE.Mesh;
+  private wallMat!: THREE.MeshLambertMaterial;
+  private torches: THREE.Mesh[] = [];
+  private portal!: THREE.Mesh;
+
+  private aimGroup = new THREE.Group();
+  private aimRings: THREE.Mesh[] = [];
+  private aimDots: THREE.Mesh[] = [];
+
+  private shake = 0;
+  private camBase = new THREE.Vector3();
+  private camLook = new THREE.Vector3();
+  private time = 0;
+  private throwAnim = 0;
+  width = 1;
+  height = 1;
+  quality: 'high' | 'low' = 'high';
+  shakeEnabled = true;
+  numbersEnabled = true;
+  menuMode = true;
+
+  private hpBarGeo = new THREE.PlaneGeometry(1, 0.13);
+  private hpBgMat = new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.7, depthWrite: false });
+  private hpFillMat = new THREE.MeshBasicMaterial({ color: 0xff4d4d, depthWrite: false });
+  private fireTex = fireTexture();
+  private spiralTex = spiralTexture();
+  private ringTex = ringTexture();
+  private glowTex = radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+  private freezeColor = new THREE.Color(0x4cc9f0);
+  private poisonColor = new THREE.Color(0x70e000);
+  private flashColor = new THREE.Color(0xffffff);
+  private tmpColor = new THREE.Color();
+
+  constructor(private container: HTMLElement, textRoot: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    container.appendChild(this.renderer.domElement);
+
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+    this.scene.background = skyTexture();
+    this.scene.fog = new THREE.Fog(0x5b2d5e, 38, 95);
+
+    this.buildEnvironment();
+    this.commander = buildCommander();
+    this.commander.position.set(THROW_ORIGIN.x - 0.6, 2.25, THROW_ORIGIN.z + 0.2);
+    this.commander.scale.setScalar(1.1);
+    this.scene.add(this.commander);
+
+    this.particles = new Particles(900);
+    this.scene.add(this.particles.mesh);
+    this.transients = new Transients(this.scene);
+    this.texts = new FloatingText(textRoot, this.camera);
+
+    this.buildAim();
+    this.resize();
+  }
+
+  setQuality(q: 'high' | 'low') {
+    this.quality = q;
+    this.renderer.shadowMap.enabled = q === 'high';
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : 1.25));
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.material) (m.material as THREE.Material).needsUpdate = true;
+    });
+    this.resize();
+  }
+
+  // ───────────────────────────── environment ─────────────────────────────
+  private buildEnvironment() {
+    const hemi = new THREE.HemisphereLight(0xc8d2ff, 0x5a4030, 1.7);
+    this.scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffe2b8, 2.6);
+    sun.position.set(-12, 22, 8);
+    sun.target.position.set(0, 0, -16);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    const sc = sun.shadow.camera;
+    sc.left = -14;
+    sc.right = 14;
+    sc.top = 30;
+    sc.bottom = -30;
+    sc.near = 1;
+    sc.far = 80;
+    sun.shadow.bias = -0.0015;
+    this.scene.add(sun, sun.target);
+
+    // path
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(FIELD_HALF_W * 2 + 1, 96),
+      new THREE.MeshLambertMaterial({ map: groundTexture() }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, 0, -30);
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    // grass outside
+    const grassMat = new THREE.MeshLambertMaterial({ map: grassTexture() });
+    for (const side of [-1, 1]) {
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 110), grassMat);
+      g.rotation.x = -Math.PI / 2;
+      g.position.set(side * (FIELD_HALF_W + 0.5 + 20), -0.02, -30);
+      g.receiveShadow = true;
+      this.scene.add(g);
+    }
+
+    // range markers every 10m
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false });
+    for (let z = -10; z >= -40; z -= 10) {
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_HALF_W * 2, 0.12), lineMat);
+      l.rotation.x = -Math.PI / 2;
+      l.position.set(0, 0.02, z);
+      this.scene.add(l);
+    }
+
+    // side rocks & trees
+    const rockMat = new THREE.MeshLambertMaterial({ map: rockTexture(), flatShading: true });
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2d6a4f, flatShading: true });
+    const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x40916c, flatShading: true });
+    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5e3b26, flatShading: true });
+    let seed = 42;
+    const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (const side of [-1, 1]) {
+      for (let z = 4; z > -75; z -= 2.2) {
+        const rock = new THREE.Mesh(rockGeo, rockMat);
+        const s = 0.6 + r() * 1.1;
+        rock.scale.set(s, s * (0.6 + r() * 0.7), s);
+        rock.position.set(side * (FIELD_HALF_W + 0.8 + s * 0.6 + r() * 1.2), s * 0.2, z + r());
+        rock.rotation.set(r() * 3, r() * 3, r() * 3);
+        rock.castShadow = rock.receiveShadow = true;
+        this.scene.add(rock);
+        if (r() < 0.55) {
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(sharedGeo.cyl, trunkMat);
+          trunk.scale.set(0.35, 1.6, 0.35);
+          trunk.position.y = 0.8;
+          tree.add(trunk);
+          const h = 2.5 + r() * 2.5;
+          for (let k = 0; k < 3; k++) {
+            const c = new THREE.Mesh(sharedGeo.cone, k % 2 ? leafMat : leafMat2);
+            const cs = (1.9 - k * 0.45) * (h / 3.5);
+            c.scale.set(cs, h * 0.45, cs);
+            c.position.y = 1.6 + k * h * 0.28;
+            c.castShadow = true;
+            tree.add(c);
+          }
+          tree.position.set(side * (FIELD_HALF_W + 3.5 + r() * 9), 0, z + r() * 2);
+          this.scene.add(tree);
+        }
+      }
+    }
+
+    // spawn portal
+    const arch = new THREE.Group();
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x3c3350, flatShading: true });
+    for (const side of [-1, 1]) {
+      const p = new THREE.Mesh(sharedGeo.box, stoneMat);
+      p.scale.set(1.4, 9, 1.4);
+      p.position.set(side * (FIELD_HALF_W - 0.2), 4.5, 0);
+      arch.add(p);
+    }
+    const top = new THREE.Mesh(sharedGeo.box, stoneMat);
+    top.scale.set(FIELD_HALF_W * 2 + 2, 1.4, 1.6);
+    top.position.y = 9.2;
+    arch.add(top);
+    this.portal = new THREE.Mesh(
+      new THREE.PlaneGeometry(FIELD_HALF_W * 2 - 1.2, 8.5),
+      new THREE.MeshBasicMaterial({ map: this.spiralTex, color: 0x9d4edd, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    this.portal.position.set(0, 4.4, -0.2);
+    arch.add(this.portal);
+    arch.position.z = SPAWN_Z - 4;
+    this.scene.add(arch);
+
+    // wall
+    const stone = stoneTexture();
+    this.wallMat = new THREE.MeshLambertMaterial({ map: stone });
+    this.wallMesh = new THREE.Mesh(new THREE.BoxGeometry(FIELD_HALF_W * 2 + 3, 2.2, 1.4), this.wallMat);
+    this.wallMesh.position.set(0, 1.1, 0.75);
+    this.wallMesh.castShadow = this.wallMesh.receiveShadow = true;
+    this.scene.add(this.wallMesh);
+    const crenMat = new THREE.MeshLambertMaterial({ color: 0x6d6580, flatShading: true });
+    for (let x = -FIELD_HALF_W - 1; x <= FIELD_HALF_W + 1.01; x += 1.25) {
+      const c = new THREE.Mesh(sharedGeo.box, crenMat);
+      c.scale.set(0.7, 0.6, 0.5);
+      c.position.set(x, 2.5, 0.2);
+      c.castShadow = true;
+      this.scene.add(c);
+    }
+    // walkway
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(FIELD_HALF_W * 2 + 3, 0.3, 3), new THREE.MeshLambertMaterial({ color: 0x7a5c44 }));
+    walk.position.set(0, 2.1, 2.4);
+    walk.receiveShadow = true;
+    this.scene.add(walk);
+    // banners & torches
+    const bannerMat = new THREE.MeshLambertMaterial({ color: 0xc1121f, side: THREE.DoubleSide });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+    for (const x of [-FIELD_HALF_W + 0.6, -3, 3, FIELD_HALF_W - 0.6]) {
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.5), bannerMat);
+      b.position.set(x, 1.15, 0.03);
+      this.scene.add(b);
+      const pole = new THREE.Mesh(sharedGeo.cyl, trunkMat);
+      pole.scale.set(0.08, 0.9, 0.08);
+      pole.position.set(x + 0.8, 2.9, 0.15);
+      this.scene.add(pole);
+      const fl = new THREE.Mesh(sharedGeo.sphere, flameMat);
+      fl.scale.set(0.3, 0.45, 0.3);
+      fl.position.set(x + 0.8, 3.45, 0.15);
+      this.scene.add(fl);
+      this.torches.push(fl);
+    }
+    // turrets (hidden until skill)
+    for (const side of [-1, 1]) {
+      const t = new THREE.Group();
+      const base = new THREE.Mesh(sharedGeo.cyl, crenMat);
+      base.scale.set(1.1, 0.8, 1.1);
+      base.position.y = 0.4;
+      t.add(base);
+      const barrel = new THREE.Mesh(sharedGeo.box, new THREE.MeshLambertMaterial({ color: 0xffd166, flatShading: true }));
+      barrel.scale.set(0.45, 0.45, 1.1);
+      barrel.position.set(0, 0.95, -0.4);
+      barrel.rotation.x = 0.35;
+      t.add(barrel);
+      t.position.set(side * 6.2, 2.4, 0.6);
+      t.visible = false;
+      this.scene.add(t);
+      this.turretMeshes.push(t);
+    }
+  }
+
+  private buildAim() {
+    const ringMat = new THREE.MeshBasicMaterial({ map: this.ringTex, color: 0x9bf6ff, transparent: true, depthWrite: false, opacity: 0.9 });
+    for (let i = 0; i < 6; i++) {
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), ringMat);
+      r.rotation.x = -Math.PI / 2;
+      r.position.y = 0.06;
+      r.visible = false;
+      this.aimRings.push(r);
+      this.aimGroup.add(r);
+    }
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xcaf0f8, transparent: true, opacity: 0.75, depthWrite: false });
+    for (let i = 0; i < 18; i++) {
+      const d = new THREE.Mesh(sharedGeo.sphere, dotMat);
+      d.scale.setScalar(0.16);
+      this.aimDots.push(d);
+      this.aimGroup.add(d);
+    }
+    this.aimGroup.visible = false;
+    this.scene.add(this.aimGroup);
+  }
+
+  showAim(tx: number, tz: number, n: number, size: number, ok: boolean) {
+    this.aimGroup.visible = true;
+    const ox = THROW_ORIGIN.x;
+    const oz = THROW_ORIGIN.z;
+    const dx = tx - ox;
+    const dz = tz - oz;
+    const dist = Math.hypot(dx, dz);
+    const px = -dz / dist;
+    const pz = dx / dist;
+    const spacing = 1.25 * size;
+    for (let i = 0; i < this.aimRings.length; i++) {
+      const r = this.aimRings[i];
+      r.visible = i < n;
+      if (!r.visible) continue;
+      const off = (i - (n - 1) / 2) * spacing;
+      r.position.set(tx + px * off, 0.06, tz + pz * off);
+      const s = (0.85 * size + 0.5) * 2 * (1 + Math.sin(this.time * 10) * 0.05);
+      r.scale.set(s, s, s);
+    }
+    (this.aimRings[0].material as THREE.MeshBasicMaterial).color.setHex(ok ? 0x9bf6ff : 0xff6b6b);
+    const arc = 2.2 + dist * 0.11;
+    for (let i = 0; i < this.aimDots.length; i++) {
+      const k = (i + 1) / (this.aimDots.length + 1);
+      const d = this.aimDots[i];
+      d.position.set(ox + dx * k, THROW_ORIGIN.y * (1 - k) + 4 * arc * k * (1 - k), oz + dz * k);
+    }
+  }
+
+  hideAim() {
+    this.aimGroup.visible = false;
+  }
+
+  /** screen → ground point */
+  private ray = new THREE.Raycaster();
+  private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  screenToGround(sx: number, sy: number): [number, number] | null {
+    const ndc = new THREE.Vector2((sx / this.width) * 2 - 1, -(sy / this.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const p = new THREE.Vector3();
+    if (!this.ray.ray.intersectPlane(this.plane, p)) return null;
+    return [p.x, p.z];
+  }
+
+  groundToScreen(x: number, z: number): [number, number] {
+    const v = new THREE.Vector3(x, 0, z).project(this.camera);
+    return [(v.x * 0.5 + 0.5) * this.width, (-v.y * 0.5 + 0.5) * this.height];
+  }
+
+  resize() {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.width = w;
+    this.height = h;
+    this.renderer.setSize(w, h, false);
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    // keep the whole lane visible on tall phones and wide desktops
+    const hfov = 62;
+    let vfov = (2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hfov / 2)) / aspect) * 180) / Math.PI;
+    vfov = THREE.MathUtils.clamp(vfov, 46, 82);
+    this.camera.fov = vfov;
+    const portrait = aspect < 0.8;
+    this.camBase.set(0, portrait ? 16 : 11.5, portrait ? 8.5 : 9);
+    this.camLook.set(0, 0, portrait ? -18 : -19);
+    this.camera.updateProjectionMatrix();
+  }
+
+  addShake(v: number) {
+    if (this.shakeEnabled) this.shake = Math.min(1.2, this.shake + v);
+  }
+
+  // ───────────────────────────── per-frame sync ─────────────────────────────
+  reset() {
+    for (const v of this.enemyViews.values()) this.scene.remove(v.model.root, v.hpBg, v.hpFill);
+    for (const v of this.dieViews.values()) this.scene.remove(v.mesh);
+    for (const v of this.zoneViews.values()) this.scene.remove(v);
+    for (const v of this.projViews.values()) this.scene.remove(v);
+    this.enemyViews.clear();
+    this.dieViews.clear();
+    this.zoneViews.clear();
+    this.projViews.clear();
+    this.particles.clear();
+    this.transients.clear();
+    this.texts.clear();
+    this.hideAim();
+    this.wallMat.color.setHex(0xffffff);
+  }
+
+  setDiceLook(look: DiceLook) {
+    const texs = diceFaceTextures(look.color, look.pip, look.values);
+    this.dieMats = FACE_LAYOUT.map(
+      (f) => new THREE.MeshStandardMaterial({ map: texs[f - 1], roughness: 0.35, metalness: 0.05 }),
+    );
+  }
+
+  render(dt: number, game: Game | null) {
+    this.time += dt;
+    if (game) this.sync(game, dt);
+    this.particles.update(dt);
+    this.transients.update(dt);
+
+    // ambient animation
+    for (const [i, t] of this.torches.entries()) {
+      const f = 1 + Math.sin(this.time * 13 + i * 2) * 0.12 + Math.sin(this.time * 7.3 + i) * 0.08;
+      t.scale.set(0.3 * f, 0.45 * f, 0.3 * f);
+    }
+    this.portal.rotation.z = this.time * 0.4;
+
+    // commander throw animation
+    this.throwAnim = Math.max(0, this.throwAnim - dt * 4);
+    const arm = this.commander.userData.arm as THREE.Group;
+    arm.rotation.x = -this.throwAnim * 2.6 + (1 - this.throwAnim) * Math.sin(this.time * 2) * 0.05;
+
+    // camera
+    this.shake = Math.max(0, this.shake - dt * 2.5);
+    const cam = this.camera;
+    if (this.menuMode) {
+      const a = Math.sin(this.time * 0.15) * 0.35;
+      cam.position.set(Math.sin(a) * 16, 9 + Math.sin(this.time * 0.2) * 0.6, 13 + Math.cos(a) * 2);
+      cam.lookAt(0, 1, -16);
+    } else {
+      const s = this.shake * this.shake * 0.6;
+      cam.position.set(
+        this.camBase.x + (Math.random() - 0.5) * s,
+        this.camBase.y + (Math.random() - 0.5) * s,
+        this.camBase.z + (Math.random() - 0.5) * s,
+      );
+      cam.lookAt(this.camLook);
+    }
+    this.texts.update(dt, this.width, this.height);
+    this.renderer.render(this.scene, cam);
+  }
+
+  private sync(g: Game, dt: number) {
+    for (const t of this.turretMeshes) t.visible = !!g.stats.skills.turret;
+
+    // enemies
+    const seen = new Set<number>();
+    for (const e of g.enemies) {
+      seen.add(e.id);
+      let v = this.enemyViews.get(e.id);
+      if (!v) v = this.createEnemyView(e);
+      this.updateEnemyView(v, e, dt);
+    }
+    for (const [id, v] of this.enemyViews) {
+      if (seen.has(id)) continue;
+      // death animation
+      v.dying += dt;
+      const k = v.dying / 0.25;
+      v.model.root.scale.setScalar(Math.max(0.01, (1 - k) * v.model.root.userData.baseScale));
+      v.model.root.position.y += dt * 2;
+      v.hpBg.visible = v.hpFill.visible = false;
+      if (k >= 1) {
+        this.scene.remove(v.model.root);
+        for (const m of v.model.mats) m.dispose();
+        this.enemyViews.delete(id);
+      }
+    }
+
+    // dice
+    const dseen = new Set<number>();
+    for (const d of g.dice) {
+      dseen.add(d.id);
+      let v = this.dieViews.get(d.id);
+      if (!v) v = this.createDieView(d);
+      this.updateDieView(v, d, dt);
+    }
+    for (const [id, v] of this.dieViews) {
+      if (!dseen.has(id)) {
+        this.scene.remove(v.mesh);
+        this.dieViews.delete(id);
+      }
+    }
+
+    // zones
+    const zseen = new Set<number>();
+    for (const z of g.zones) {
+      zseen.add(z.id);
+      let o = this.zoneViews.get(z.id);
+      if (!o) {
+        o = this.createZone(z);
+        this.zoneViews.set(z.id, o);
+      }
+      this.updateZone(o, z);
+    }
+    for (const [id, o] of this.zoneViews) {
+      if (!zseen.has(id)) {
+        this.scene.remove(o);
+        this.zoneViews.delete(id);
+      }
+    }
+
+    // projectiles
+    const pseen = new Set<number>();
+    for (const p of g.projectiles) {
+      pseen.add(p.id);
+      let o = this.projViews.get(p.id);
+      if (!o) {
+        o = this.createProjectile(p);
+        this.projViews.set(p.id, o);
+      }
+      o.position.set(p.x, p.y, p.z);
+      if (p.kind === 'arrow') {
+        o.lookAt(0, 1.5, 1);
+      } else if (Math.random() < 0.6) {
+        this.particles.spawn(p.x, p.y, p.z, Math.random() < 0.5 ? 0xff6d00 : 0xffd166, 1, 1, 0.3, 0.4, -2, 0.5);
+      }
+    }
+    for (const [id, o] of this.projViews) {
+      if (!pseen.has(id)) {
+        this.scene.remove(o);
+        this.projViews.delete(id);
+      }
+    }
+
+    // wall damage tint
+    const ratio = g.wallHp / g.stats.wallMaxHp;
+    this.tmpColor.setRGB(1, 0.55 + ratio * 0.45, 0.55 + ratio * 0.45);
+    this.wallMat.color.lerp(this.tmpColor, 0.1);
+  }
+
+  private createEnemyView(e: Enemy): EnemyView {
+    const model = buildEnemy(e.kind, e.def.color);
+    const s = e.def.boss ? 1 : (e.radius / 0.5) * 1.25;
+    model.root.userData.baseScale = s;
+    model.root.scale.setScalar(s);
+    model.root.position.set(e.x, e.y, e.z);
+    this.scene.add(model.root);
+    const hpBg = new THREE.Mesh(this.hpBarGeo, this.hpBgMat);
+    const hpFill = new THREE.Mesh(this.hpBarGeo, this.hpFillMat);
+    hpBg.renderOrder = 10;
+    hpFill.renderOrder = 11;
+    hpBg.visible = hpFill.visible = false;
+    this.scene.add(hpBg, hpFill);
+    const v: EnemyView = { model, hpBg, hpFill, flash: 0, dying: 0, lastHp: e.hp };
+    model.root.userData.hp = [hpBg, hpFill];
+    this.enemyViews.set(e.id, v);
+    // spawn puff
+    this.particles.spawn(e.x, 0.5, e.z, 0x9d4edd, 6, 2, 0.25, 0.5, 4, 2);
+    return v;
+  }
+
+  private updateEnemyView(v: EnemyView, e: Enemy, _dt: number) {
+    const m = v.model;
+    const root = m.root;
+    root.position.x += (e.x - root.position.x) * 0.5;
+    root.position.z += (e.z - root.position.z) * 0.5;
+    const t = this.time;
+    const moving = e.state === 'walk' && e.freezeT <= 0 && e.pullT <= 0;
+    const speed = e.speed * (1 - e.slow);
+    const ph = t * (4 + speed * 2.5) + e.phase;
+    let y = e.y;
+    if (e.def.flying) y += Math.sin(t * 3 + e.phase) * 0.25;
+    else if (moving) y += Math.abs(Math.sin(ph)) * 0.12;
+    root.position.y = y;
+    m.body.rotation.z = moving && !e.def.flying ? Math.sin(ph) * 0.08 : 0;
+    // attacking lunge
+    if (e.state === 'wall' || e.state === 'shoot') m.body.position.z = Math.max(0, Math.sin(t * 6 + e.phase)) * 0.25;
+    else m.body.position.z = 0;
+    for (const [i, l] of m.legs.entries()) l.rotation.x = moving ? Math.sin(ph + i * Math.PI) * 0.7 : 0;
+    for (const [i, w] of m.wings.entries()) {
+      if (e.kind === 'boss_lord') w.rotation.y = t * 0.8;
+      else w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(t * (e.def.boss ? 5 : 16) + e.phase) * 0.7;
+    }
+    root.rotation.y = e.kind === 'boss_dragon' ? Math.sin(t * 0.6) * 0.2 : 0;
+
+    // tint
+    if (e.hp < v.lastHp - 0.01) v.flash = 0.12;
+    v.lastHp = e.hp;
+    v.flash = Math.max(0, v.flash - _dt);
+    let em: THREE.Color | null = null;
+    let amt = 0;
+    if (v.flash > 0) {
+      em = this.flashColor;
+      amt = 0.85 * (v.flash / 0.12);
+    } else if (e.freezeT > 0) {
+      em = this.freezeColor;
+      amt = 0.7;
+    } else if (e.slow > 0) {
+      em = this.freezeColor;
+      amt = 0.3;
+    } else if (e.poison > 0) {
+      em = this.poisonColor;
+      amt = 0.25 + Math.sin(t * 8) * 0.12;
+    }
+    for (const mat of m.mats) {
+      if (em) mat.emissive.copy(em).multiplyScalar(amt);
+      else mat.emissive.setRGB(0, 0, 0);
+    }
+    if (e.poison > 0 && Math.random() < 0.05) this.particles.spawn(e.x, 1, e.z, 0x70e000, 1, 0.5, 0.15, 0.6, -1, 1);
+
+    // hp bar
+    const show = !e.def.boss && e.hp < e.maxHp;
+    v.hpBg.visible = v.hpFill.visible = show;
+    if (show) {
+      const h = m.height * root.userData.baseScale + 0.35 + y;
+      const w = Math.max(0.8, e.radius * 2);
+      v.hpBg.position.set(e.x, h, e.z);
+      v.hpBg.scale.set(w, 1, 1);
+      v.hpBg.quaternion.copy(this.camera.quaternion);
+      const r = Math.max(0, e.hp / e.maxHp);
+      v.hpFill.quaternion.copy(this.camera.quaternion);
+      v.hpFill.scale.set(w * r, 0.75, 1);
+      const off = new THREE.Vector3(-(w * (1 - r)) / 2, 0, 0.01).applyQuaternion(this.camera.quaternion);
+      v.hpFill.position.set(e.x + off.x, h + off.y, e.z + off.z);
+    }
+  }
+
+  removeEnemyHp(id: number) {
+    const v = this.enemyViews.get(id);
+    if (!v) return;
+    this.scene.remove(v.hpBg, v.hpFill);
+  }
+
+  private createDieView(d: Die): DieView {
+    const mesh = new THREE.Mesh(this.dieGeo, this.dieMats);
+    mesh.castShadow = true;
+    const s = 0.72 * d.size;
+    mesh.scale.setScalar(s);
+    this.scene.add(mesh);
+    const yaw = Math.random() * Math.PI * 2;
+    const v: DieView = { mesh, q: new THREE.Quaternion(), settleFrom: null, settleT: 0, yaw, trail: 0 };
+    mesh.quaternion.setFromEuler(new THREE.Euler(d.spin, d.spin * 1.3, d.spin * 0.7));
+    this.dieViews.set(d.id, v);
+    return v;
+  }
+
+  private axis = new THREE.Vector3();
+  private qtmp = new THREE.Quaternion();
+  private updateDieView(v: DieView, d: Die, dt: number) {
+    const s = 0.72 * d.size;
+    const mesh = v.mesh;
+    mesh.position.set(d.x, d.y + s / 2, d.z);
+    if (d.phase === 'flight' || d.phase === 'hop') {
+      this.axis.set(1, 0.4 + (d.spin % 1), 0.2).normalize();
+      this.qtmp.setFromAxisAngle(this.axis, dt * 14);
+      mesh.quaternion.premultiply(this.qtmp);
+      v.trail += dt;
+      if (v.trail > 0.03 && this.quality === 'high') {
+        v.trail = 0;
+        this.particles.spawn(d.x, d.y + s / 2, d.z, d.turret ? 0xffd166 : 0xcaf0f8, 1, 0.2, 0.12 * d.size, 0.25, 0, 0);
+      }
+    } else if (d.phase === 'roll') {
+      this.axis.set(d.dirZ, 0, -d.dirX).normalize();
+      this.qtmp.setFromAxisAngle(this.axis, (d.v * dt) / (s * 0.5));
+      mesh.quaternion.premultiply(this.qtmp);
+      if (Math.random() < 0.3) this.particles.spawn(d.x, 0.1, d.z, 0x8d7b68, 1, 1, 0.12, 0.4, 6, 1);
+    } else {
+      if (!v.settleFrom) {
+        v.settleFrom = mesh.quaternion.clone();
+        const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw);
+        v.q.copy(yawQ).multiply(FACE_UP[d.face]);
+        v.settleT = 0;
+      }
+      v.settleT = Math.min(1, v.settleT + dt / 0.12);
+      mesh.quaternion.slerpQuaternions(v.settleFrom, v.q, v.settleT);
+      const fade = Math.max(0, (d.settleT - 0.45) / 0.25);
+      mesh.scale.setScalar(s * (1 - fade * 0.9));
+      return;
+    }
+    mesh.scale.setScalar(s);
+  }
+
+  private createZone(z: Zone): THREE.Object3D {
+    const g = new THREE.Group();
+    if (z.kind === 'fire') {
+      const disc = new THREE.Mesh(
+        new THREE.CircleGeometry(1, 24),
+        new THREE.MeshBasicMaterial({ map: this.fireTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      disc.userData.ownMat = true;
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.y = 0.05;
+      g.add(disc);
+    } else {
+      const disc = new THREE.Mesh(
+        new THREE.CircleGeometry(1, 32),
+        new THREE.MeshBasicMaterial({ map: this.spiralTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.y = 0.07;
+      g.add(disc);
+      const core = new THREE.Mesh(sharedGeo.sphereSmooth, new THREE.MeshBasicMaterial({ color: 0x10002b }));
+      core.scale.setScalar(0.8);
+      core.position.y = 0.6;
+      g.add(core);
+    }
+    g.position.set(z.x, 0, z.z);
+    this.scene.add(g);
+    return g;
+  }
+
+  private updateZone(o: THREE.Object3D, z: Zone) {
+    const k = z.t / z.dur;
+    const disc = o.children[0] as THREE.Mesh;
+    const mat = disc.material as THREE.MeshBasicMaterial;
+    if (z.kind === 'fire') {
+      const grow = Math.min(1, z.t * 6);
+      disc.scale.setScalar(z.r * grow * (1 + Math.sin(this.time * 20 + z.id) * 0.04));
+      mat.opacity = k > 0.75 ? (1 - k) / 0.25 : 1;
+      if (Math.random() < (this.quality === 'high' ? 0.5 : 0.2)) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.random() * z.r * 0.8;
+        this.particles.spawn(z.x + Math.cos(a) * rr, 0.2, z.z + Math.sin(a) * rr, Math.random() < 0.5 ? 0xff9e00 : 0xff4800, 1, 0.3, 0.22, 0.6, -3, 1);
+      }
+    } else {
+      disc.scale.setScalar(z.r * (1 - k * 0.5));
+      disc.rotation.z = this.time * 6;
+      mat.opacity = 0.9;
+      const core = o.children[1];
+      core.scale.setScalar(0.5 + k * 0.8);
+    }
+  }
+
+  private createProjectile(p: Projectile): THREE.Object3D {
+    if (p.kind === 'arrow') {
+      const g = new THREE.Group();
+      const shaft = new THREE.Mesh(sharedGeo.box, new THREE.MeshBasicMaterial({ color: 0x8b5a2b }));
+      shaft.scale.set(0.06, 0.06, 0.9);
+      g.add(shaft);
+      const tip = new THREE.Mesh(sharedGeo.cone, new THREE.MeshBasicMaterial({ color: 0xdee2e6 }));
+      tip.scale.set(0.12, 0.25, 0.12);
+      tip.rotation.x = Math.PI / 2;
+      tip.position.z = 0.5;
+      g.add(tip);
+      this.scene.add(g);
+      return g;
+    }
+    const m = new THREE.Mesh(sharedGeo.sphereSmooth, new THREE.MeshBasicMaterial({ color: 0xffb703 }));
+    m.scale.setScalar(0.9);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff6d00, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(4);
+    m.add(glow);
+    this.scene.add(m);
+    return m;
+  }
+
+  // ───────────────────────────── events → effects ─────────────────────────────
+  handle(e: GameEvent, g: Game) {
+    switch (e.t) {
+      case 'throw':
+        if (!e.turret) this.throwAnim = 1;
+        else {
+          const t = this.turretMeshes[e.turret > 0 ? 1 : 0];
+          this.particles.spawn(t.position.x, 3.4, 0.2, 0xffd166, 6, 2, 0.15, 0.3, 2, 2);
+        }
+        break;
+      case 'land': {
+        const s = e.size;
+        this.particles.spawn(e.x, 0.1, e.z, 0xb08968, e.mini ? 3 : 8, 3, 0.16 * s, 0.45, 12, 2);
+        this.ring(e.x, e.z, 0.85 * s + 0.6, 0xffffff, 0.3);
+        if (!e.mini) {
+          const cls = e.combo === 3 ? 'face face-triple' : e.combo === 2 ? 'face face-pair' : e.face === 6 ? 'face face-six' : e.face === 1 ? 'face face-one' : 'face';
+          this.texts.add(String(e.value), e.x, 1.6, e.z, cls, 0.7, 2.5, 1);
+        }
+        break;
+      }
+      case 'hit': {
+        if (this.numbersEnabled) {
+          const cls = e.big ? 'dmg dmg-big' : e.src === 'lightning' ? 'dmg dmg-bolt' : e.src === 'explosion' || e.src === 'shock' ? 'dmg dmg-boom' : 'dmg';
+          this.texts.add(fmt(e.dmg), e.x + (Math.random() - 0.5) * 0.6, e.y + 1.8, e.z, cls, 0.6, 2.6, e.big ? 1.15 : 0.85);
+        }
+        this.particles.spawn(e.x, e.y + 0.8, e.z, 0xffffff, 2, 3, 0.1, 0.25, 8, 2);
+        break;
+      }
+      case 'kill': {
+        const n = e.boss ? 60 : 10;
+        this.particles.spawn(e.x, e.y + 0.7, e.z, e.color, n, e.boss ? 9 : 4.5, e.boss ? 0.45 : 0.22, 0.8, 14, e.boss ? 9 : 5);
+        if (e.gold >= 1) this.particles.spawn(e.x, e.y + 0.9, e.z, 0xffd60a, Math.min(6, Math.ceil(e.gold)), 2, 0.14, 0.7, 10, 6);
+        this.removeEnemyHp(e.id);
+        if (e.boss) {
+          this.addShake(1.2);
+          this.explosionFx(e.x, e.z, 6, true);
+        }
+        break;
+      }
+      case 'lightning':
+        this.boltFx(e.pts);
+        break;
+      case 'explosion':
+        this.explosionFx(e.x, e.z, e.r, e.big);
+        this.addShake(e.big ? 0.35 : 0.15);
+        break;
+      case 'shock':
+        this.ring(e.x, e.z, e.r, 0xff70a6, 0.4, 0.5);
+        this.particles.spawn(e.x, 0.3, e.z, 0xff70a6, 14, 7, 0.18, 0.5, 6, 2);
+        this.addShake(0.2);
+        break;
+      case 'combo':
+        this.texts.add(e.kind === 3 ? '3つ揃い!!' : 'ゾロ目!', e.x, 3.2, e.z, e.kind === 3 ? 'combo combo-3' : 'combo', 1.1, 1.6, 1);
+        break;
+      case 'wallhit':
+        if (Math.random() < 0.3) this.particles.spawn(e.x, 1.6, -0.1, 0x9a8c98, 3, 2, 0.18, 0.5, 10, 2);
+        this.addShake(Math.min(0.25, e.dmg * 0.02));
+        break;
+      case 'heal':
+        this.particles.spawn(e.x, 1, e.z, 0x80ffdb, 10, 2, 0.15, 0.7, -2, 2);
+        break;
+      case 'summon':
+        this.ring(e.x, e.z, 4, 0x9d4edd, 0.5, 0.6);
+        break;
+      case 'enrage':
+        this.addShake(0.8);
+        break;
+      case 'levelup':
+        this.particles.spawn(this.commander.position.x, 3, this.commander.position.z, 0xffd60a, 24, 4, 0.16, 0.9, 4, 6);
+        break;
+      case 'waveclear':
+        this.texts.add(`+${fmt(e.gold)}`, 0, 4, -6, 'gold-pop', 1.2, 1, 1.2);
+        break;
+      default:
+        break;
+    }
+    void g;
+  }
+
+  private ring(x: number, z: number, r: number, color: number, dur: number, opacity = 0.8) {
+    const m = new THREE.Mesh(
+      new THREE.RingGeometry(0.85, 1, 32),
+      new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    m.userData.ownMat = true;
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.08, z);
+    this.transients.add(m, dur, (k, o) => {
+      const s = r * (0.3 + k * 0.7);
+      o.scale.set(s, s, s);
+      ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (1 - k) * opacity;
+    });
+  }
+
+  private explosionFx(x: number, z: number, r: number, big: boolean) {
+    const m = new THREE.Mesh(
+      sharedGeo.sphere,
+      new THREE.MeshBasicMaterial({ color: big ? 0xff4800 : 0xff9e00, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    m.userData.ownMat = true;
+    m.position.set(x, 0.3, z);
+    this.transients.add(m, 0.35, (k, o) => {
+      const s = r * 2 * (0.3 + Math.sqrt(k) * 0.8);
+      o.scale.set(s, s * 0.6, s);
+      ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.8;
+    });
+    this.ring(x, z, r * 1.1, 0xffd166, 0.35);
+    this.particles.spawn(x, 0.4, z, 0xff7b00, big ? 26 : 14, r * 2.5, 0.25, 0.6, 10, 4);
+    this.particles.spawn(x, 0.4, z, 0x3d3d3d, big ? 10 : 5, r * 1.2, 0.35, 0.9, -1, 2);
+  }
+
+  private boltFx(pts: [number, number, number][]) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xbde0fe, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const core = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1, z1] = pts[i];
+      const [x2, y2, z2] = pts[i + 1];
+      // jagged subdivisions
+      const segs = 5;
+      let px = x1;
+      let py = y1 + 0.5;
+      let pz = z1;
+      for (let s = 1; s <= segs; s++) {
+        const k = s / segs;
+        const j = s === segs ? 0 : 0.6;
+        const nx = x1 + (x2 - x1) * k + (Math.random() - 0.5) * j;
+        const ny = y1 + 0.5 + (y2 - y1) * k + (Math.random() - 0.5) * j + Math.sin(k * Math.PI) * 1.2;
+        const nz = z1 + (z2 - z1) * k + (Math.random() - 0.5) * j;
+        a.set(px, py, pz);
+        b.set(nx, ny, nz);
+        for (const [m, w] of [[mat, 0.16], [core, 0.05]] as const) {
+          const seg = new THREE.Mesh(sharedGeo.box, m);
+          seg.position.copy(a).add(b).multiplyScalar(0.5);
+          seg.lookAt(b);
+          seg.scale.set(w, w, a.distanceTo(b));
+          g.add(seg);
+        }
+        px = nx;
+        py = ny;
+        pz = nz;
+      }
+      this.particles.spawn(x2, y2 + 0.5, z2, 0xbde0fe, 4, 3, 0.1, 0.3, 4, 2);
+    }
+    g.userData.mats = [mat, core];
+    this.transients.add(g, 0.22, (k) => {
+      mat.opacity = (1 - k) * 0.9;
+      core.opacity = 1 - k;
+      if (k >= 1) {
+        mat.dispose();
+        core.dispose();
+      }
+    });
+  }
+}
+
+export function fmt(n: number): string {
+  if (n < 10) return n > 0 && n < 1 ? n.toFixed(1) : Math.floor(n).toString();
+  if (n < 1000) return Math.round(n).toString();
+  if (n < 1e6) return (n / 1000).toFixed(n < 1e4 ? 1 : 0) + 'K';
+  if (n < 1e9) return (n / 1e6).toFixed(1) + 'M';
+  return (n / 1e9).toFixed(1) + 'B';
+}

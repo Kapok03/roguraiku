@@ -1,0 +1,334 @@
+import { CARDS, CARD_MAP, RARITY_LABEL, type CardDef } from '../core/cards';
+import { ENEMIES, FINAL_WAVE, threatGold, threatHp } from '../core/enemies';
+import type { Game } from '../core/game';
+import {
+  DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
+} from '../core/meta';
+import type { RunReward } from '../core/progress';
+import { fmt } from '../render/world';
+import { icon } from './icons';
+import { skillPips } from './hud';
+
+export type HubTab = 'play' | 'upgrade' | 'research' | 'codex';
+
+const KIND_TAG: Record<string, string> = {
+  skill: '<span class="tag tag-skill">スキル</span>',
+  stat: '<span class="tag tag-stat">強化</span>',
+  evo: '<span class="tag tag-evo">進化</span>',
+  util: '',
+};
+
+export function threatLabel(t: number): string {
+  return t === 0 ? '通常' : `危険度 ${t}`;
+}
+
+export function threatDesc(t: number): string {
+  if (t === 0) return '30ウェーブを守り抜け。クリアで「危険度」が解放される。';
+  return `敵HP ×${threatHp(t).toFixed(1)}・攻撃/速度UP ／ コイン ×${threatGold(t).toFixed(2)}`;
+}
+
+export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
+  const up = META_UPGRADES.some((m) => {
+    const lv = save.upgrades[m.id] ?? 0;
+    return lv < m.maxLv && (!m.reqWave || save.bestWave >= m.reqWave) && save.coins >= metaCost(m, lv);
+  });
+  const res = researchList().some((r) => !save.research[r.id] && save.bestWave >= r.reqWave && save.coins >= r.cost);
+  return { up, res };
+}
+
+export function hubHtml(save: SaveData, tab: HubTab): string {
+  const aff = hasAffordable(save);
+  const tabs: [HubTab, string, string, boolean][] = [
+    ['play', 'castle', '出撃', false],
+    ['upgrade', 'up', '強化', aff.up],
+    ['research', 'book', '研究', aff.res],
+    ['codex', 'cards', '図鑑', false],
+  ];
+  return `
+  <div class="wrap">
+    <div class="hub-head">
+      <div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${fmt(save.coins)}</span></div>
+      <button class="btn-icon" data-act="settings" aria-label="設定">${icon('gear', 20)}</button>
+    </div>
+    <div class="tabs-body">${tabBody(save, tab)}</div>
+    <div class="tabbar">
+      ${tabs.map(([id, ic, label, dot]) => `<button class="tab ${tab === id ? 'on' : ''}" data-tab="${id}">${dot ? '<i class="dot"></i>' : ''}${icon(ic, 20)}${label}</button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function tabBody(save: SaveData, tab: HubTab): string {
+  switch (tab) {
+    case 'play':
+      return playTab(save);
+    case 'upgrade':
+      return upgradeTab(save);
+    case 'research':
+      return researchTab(save);
+    case 'codex':
+      return codexTab(save);
+  }
+}
+
+function playTab(save: SaveData): string {
+  const dice = DICE_TYPES.find((d) => d.id === save.selectedDice) ?? DICE_TYPES[0];
+  const unlockedDice = DICE_TYPES.filter((d) => !d.unlock || save.research[d.id]);
+  const di = unlockedDice.findIndex((d) => d.id === dice.id);
+  const maxThreat = save.maxThreatCleared + 1;
+  const t = Math.min(save.selectedThreat, maxThreat);
+  const best = save.bestWaveByThreat[t] ?? 0;
+  const next = WAVE_MILESTONES.find((m) => !save.milestones[`w${m.wave}`]);
+  const col = '#' + dice.color.toString(16).padStart(6, '0');
+  return `
+  <div class="logo"><h1>ダイス砦</h1><small>DICE BASTION</small></div>
+  <div class="card-panel play-panel">
+    <div class="best">
+      <div>最高到達<b>${best >= FINAL_WAVE && save.maxThreatCleared >= t ? 'CLEAR' : `W${best}`}</b></div>
+      <div>出撃回数<b>${save.runs}</b></div>
+      <div>総撃破<b>${fmt(save.totalKills)}</b></div>
+    </div>
+    <button class="btn-play" data-act="start">${icon('dice', 26)}出撃</button>
+    <div class="sel-row">
+      <div class="selector">
+        <button class="arrow" data-act="dice-prev" ${di <= 0 ? 'disabled' : ''}>◀</button>
+        <div class="val"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b></div>
+        <button class="arrow" data-act="dice-next" ${di >= unlockedDice.length - 1 ? 'disabled' : ''}>▶</button>
+      </div>
+      <div class="selector">
+        <button class="arrow" data-act="threat-prev" ${t <= 0 ? 'disabled' : ''}>◀</button>
+        <div class="val"><small>難易度</small><b>${threatLabel(t)}</b></div>
+        <button class="arrow" data-act="threat-next" ${t >= maxThreat ? 'disabled' : ''}>▶</button>
+      </div>
+    </div>
+    <div class="sel-desc">${dice.desc}<br>${threatDesc(t)}</div>
+  </div>
+  ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}到達</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
+  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
+    <b style="color:var(--text)">遊び方</b><br>
+    ・画面を<b style="color:var(--text)">上へスワイプ</b>（またはタップ）でサイコロを投擲。出目×攻撃力のダメージ！<br>
+    ・着弾したサイコロは奥へ転がり、敵をなぎ倒す。敵の少し<b style="color:var(--text)">手前</b>を狙うのがコツ。<br>
+    ・レベルアップで3択のカードを選んでビルドを作ろう。<br>
+    ・倒れても<b style="color:var(--gold)">コイン</b>は持ち帰れる。強化と研究でどんどん先へ！
+  </div>`;
+}
+
+function lvBar(lv: number, max: number): string {
+  if (max > 20) return '';
+  let h = '<div class="lvbar">';
+  for (let i = 0; i < max; i++) h += `<i class="${i < lv ? 'on' : ''}"></i>`;
+  return h + '</div>';
+}
+
+function upgradeTab(save: SaveData): string {
+  const groups: [string, string][] = [
+    ['attack', '攻撃'],
+    ['defense', '防衛'],
+    ['economy', '経済'],
+    ['tactics', '戦術'],
+  ];
+  return groups
+    .map(([g, label]) => {
+      const rows = META_UPGRADES.filter((m) => m.group === g)
+        .map((m) => {
+          const lv = save.upgrades[m.id] ?? 0;
+          const max = lv >= m.maxLv;
+          const locked = !!m.reqWave && save.bestWave < m.reqWave;
+          const cost = metaCost(m, lv);
+          const eff = max ? m.effect(lv) : lv === 0 ? `<b>${m.effect(1)}</b>` : `${m.effect(lv)} → <b>${m.effect(lv + 1)}</b>`;
+          return `
+          <div class="up-row ${locked ? 'locked' : ''}">
+            <div class="up-ico">${icon(locked ? 'lock' : m.icon, 22)}</div>
+            <div class="up-info">
+              <div class="up-name">${m.name}<em>Lv ${lv}/${m.maxLv}</em></div>
+              <div class="up-eff">${locked ? `<span class="req">ウェーブ${m.reqWave}到達で解放</span>` : eff}</div>
+              ${lvBar(lv, m.maxLv)}
+            </div>
+            ${max ? `<button class="btn-buy done" disabled>${icon('check', 16)}MAX</button>` : `<button class="btn-buy" data-buy="${m.id}" ${locked || save.coins < cost ? 'disabled' : ''}>${icon('coin', 14)}${fmt(cost)}</button>`}
+          </div>`;
+        })
+        .join('');
+      return `<div class="section-title">${label}</div>${rows}`;
+    })
+    .join('');
+}
+
+function researchTab(save: SaveData): string {
+  const items = researchList();
+  const open = items.filter((r) => !save.research[r.id]);
+  const done = items.filter((r) => save.research[r.id]);
+  const row = (r: (typeof items)[number], owned: boolean) => {
+    const locked = save.bestWave < r.reqWave;
+    const c = r.kind === 'card' ? CARD_MAP[r.id] : null;
+    const rar = r.kind === 'dice' ? 'r-dice' : `r-${r.rarity}`;
+    const tag = c ? KIND_TAG[c.kind] : '<span class="tag tag-stat">ダイス</span>';
+    return `
+      <div class="up-row ${locked && !owned ? 'locked' : ''}">
+        <div class="up-ico ${rar}">${icon(locked && !owned ? 'lock' : r.icon, 22)}</div>
+        <div class="up-info">
+          <div class="up-name">${r.name}${tag}</div>
+          <div class="up-eff">${locked && !owned ? `<span class="req">ウェーブ${r.reqWave}到達で研究可能</span><br>` : ''}${r.desc}</div>
+        </div>
+        ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || save.coins < r.cost ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
+      </div>`;
+  };
+  return `
+    <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('info', 14)} 研究すると、そのカードがレベルアップの選択肢に<b style="color:var(--text)">出現するようになります</b>。新しいダイスも研究で解放。（${done.length}/${items.length}）</div>
+    <div class="section-title">未研究</div>
+    ${open.map((r) => row(r, false)).join('') || '<div class="up-eff" style="text-align:center;padding:20px">すべて研究済み！</div>'}
+    ${done.length ? `<div class="section-title">研究済み</div>${done.map((r) => row(r, true)).join('')}` : ''}`;
+}
+
+function codexTab(save: SaveData): string {
+  const card = (c: CardDef) => {
+    const ok = isCardUnlocked(save, c.id);
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? c.desc(1) : '研究で解放'}</p></div></div>`;
+  };
+  const groups: [string, CardDef[]][] = [
+    ['スキル（枠を使う・最大Lv5）', CARDS.filter((c) => c.kind === 'skill')],
+    ['強化カード', CARDS.filter((c) => c.kind === 'stat')],
+    ['進化（スキルLv5＋対応カードでボス宝箱に出現）', CARDS.filter((c) => c.kind === 'evo')],
+  ];
+  const evoInfo = CARDS.filter((c) => c.kind === 'evo')
+    .map((c) => `<div style="font-size:11px;color:var(--muted);margin:2px 4px">${c.name} ＝ ${CARD_MAP[c.evo!.skill].name} Lv5 ＋ ${CARD_MAP[c.evo!.partner].name}</div>`)
+    .join('');
+  const enemies = Object.values(ENEMIES)
+    .filter((e) => e.desc)
+    .map((e) => `<div class="codex-item"><div class="up-ico" style="background:#${e.color.toString(16).padStart(6, '0')}33;color:#${e.color.toString(16).padStart(6, '0')}">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${e.boss ? '' : `（W${e.fromWave}〜）`}</p></div></div>`)
+    .join('');
+  return `${groups.map(([t, cs]) => `<div class="section-title">${t}</div><div class="codex-grid">${cs.map(card).join('')}</div>`).join('')}
+    <div class="section-title">進化レシピ</div>${evoInfo}
+    <div class="section-title">敵</div><div class="codex-grid">${enemies}</div>`;
+}
+
+// ───────────────────────────── level up ─────────────────────────────
+export function levelUpHtml(g: Game, banishMode: boolean): string {
+  const offer = g.offer!;
+  const cards = offer.cards
+    .map((id, i) => {
+      const c = CARD_MAP[id];
+      const lv = (g.owned[id] ?? 0) + 1;
+      const isNew = lv === 1 && c.kind !== 'util';
+      const lvTxt = c.kind === 'util' ? '' : isNew ? '<span class="tag tag-new">NEW</span>' : `<span class="lv">Lv ${lv - 1} → ${lv}</span>`;
+      return `
+      <button class="lcard r-${c.rarity} ${banishMode && c.kind !== 'util' ? 'banishing' : ''}" data-card="${id}" style="animation-delay:${i * 0.06}s">
+        <span class="rar" style="color:var(--${c.rarity})">${RARITY_LABEL[c.rarity]}</span>
+        <div class="up-ico r-${c.rarity}">${icon(c.icon, 28)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="lname">${c.name}${KIND_TAG[c.kind]}${lvTxt}</div>
+          <div class="ldesc">${c.desc(lv)}</div>
+        </div>
+      </button>`;
+    })
+    .join('');
+  const s = g.stats;
+  const slotsUsed = g.skillCount;
+  return `
+  <div class="wrap lv-wrap">
+    <div class="lv-title ${offer.chest ? 'chest' : ''}">
+      <h2>${offer.chest ? '宝箱！' : 'LEVEL UP!'}</h2>
+      <p>${offer.chest ? 'ボス撃破報酬：強力なカードを1枚' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
+    </div>
+    <div class="cards">${cards}</div>
+    <div class="lv-actions">
+      <button class="btn-sub" data-act="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
+      <button class="btn-sub ${banishMode ? 'active' : ''}" data-act="banish" ${g.banishesLeft <= 0 ? 'disabled' : ''}>${icon('ban', 16)}除外 (${g.banishesLeft})</button>
+    </div>
+    <div class="build-row">${skillPips(g)}</div>
+    <div class="stat-line">
+      <span>スキル枠 <b>${slotsUsed}/${s.skillSlots}</b></span>
+      <span>攻撃 <b>${fmt(s.atk)}</b></span>
+      <span>装填 <b>${s.reloadTime.toFixed(2)}s</b></span>
+      <span>投擲数 <b>${s.dicePerThrow}</b></span>
+      <span>貫通 <b>${s.pierce}</b></span>
+    </div>
+  </div>`;
+}
+
+export function pauseHtml(g: Game): string {
+  const owned = CARDS.filter((c) => c.kind !== 'util' && (g.owned[c.id] ?? 0) > 0);
+  return `
+  <div class="wrap center-col">
+    <div class="modal">
+      <h2>一時停止</h2>
+      <div class="kv">
+        <div><small>ウェーブ</small><b>${g.wave}</b></div>
+        <div><small>レベル</small><b>${g.level}</b></div>
+        <div><small>撃破</small><b>${g.kills}</b></div>
+      </div>
+      <div class="section-title">現在のビルド</div>
+      <div class="codex-grid">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${c.desc(g.owned[c.id])}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
+      <button class="btn-main gold" data-act="resume">${icon('play', 18)}再開</button>
+      <button class="btn-main ghost" data-act="settings">${icon('gear', 18)}設定</button>
+      <button class="btn-main ghost" data-act="retreat">${icon('flag', 18)}撤退する（コインは持ち帰り）</button>
+    </div>
+  </div>`;
+}
+
+const SRC_LABEL: Record<string, string> = {
+  impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
+  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: '砲台',
+};
+
+export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: number): string {
+  const win = rew.cleared;
+  const total = Object.values(g.dmgBySource).reduce((a, b) => a + (b ?? 0), 0) || 1;
+  const dmg = Object.entries(g.dmgBySource)
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+    .slice(0, 6)
+    .map(([k, v]) => `<div class="dmg-row"><span>${SRC_LABEL[k] ?? k}</span><div class="bar"><i style="width:${((v ?? 0) / total) * 100}%"></i></div><em>${Math.round(((v ?? 0) / total) * 100)}%</em></div>`)
+    .join('');
+  const canResearch = researchList().filter((r) => !save.research[r.id] && save.bestWave >= r.reqWave);
+  const affordable = canResearch.filter((r) => r.cost <= save.coins);
+  const mm = Math.floor(timeSec / 60);
+  const ss = Math.floor(timeSec % 60).toString().padStart(2, '0');
+  return `
+  <div class="wrap" style="overflow-y:auto">
+    <div class="result-head ${win ? 'win' : 'lose'}">
+      <h2>${win ? '防衛成功！' : '砦、陥落…'}</h2>
+      <p>${threatLabel(rew.threat)} ・ ${win ? `全${FINAL_WAVE}ウェーブ突破` : `ウェーブ ${g.wave} で力尽きた`}${rew.newBest ? '<span class="newbest">自己ベスト</span>' : ''}</p>
+    </div>
+    <div class="kv">
+      <div><small>到達</small><b>W${win ? FINAL_WAVE : g.wave}</b></div>
+      <div><small>撃破</small><b>${g.kills}</b></div>
+      <div><small>時間</small><b>${mm}:${ss}</b></div>
+    </div>
+    <div class="card-panel">
+      <div class="reward-list">
+        <div><span>戦利品</span><b>${fmt(rew.runGold)}</b></div>
+        ${rew.milestoneGold ? `<div><span>初到達ボーナス（W${rew.milestones.join(', W')}）</span><b>${fmt(rew.milestoneGold)}</b></div>` : ''}
+        ${rew.clearGold ? `<div><span>${rew.newThreat ? '初クリア報酬' : 'クリア報酬'}</span><b>${fmt(rew.clearGold)}</b></div>` : ''}
+      </div>
+      <div class="reward-total">${icon('coin', 26)}<span id="reward-count">0</span></div>
+      ${rew.newThreat ? `<div class="hint">${icon('star', 16)}「危険度 ${rew.threat + 1}」が解放された！より強い敵とより多くのコインが待つ。</div>` : ''}
+      ${affordable.length ? `<div class="hint">${icon('book', 16)}研究所で新しいカードを解放できます（${affordable.length}件）</div>` : canResearch.length ? `<div class="hint">${icon('book', 16)}研究可能なカードがあります。コインを貯めて解放しよう</div>` : ''}
+    </div>
+    <div class="card-panel">
+      <div class="section-title" style="margin-top:0">ダメージ内訳</div>
+      ${dmg || '<div class="up-eff">—</div>'}
+      <div class="build-row">${skillPips(g)}</div>
+    </div>
+    <button class="btn-main gold" data-act="to-hub">${icon('castle', 18)}砦に戻る</button>
+    <button class="btn-main ghost" data-act="again">${icon('reroll', 18)}すぐに再出撃</button>
+  </div>`;
+}
+
+export function settingsHtml(save: SaveData): string {
+  const s = save.settings;
+  const tog = (key: string, on: boolean) => `<button class="toggle ${on ? 'on' : ''}" data-toggle="${key}" aria-pressed="${on}"></button>`;
+  const h = Math.floor(save.playTime / 3600);
+  const m = Math.floor((save.playTime % 3600) / 60);
+  return `
+  <div class="wrap center-col">
+    <div class="modal">
+      <h2>設定</h2>
+      <div class="set-row"><span>効果音</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-range="sfx"></div>
+      <div class="set-row"><span>BGM</span><input type="range" min="0" max="1" step="0.05" value="${s.bgm}" data-range="bgm"></div>
+      <div class="set-row"><span>画面の揺れ</span>${tog('shake', s.shake)}</div>
+      <div class="set-row"><span>ダメージ数値</span>${tog('numbers', s.numbers)}</div>
+      <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
+      <div class="set-row" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
+      <button class="btn-main" data-act="close-settings">${icon('check', 18)}閉じる</button>
+      <button class="btn-main ghost" data-act="reset" style="color:#ff8fa3;font-size:13px">${icon('close', 16)}セーブデータを削除</button>
+    </div>
+  </div>`;
+}
