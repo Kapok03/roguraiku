@@ -251,3 +251,107 @@ export function diceFaceTextures(body: number, pip: string, values: number[] | n
   diceCache.set(key, out);
   return out;
 }
+
+/** Wooden tabletop planks. */
+export function woodTexture(): THREE.CanvasTexture {
+  const [c, g] = canvas(512, 512);
+  const r = rand(21);
+  const plank = 64;
+  for (let y = 0; y < 512; y += plank) {
+    const base = 70 + r() * 25;
+    g.fillStyle = `rgb(${base + 40},${base + 12},${base - 18})`;
+    g.fillRect(0, y, 512, plank);
+    for (let i = 0; i < 60; i++) {
+      g.strokeStyle = `rgba(${40 + r() * 30},${20 + r() * 15},${5},${0.15 + r() * 0.2})`;
+      g.lineWidth = 1 + r() * 2;
+      const yy = y + r() * plank;
+      g.beginPath();
+      g.moveTo(0, yy);
+      g.bezierCurveTo(170, yy + (r() - 0.5) * 10, 340, yy + (r() - 0.5) * 10, 512, yy + (r() - 0.5) * 6);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    g.fillRect(0, y, 512, 3);
+  }
+  return tex(c, [8, 8]);
+}
+
+/**
+ * Printed game board: checkered squares along the lane, a decorated border,
+ * a monster nest at the far end and the home zone near the player.
+ * Covers width `w` (x) and length `l` (z) in world units; v=0 is the far end.
+ */
+export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromNear: number): THREE.CanvasTexture {
+  const ppm = 28; // pixels per meter
+  const [c, g] = canvas(Math.round(w * ppm), Math.round(l * ppm));
+  const W = c.width;
+  const H = c.height;
+  // border
+  g.fillStyle = '#7b2d26';
+  g.fillRect(0, 0, W, H);
+  const bx = (w / 2 - fieldHalf) * ppm;
+  g.fillStyle = '#e9d8a6';
+  g.fillRect(bx - 6, 0, W - 2 * bx + 12, H);
+  // border pattern (little diamonds)
+  g.fillStyle = '#f4a261';
+  for (let y = 10; y < H; y += 28) {
+    for (const x of [bx / 2, W - bx / 2]) {
+      g.beginPath();
+      g.moveTo(x, y - 8);
+      g.lineTo(x + 8, y);
+      g.lineTo(x, y + 8);
+      g.lineTo(x - 8, y);
+      g.fill();
+    }
+  }
+  // squares (2m)
+  const tile = 2 * ppm;
+  const cols = Math.round((2 * fieldHalf) / 2);
+  const rows = Math.ceil(H / tile);
+  const r = rand(9);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const x = bx + i * tile;
+      const y = H - (j + 1) * tile;
+      const even = (i + j) % 2 === 0;
+      g.fillStyle = even ? '#f2e8cf' : '#a7c4a0';
+      const pad = 3;
+      g.beginPath();
+      g.roundRect(x + pad, y + pad, tile - pad * 2, tile - pad * 2, 7);
+      g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.05)';
+      for (let k = 0; k < 6; k++) g.fillRect(x + r() * tile, y + r() * tile, 3, 3);
+    }
+  }
+  // distance numbers every 10 m
+  g.fillStyle = 'rgba(80,50,30,0.35)';
+  g.font = `bold ${ppm * 1.1}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (let m = 10; m <= 40; m += 10) {
+    const y = H - (homeZFromNear + m) * ppm;
+    g.fillText(String(m), bx / 2, y);
+    g.fillText(String(m), W - bx / 2, y);
+  }
+  // monster nest at far end
+  const nest = 6 * ppm;
+  const grd = g.createLinearGradient(0, 0, 0, nest);
+  grd.addColorStop(0, '#3c096c');
+  grd.addColorStop(1, 'rgba(60,9,108,0)');
+  g.fillStyle = grd;
+  g.fillRect(bx, 0, W - 2 * bx, nest);
+  // home zone near the player
+  const hy = H - homeZFromNear * ppm;
+  g.fillStyle = '#e9c46a';
+  g.fillRect(bx, hy, W - 2 * bx, H - hy);
+  g.fillStyle = '#d4a017';
+  for (let x = bx; x < W - bx; x += 24) g.fillRect(x, hy, 12, 10);
+  g.strokeStyle = '#7b2d26';
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(bx, hy);
+  g.lineTo(W - bx, hy);
+  g.stroke();
+  const t = tex(c);
+  return t;
+}

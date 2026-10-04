@@ -107,7 +107,7 @@ function playTab(save: SaveData): string {
     <b style="color:var(--text)">遊び方</b><br>
     ・画面を<b style="color:var(--text)">上へスワイプ</b>（またはタップ）でサイコロを投擲。出目×攻撃力のダメージ！<br>
     ・着弾したサイコロは奥へ転がり敵をなぎ倒す。群れの少し<b style="color:var(--text)">手前</b>に落とすと一網打尽！<br>
-    ・硬い敵やボスには<b style="color:var(--text)">直撃</b>を狙おう（ダメージ2倍）。<br>
+    ・飛んでいる途中でも敵の体に当たればヒット！硬い敵やボスには<b style="color:var(--text)">直撃</b>を狙おう（ダメージ2倍）。<br>
     ・レベルアップで3択のカードを選んでビルドを作ろう。<br>
     ・倒れても<b style="color:var(--gold)">コイン</b>は持ち帰れる。強化と研究でどんどん先へ！
   </div>`;
@@ -216,8 +216,8 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
       <button class="lcard r-${c.rarity} ${banishMode && c.kind !== 'util' ? 'banishing' : ''}" data-card="${id}" style="animation-delay:${i * 0.06}s">
         <span class="rar" style="color:var(--${c.rarity})">${RARITY_LABEL[c.rarity]}</span>
         <div class="up-ico r-${c.rarity}">${icon(c.icon, 28)}</div>
-        <div style="flex:1;min-width:0">
-          <div class="lname">${c.name}${KIND_TAG[c.kind]}${lvTxt}${hintTxt}</div>
+        <div style="min-width:0">
+          <div class="lname">${c.name}<span class="tags">${KIND_TAG[c.kind]}${lvTxt}${hintTxt}</span></div>
           <div class="ldesc">${c.desc(lv)}</div>
         </div>
       </button>`;

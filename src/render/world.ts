@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
-  FIELD_HALF_W, SPAWN_Z, THROW_ORIGIN, type Die, type Enemy, type Game, type GameEvent, type Projectile, type Zone,
+  FIELD_HALF_W, SPAWN_Z, THROW_ORIGIN, WALL_Z, type Die, type Enemy, type Game, type GameEvent, type Projectile, type Zone,
 } from '../core/game';
 import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
 import { SK } from '../core/cards';
+import { visualScale } from '../core/enemies';
 import { FloatingText, Particles, Transients } from './fx';
 import {
-  diceFaceTextures, fireTexture, grassTexture, groundTexture, radialTexture, ringTexture, rockTexture, skyTexture,
-  spiralTexture, stoneTexture,
+  boardTexture, diceFaceTextures, fireTexture, radialTexture, ringTexture, spiralTexture, woodTexture,
 } from './textures';
 
 // material index order for BoxGeometry: +x, -x, +y, -y, +z, -z
@@ -101,7 +101,6 @@ export class World {
   private poisonColor = new THREE.Color(0x70e000);
   private flashColor = new THREE.Color(0xffffff);
   private eliteColor = new THREE.Color(0xffb703);
-  private tmpColor = new THREE.Color();
 
   constructor(private container: HTMLElement, textRoot: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -114,13 +113,13 @@ export class World {
     container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
-    this.scene.background = skyTexture();
-    this.scene.fog = new THREE.Fog(0x5b2d5e, 38, 95);
+    this.scene.background = new THREE.Color(0x1c120c);
+    this.scene.fog = new THREE.Fog(0x1c120c, 45, 110);
 
     this.buildEnvironment();
     this.commander = buildCommander();
-    this.commander.position.set(THROW_ORIGIN.x - 0.6, 2.25, THROW_ORIGIN.z + 0.2);
-    this.commander.scale.setScalar(1.1);
+    this.commander.position.set(THROW_ORIGIN.x - 0.6, 0, THROW_ORIGIN.z + 0.2);
+    this.commander.scale.setScalar(0.85);
     this.scene.add(this.commander);
 
     this.particles = new Particles(900);
@@ -145,149 +144,121 @@ export class World {
 
   // ───────────────────────────── environment ─────────────────────────────
   private buildEnvironment() {
-    const hemi = new THREE.HemisphereLight(0xc8d2ff, 0x5a4030, 1.7);
+    // warm "lamp over the table" lighting
+    const hemi = new THREE.HemisphereLight(0xfff1d6, 0x5a3d28, 1.5);
     this.scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffe2b8, 2.6);
-    sun.position.set(-12, 22, 8);
-    sun.target.position.set(0, 0, -16);
+    const sun = new THREE.DirectionalLight(0xffe0b3, 2.6);
+    sun.position.set(-10, 26, 10);
+    sun.target.position.set(0, 0, -18);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     const sc = sun.shadow.camera;
-    sc.left = -14;
-    sc.right = 14;
-    sc.top = 30;
-    sc.bottom = -30;
+    sc.left = -16;
+    sc.right = 16;
+    sc.top = 34;
+    sc.bottom = -34;
     sc.near = 1;
-    sc.far = 80;
+    sc.far = 90;
     sun.shadow.bias = -0.0015;
     this.scene.add(sun, sun.target);
 
-    // path
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(FIELD_HALF_W * 2 + 1, 96),
-      new THREE.MeshLambertMaterial({ map: groundTexture() }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, 0, -30);
-    ground.receiveShadow = true;
-    this.scene.add(ground);
+    // tabletop
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ map: woodTexture() }));
+    table.rotation.x = -Math.PI / 2;
+    table.position.set(0, -0.45, -25);
+    table.receiveShadow = true;
+    this.scene.add(table);
 
-    // grass outside
-    const grassMat = new THREE.MeshLambertMaterial({ map: grassTexture() });
-    for (const side of [-1, 1]) {
-      const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 110), grassMat);
-      g.rotation.x = -Math.PI / 2;
-      g.position.set(side * (FIELD_HALF_W + 0.5 + 20), -0.02, -30);
-      g.receiveShadow = true;
-      this.scene.add(g);
-    }
+    // the game board
+    const near = 6;
+    const far = SPAWN_Z - 8;
+    const bw = FIELD_HALF_W * 2 + 3;
+    const bl = near - far;
+    const boardTop = new THREE.MeshLambertMaterial({ map: boardTexture(bw, bl, FIELD_HALF_W, near - (WALL_Z - 0.2)) });
+    const boardSide = new THREE.MeshLambertMaterial({ color: 0x5c1f1a });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.45, bl), [boardSide, boardSide, boardTop, boardSide, boardSide, boardSide]);
+    board.position.set(0, -0.225, (near + far) / 2);
+    board.receiveShadow = true;
+    board.castShadow = true;
+    this.scene.add(board);
 
-    // range markers every 10m
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false });
-    for (let z = -10; z >= -40; z -= 10) {
-      const l = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_HALF_W * 2, 0.12), lineMat);
-      l.rotation.x = -Math.PI / 2;
-      l.position.set(0, 0.02, z);
-      this.scene.add(l);
-    }
-
-    // side rocks & trees
-    const rockMat = new THREE.MeshLambertMaterial({ map: rockTexture(), flatShading: true });
-    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2d6a4f, flatShading: true });
-    const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x40916c, flatShading: true });
+    // tabletop props: card decks, coin piles, spare dice, a box lid
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5e3b26, flatShading: true });
     let seed = 42;
     const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    for (const side of [-1, 1]) {
-      for (let z = 4; z > -75; z -= 2.2) {
-        const rock = new THREE.Mesh(rockGeo, rockMat);
-        const s = 0.6 + r() * 1.1;
-        rock.scale.set(s, s * (0.6 + r() * 0.7), s);
-        rock.position.set(side * (FIELD_HALF_W + 0.8 + s * 0.6 + r() * 1.2), s * 0.2, z + r());
-        rock.rotation.set(r() * 3, r() * 3, r() * 3);
-        rock.castShadow = rock.receiveShadow = true;
-        this.scene.add(rock);
-        if (r() < 0.55) {
-          const tree = new THREE.Group();
-          const trunk = new THREE.Mesh(sharedGeo.cyl, trunkMat);
-          trunk.scale.set(0.35, 1.6, 0.35);
-          trunk.position.y = 0.8;
-          tree.add(trunk);
-          const h = 2.5 + r() * 2.5;
-          for (let k = 0; k < 3; k++) {
-            const c = new THREE.Mesh(sharedGeo.cone, k % 2 ? leafMat : leafMat2);
-            const cs = (1.9 - k * 0.45) * (h / 3.5);
-            c.scale.set(cs, h * 0.45, cs);
-            c.position.y = 1.6 + k * h * 0.28;
-            c.castShadow = true;
-            tree.add(c);
-          }
-          tree.position.set(side * (FIELD_HALF_W + 3.5 + r() * 9), 0, z + r() * 2);
-          this.scene.add(tree);
+    const cardMats = [0x264653, 0x9d0208, 0x5a189a].map((c) => new THREE.MeshLambertMaterial({ color: c }));
+    const cardEdge = new THREE.MeshLambertMaterial({ color: 0xf1e9d2 });
+    const coinMat = new THREE.MeshLambertMaterial({ color: 0xffc300, emissive: 0x3a2a00 });
+    const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.14, 18);
+    const props: [number, number][] = [[-13, -6], [13.5, -12], [-14, -24], [12.5, -30], [-13, -40], [14, -46]];
+    props.forEach(([x, z], i) => {
+      const kind = i % 3;
+      if (kind === 0) {
+        const n = 6 + Math.floor(r() * 8);
+        const deck = new THREE.Group();
+        for (let k = 0; k < n; k++) {
+          const card = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 3.8), [cardEdge, cardEdge, cardMats[i % 3], cardEdge, cardEdge, cardEdge]);
+          card.position.y = -0.4 + k * 0.08;
+          card.rotation.y = (r() - 0.5) * 0.15;
+          card.castShadow = true;
+          deck.add(card);
         }
+        deck.position.set(x, 0, z);
+        deck.rotation.y = r() * 0.6;
+        this.scene.add(deck);
+      } else if (kind === 1) {
+        for (let k = 0; k < 7; k++) {
+          const coin = new THREE.Mesh(coinGeo, coinMat);
+          coin.position.set(x + (k > 4 ? r() * 1.5 : 0), -0.38 + (k > 4 ? 0 : k * 0.14), z + (k > 4 ? r() * 1.5 : 0));
+          coin.castShadow = true;
+          this.scene.add(coin);
+        }
+      } else {
+        const texs = diceFaceTextures(i % 2 ? 0xd62828 : 0xf8f4e3, i % 2 ? '#ffffff' : '#1b1b2f', null);
+        const big = new THREE.Mesh(
+          new RoundedBoxGeometry(1, 1, 1, 3, 0.14),
+          FACE_LAYOUT.map((f) => new THREE.MeshStandardMaterial({ map: texs[f - 1], roughness: 0.35 })),
+        );
+        big.scale.setScalar(1.8);
+        big.position.set(x, -0.45 + 0.9, z);
+        big.quaternion.copy(FACE_UP[1 + (i % 6)]).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 3));
+        big.castShadow = true;
+        this.scene.add(big);
       }
-    }
+    });
 
-    // spawn portal
-    const arch = new THREE.Group();
-    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x3c3350, flatShading: true });
-    for (const side of [-1, 1]) {
-      const p = new THREE.Mesh(sharedGeo.box, stoneMat);
-      p.scale.set(1.4, 9, 1.4);
-      p.position.set(side * (FIELD_HALF_W - 0.2), 4.5, 0);
-      arch.add(p);
-    }
-    const top = new THREE.Mesh(sharedGeo.box, stoneMat);
-    top.scale.set(FIELD_HALF_W * 2 + 2, 1.4, 1.6);
-    top.position.y = 9.2;
-    arch.add(top);
+    // monster nest: swirling spawn tile at the far end of the board
     this.portal = new THREE.Mesh(
-      new THREE.PlaneGeometry(FIELD_HALF_W * 2 - 1.2, 8.5),
-      new THREE.MeshBasicMaterial({ map: this.spiralTex, color: 0x9d4edd, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.CircleGeometry(4.5, 40),
+      new THREE.MeshBasicMaterial({ map: this.spiralTex, color: 0xc77dff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
-    this.portal.position.set(0, 4.4, -0.2);
-    arch.add(this.portal);
-    arch.position.z = SPAWN_Z - 4;
-    this.scene.add(arch);
+    this.portal.rotation.x = -Math.PI / 2;
+    this.portal.position.set(0, 0.03, SPAWN_Z - 2);
+    this.scene.add(this.portal);
 
-    // wall
-    const stone = stoneTexture();
-    this.wallMat = new THREE.MeshLambertMaterial({ map: stone });
-    this.wallMesh = new THREE.Mesh(new THREE.BoxGeometry(FIELD_HALF_W * 2 + 3, 2.2, 1.4), this.wallMat);
-    this.wallMesh.position.set(0, 1.1, 0.75);
-    this.wallMesh.castShadow = this.wallMesh.receiveShadow = true;
+    // home zone: printed on the board; this transparent overlay tints red as HP drops
+    this.wallMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+    this.wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_HALF_W * 2, 6), this.wallMat);
+    this.wallMesh.rotation.x = -Math.PI / 2;
+    this.wallMesh.position.set(0, 0.02, 2.8);
     this.scene.add(this.wallMesh);
     const crenMat = new THREE.MeshLambertMaterial({ color: 0x6d6580, flatShading: true });
-    for (let x = -FIELD_HALF_W - 1; x <= FIELD_HALF_W + 1.01; x += 1.25) {
-      const c = new THREE.Mesh(sharedGeo.box, crenMat);
-      c.scale.set(0.7, 0.6, 0.5);
-      c.position.set(x, 2.5, 0.2);
-      c.castShadow = true;
-      this.scene.add(c);
-    }
-    // walkway
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(FIELD_HALF_W * 2 + 3, 0.3, 3), new THREE.MeshLambertMaterial({ color: 0x7a5c44 }));
-    walk.position.set(0, 2.1, 2.4);
-    walk.receiveShadow = true;
-    this.scene.add(walk);
-    // banners & torches
-    const bannerMat = new THREE.MeshLambertMaterial({ color: 0xc1121f, side: THREE.DoubleSide });
+    // candle pieces at the corners of the home line
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
-    for (const x of [-FIELD_HALF_W + 0.6, -3, 3, FIELD_HALF_W - 0.6]) {
-      const b = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.5), bannerMat);
-      b.position.set(x, 1.15, 0.03);
-      this.scene.add(b);
-      const pole = new THREE.Mesh(sharedGeo.cyl, trunkMat);
-      pole.scale.set(0.08, 0.9, 0.08);
-      pole.position.set(x + 0.8, 2.9, 0.15);
-      this.scene.add(pole);
+    const waxMat = new THREE.MeshLambertMaterial({ color: 0xf1e9d2 });
+    for (const x of [-FIELD_HALF_W - 0.75, FIELD_HALF_W + 0.75]) {
+      const wax = new THREE.Mesh(sharedGeo.cyl, waxMat);
+      wax.scale.set(0.45, 1.2, 0.45);
+      wax.position.set(x, 0.6, -0.2);
+      wax.castShadow = true;
+      this.scene.add(wax);
       const fl = new THREE.Mesh(sharedGeo.sphere, flameMat);
       fl.scale.set(0.3, 0.45, 0.3);
-      fl.position.set(x + 0.8, 3.45, 0.15);
+      fl.position.set(x, 1.45, -0.2);
       this.scene.add(fl);
       this.torches.push(fl);
     }
+    void trunkMat;
     // thorn field (visible with the thorns skill)
     this.thorns = new THREE.Group();
     const spikeMat = new THREE.MeshLambertMaterial({ color: 0x8d99ae, flatShading: true });
@@ -320,7 +291,7 @@ export class World {
       barrel.position.set(0, 0.95, -0.4);
       barrel.rotation.x = 0.35;
       t.add(barrel);
-      t.position.set(side * 6.2, 2.4, 0.6);
+      t.position.set(side * 6.2, 0, 1.0);
       t.visible = false;
       this.scene.add(t);
       this.turretMeshes.push(t);
@@ -410,8 +381,8 @@ export class World {
     const portrait = aspect < 0.8;
     vfov = portrait ? THREE.MathUtils.clamp(vfov, 46, 82) : 52;
     this.camera.fov = vfov;
-    this.camBase.set(0, portrait ? 16 : 20, portrait ? 8.5 : 14);
-    this.camLook.set(0, 0, portrait ? -18 : -17);
+    this.camBase.set(0, portrait ? 16 : 21, portrait ? 8.5 : 17);
+    this.camLook.set(0, 0, portrait ? -18 : -16);
     this.camera.updateProjectionMatrix();
   }
 
@@ -433,7 +404,7 @@ export class World {
     this.transients.clear();
     this.texts.clear();
     this.hideAim();
-    this.wallMat.color.setHex(0xffffff);
+    this.wallMat.opacity = 0;
   }
 
   setDiceLook(look: DiceLook) {
@@ -458,8 +429,9 @@ export class World {
 
     // commander throw animation
     this.throwAnim = Math.max(0, this.throwAnim - dt * 4);
-    const arm = this.commander.userData.arm as THREE.Group;
-    arm.rotation.x = -this.throwAnim * 2.6 + (1 - this.throwAnim) * Math.sin(this.time * 2) * 0.05;
+    // the pawn hops and leans forward when it throws
+    this.commander.position.y = Math.sin(this.throwAnim * Math.PI) * 0.35;
+    this.commander.rotation.x = -Math.sin(this.throwAnim * Math.PI) * 0.25;
 
     // camera
     this.shake = Math.max(0, this.shake - dt * 2.5);
@@ -575,15 +547,15 @@ export class World {
       }
     }
 
-    // wall damage tint
+    // home zone flashes red as HP drops
     const ratio = g.wallHp / g.stats.wallMaxHp;
-    this.tmpColor.setRGB(1, 0.55 + ratio * 0.45, 0.55 + ratio * 0.45);
-    this.wallMat.color.lerp(this.tmpColor, 0.1);
+    this.wallMat.color.setHex(0xff2d2d);
+    this.wallMat.opacity += ((1 - ratio) * 0.45 - this.wallMat.opacity) * 0.1;
   }
 
   private createEnemyView(e: Enemy): EnemyView {
     const model = buildEnemy(e.kind, e.def.color);
-    const s = e.def.boss ? 1.5 : (e.radius / 0.5) * 1.25;
+    const s = visualScale(e.def, e.radius);
     if (e.elite) {
       const crown = new THREE.Mesh(sharedGeo.cone, new THREE.MeshBasicMaterial({ color: 0xffd60a }));
       crown.userData.ownMat = true;
@@ -821,7 +793,7 @@ export class World {
         if (!e.turret) this.throwAnim = 1;
         else {
           const t = this.turretMeshes[e.turret > 0 ? 1 : 0];
-          this.particles.spawn(t.position.x, 3.4, 0.2, 0xffd166, 6, 2, 0.15, 0.3, 2, 2);
+          this.particles.spawn(t.position.x, 1.2, 0.6, 0xffd166, 6, 2, 0.15, 0.3, 2, 2);
         }
         break;
       case 'land': {
@@ -872,7 +844,7 @@ export class World {
         this.texts.add(e.kind === 3 ? '3つ揃い!!' : 'ゾロ目!', e.x, 3.2, e.z, e.kind === 3 ? 'combo combo-3' : 'combo', 1.1, 1.6, 1);
         break;
       case 'wallhit':
-        if (Math.random() < 0.3) this.particles.spawn(e.x, 1.6, -0.1, 0x9a8c98, 3, 2, 0.18, 0.5, 10, 2);
+        if (Math.random() < 0.3) this.particles.spawn(e.x, 0.6, -0.3, 0xff6b6b, 3, 2, 0.15, 0.4, 10, 2);
         this.addShake(Math.min(0.25, e.dmg * 0.02));
         break;
       case 'heal':
@@ -885,7 +857,7 @@ export class World {
         this.addShake(0.8);
         break;
       case 'levelup':
-        this.particles.spawn(this.commander.position.x, 3, this.commander.position.z, 0xffd60a, 24, 4, 0.16, 0.9, 4, 6);
+        this.particles.spawn(this.commander.position.x, 1.6, this.commander.position.z, 0xffd60a, 24, 4, 0.16, 0.9, 4, 6);
         break;
       case 'waveclear':
         this.texts.add(`+${fmt(e.gold)}`, 0, 4, -6, 'gold-pop', 1.2, 1, 1.2);

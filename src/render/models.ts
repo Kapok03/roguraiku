@@ -101,7 +101,12 @@ class Builder {
   }
 
   /** merge all static parts into one geometry → template */
-  done(height: number): THREE.Group {
+  done(height: number, baseR = 0.5): THREE.Group {
+    // board-game miniature stand
+    if (baseR > 0) {
+      this.add(geo.cyl, 0x22223b, [0, 0.05, 0], [baseR * 2, 0.1, baseR * 2]);
+      this.add(geo.cyl, 0xc9a227, [0, 0.11, 0], [baseR * 2 - 0.08, 0.02, baseR * 2 - 0.08]);
+    }
     const statics = this.body.children.filter((c) => (c as THREE.Mesh).isMesh && c.userData.role === 'static') as THREE.Mesh[];
     const geos: THREE.BufferGeometry[] = [];
     for (const m of statics) {
@@ -194,7 +199,7 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       for (const [x, z] of [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.45], [0.2, -0.45]] as const) {
         b.add(geo.box, 0x5c636a, [x, 0.17, z], [0.14, 0.36, 0.14], [0, 0, 0], b.body, { leg: true });
       }
-      return b.done(1.2);
+      return b.done(1.2, 0.6);
     }
     case 'tank': {
       b.add(geo.box, 0x495057, [0, 0.85, 0], [1.3, 1.1, 0.9]);
@@ -209,7 +214,7 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.eyes(1.7, 0.4, 0.17, 0.12, 0xff6b35);
       b.add(geo.box, 0x343a40, [-0.3, 0.2, 0], [0.38, 0.4, 0.45], [0, 0, 0], b.body, { leg: true });
       b.add(geo.box, 0x343a40, [0.3, 0.2, 0], [0.38, 0.4, 0.45], [0, 0, 0], b.body, { leg: true });
-      return b.done(2.4);
+      return b.done(2.4, 0.85);
     }
     case 'bat': {
       b.add(geo.sphere, color, [0, 0, 0], [0.55, 0.5, 0.55]);
@@ -224,7 +229,7 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.add(geo.wing, 0x5a189a, [0, 0, 0], [-0.9, 0.9, 1], [Math.PI / 2, 0, 0], wl, { side: THREE.DoubleSide });
       b.add(geo.wing, 0x5a189a, [0, 0, 0], [0.9, 0.9, 1], [Math.PI / 2, 0, 0], wr, { side: THREE.DoubleSide });
       wl.userData.wing = wr.userData.wing = true;
-      return b.done(0.8);
+      return b.done(0.8, 0);
     }
     case 'shaman': {
       b.add(geo.cone, color, [0, 0.7, 0], [0.9, 1.4, 0.9]);
@@ -233,7 +238,7 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.eyes(1.58, 0.23, 0.11, 0.09, 0x80ffdb);
       b.add(geo.cyl, 0x6f4518, [0.5, 1.0, 0.1], [0.07, 1.9, 0.07]);
       b.add(geo.sphere, 0x80ffdb, [0.5, 2.0, 0.1], [0.3, 0.3, 0.3], [0, 0, 0], b.body, { emissive: 0x2ec4b6 });
-      return b.done(2.2);
+      return b.done(2.2, 0.55);
     }
     case 'slime':
     case 'slimelet': {
@@ -241,7 +246,7 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.add(geo.sphereSmooth, color, [0, 0.4 * s, 0], [1.1 * s, 0.85 * s, 1.1 * s], [0, 0, 0], b.body, { transparent: true, opacity: 0.85 });
       b.add(geo.sphereSmooth, 0xffffff, [0, 0.5 * s, 0], [0.5 * s, 0.35 * s, 0.5 * s], [0, 0, 0], b.body, { transparent: true, opacity: 0.25 });
       b.eyes(0.5 * s, 0.45 * s, 0.17 * s, 0.13 * s, 0x03045e);
-      return b.done(0.9 * s);
+      return b.done(0.9 * s, 0.6 * s);
     }
     case 'boss_ogre': {
       const s = 1.9;
@@ -258,7 +263,7 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.add(geo.cyl, 0x582f0e, [1.0 * s, 1.0 * s, 0.75 * s], [0.25 * s, 1.6 * s, 0.25 * s], [1.2, 0, 0]);
       b.add(geo.box, 0x432818, [-0.38 * s, 0.22 * s, 0], [0.5 * s, 0.45 * s, 0.6 * s], [0, 0, 0], b.body, { leg: true });
       b.add(geo.box, 0x432818, [0.38 * s, 0.22 * s, 0], [0.5 * s, 0.45 * s, 0.6 * s], [0, 0, 0], b.body, { leg: true });
-      return b.done(5.2);
+      return b.done(5.2, 2.3);
     }
     case 'boss_dragon': {
       const s = 1.6;
@@ -282,7 +287,7 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.add(geo.wing, 0x6a040f, [0, 0, 0], [-2.8 * s, 2.4 * s, 1], [Math.PI / 2, 0, 0], wl, { side: THREE.DoubleSide });
       b.add(geo.wing, 0x6a040f, [0, 0, 0], [2.8 * s, 2.4 * s, 1], [Math.PI / 2, 0, 0], wr, { side: THREE.DoubleSide });
       wl.userData.wing = wr.userData.wing = true;
-      return b.done(2.5);
+      return b.done(2.5, 0);
     }
     case 'boss_lord': {
       const s = 2.0;
@@ -301,35 +306,36 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
         b.add(geo.box, 0xf8f9fa, [Math.cos(a) * 1.6 * s, 0, Math.sin(a) * 1.6 * s], [0.35 * s, 0.35 * s, 0.35 * s], [a, a, 0], ring, { emissive: 0x7b2cbf });
       }
       ring.userData.wing = true;
-      return b.done(7);
+      return b.done(7, 2.1);
     }
   }
 }
 
+/** The player's piece: a glossy red king pawn. */
 export function buildCommander(): THREE.Group {
   const g = new THREE.Group();
-  const m = (c: number, e = 0) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: e });
-  const box = (c: number, p: [number, number, number], s: [number, number, number], e = 0) => {
-    const me = new THREE.Mesh(geo.box, m(c, e));
-    me.position.set(...p);
-    me.scale.set(...s);
-    me.castShadow = true;
-    g.add(me);
-    return me;
+  const red = new THREE.MeshStandardMaterial({ color: 0xc1121f, roughness: 0.3, metalness: 0.05 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc300, roughness: 0.25, metalness: 0.6 });
+  const part = (geom: THREE.BufferGeometry, mat: THREE.Material, p: [number, number, number], sc: [number, number, number]) => {
+    const m = new THREE.Mesh(geom, mat);
+    m.position.set(...p);
+    m.scale.set(...sc);
+    m.castShadow = true;
+    g.add(m);
+    return m;
   };
-  box(0x1d3557, [0, 0.55, 0], [0.7, 0.8, 0.45]);
-  box(0xe63946, [0, 0.55, 0.25], [0.75, 0.9, 0.06]);
-  box(0xf1c6a5, [0, 1.15, 0], [0.42, 0.42, 0.42]);
-  box(0xa8dadc, [0, 1.42, 0], [0.5, 0.18, 0.5]);
-  box(0xffd166, [0, 1.58, 0], [0.08, 0.2, 0.3], 0x553300);
-  box(0x14213d, [-0.16, 0.08, 0], [0.22, 0.3, 0.26]);
-  box(0x14213d, [0.16, 0.08, 0], [0.22, 0.3, 0.26]);
+  part(geo.cyl, red, [0, 0.12, 0], [1.1, 0.24, 1.1]);
+  part(geo.cyl, red, [0, 0.3, 0], [0.8, 0.14, 0.8]);
+  part(new THREE.CylinderGeometry(0.18, 0.42, 1, 16), red, [0, 0.85, 0], [1, 1, 1]);
+  part(geo.cyl, red, [0, 1.38, 0], [0.62, 0.1, 0.62]);
+  part(geo.sphereSmooth, red, [0, 1.72, 0], [0.62, 0.62, 0.62]);
+  part(geo.cyl, gold, [0, 2.06, 0], [0.42, 0.14, 0.42]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    part(geo.cone, gold, [Math.cos(a) * 0.17, 2.2, Math.sin(a) * 0.17], [0.09, 0.18, 0.09]);
+  }
+  // invisible pivot kept for the throw animation (the whole piece hops)
   const arm = new THREE.Group();
-  arm.position.set(0.45, 0.85, 0);
-  const a = new THREE.Mesh(geo.box, m(0x1d3557));
-  a.scale.set(0.2, 0.6, 0.2);
-  a.position.y = -0.25;
-  arm.add(a);
   g.add(arm);
   g.userData.arm = arm;
   return g;

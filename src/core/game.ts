@@ -1,6 +1,6 @@
 import { Rng } from './rng';
 import {
-  ENEMIES, BOSS_BY_WAVE, FINAL_WAVE, goldScale, hpScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatGold,
+  ENEMIES, BOSS_BY_WAVE, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatGold,
   type EnemyDef, type EnemyKind,
 } from './enemies';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SK, type CardDef } from './cards';
@@ -11,7 +11,7 @@ import type { RunStats } from './stats';
 export const FIELD_HALF_W = 7.5;
 export const SPAWN_Z = -48;
 export const WALL_Z = 0;
-export const THROW_ORIGIN = { x: 0, y: 2.6, z: 1.6 };
+export const THROW_ORIGIN = { x: 0, y: 1.4, z: 1.6 };
 export const MIN_THROW_Z = -46;
 export const MAX_THROW_Z = -0.8;
 
@@ -87,6 +87,8 @@ export interface Die {
   spin: number;
   rollDist: number;
   traveled: number;
+  /** enemy struck mid-air (counts as a direct hit) */
+  bodyHit: number;
 }
 
 export interface Zone {
@@ -427,6 +429,7 @@ export class Game {
         spin: this.rng.next() * 1000,
         rollDist: s.rollDist,
         traveled: 0,
+        bodyHit: 0,
       });
     }
   }
@@ -576,7 +579,7 @@ export class Game {
       if (dist <= r + e.radius) {
         d.hit.add(e.id);
         // direct hit: landing right on top of an enemy rewards precise aim
-        const direct = !d.mini && src === 'impact' && dist <= 0.4 * d.size + e.radius * 0.6;
+        const direct = !d.mini && src === 'impact' && (e.id === d.bodyHit || dist <= 0.4 * d.size + e.radius * 0.6);
         if (direct) this.emit({ t: 'direct', x: e.x, y: e.y, z: e.z });
         this.damage(e, dmg * (direct ? 2 : 1), d.turret ? 'turret' : src);
         this.onDieHit(e);
@@ -683,10 +686,23 @@ export class Game {
           id: this.nextId++, volley: d.volley, phase: 'flight', x: d.x, y: 0.3, z: d.z, sx: d.x, sy: 0.3, sz: d.z, tx: cx, tz: cz,
           t: 0, dur: 0.3, arc: 1.2, dirX, dirZ, v: 0, face, value: this.faceValue(face), mul: 1, combo: 0,
           size: d.size * 0.6, pierce: 1, hit: new Set(d.hit), mini: d.mini + 1, hops: 0, settleT: 0, turret: d.turret,
-          spin: this.rng.next() * 1000, rollDist: 2.5, traveled: 0,
+          spin: this.rng.next() * 1000, rollDist: 2.5, traveled: 0, bodyHit: 0,
         });
       }
     }
+  }
+
+  /** enemy whose body volume the airborne die is touching */
+  private bodyContact(d: Die): Enemy | null {
+    const dr = 0.4 * d.size * (d.mini ? 0.6 : 1);
+    for (const e of this.enemies) {
+      if (!e.alive || d.hit.has(e.id)) continue;
+      const top = e.y + e.def.modelH * visualScale(e.def, e.radius) * 0.9;
+      const bottom = e.flying ? e.y - 0.5 : 0;
+      if (d.y - dr > top || d.y + dr < bottom) continue;
+      if (Math.hypot(e.x - d.x, e.z - d.z) <= e.radius + dr) return e;
+    }
+    return null;
   }
 
   private updateDice(dt: number) {
@@ -697,7 +713,15 @@ export class Game {
         d.x = d.sx + (d.tx - d.sx) * k;
         d.z = d.sz + (d.tz - d.sz) * k;
         d.y = d.sy * (1 - k) + 4 * d.arc * k * (1 - k);
-        if (k >= 1) {
+        // the die can strike an enemy's body mid-air (not only at its feet) → it drops right there
+        const body = k < 1 ? this.bodyContact(d) : null;
+        if (body) {
+          d.bodyHit = body.id;
+          d.tx = d.x;
+          d.tz = d.z;
+          d.phase = 'flight';
+          this.land(d);
+        } else if (k >= 1) {
           if (d.phase === 'flight') this.land(d);
           else {
             d.x = d.tx; d.z = d.tz; d.y = 0;
@@ -940,7 +964,7 @@ export class Game {
       const k = Math.min(1, p.t / p.dur);
       p.x = p.sx * (1 - k);
       p.z = p.sz * (1 - k) + (WALL_Z - 0.3) * k;
-      p.y = p.sy + (2.5 - p.sy) * k + 6 * k * (1 - k);
+      p.y = p.sy + (1.0 - p.sy) * k + 6 * k * (1 - k);
       if (k >= 1) {
         const dmg = p.dmg * (1 - this.stats.armor);
         this.wallHp -= dmg;
@@ -1032,7 +1056,7 @@ export class Game {
         if (t) {
           this.turretT = 0;
           this.turretSide = -this.turretSide;
-          this.launch(this.turretSide * 6.2, 3.4, 0.6, t[0], t[1], 1, true);
+          this.launch(this.turretSide * 6.2, 1.2, 0.6, t[0], t[1], 1, true);
           this.emit({ t: 'throw', n: 1, tx: t[0], tz: t[1], turret: this.turretSide });
         }
       }
