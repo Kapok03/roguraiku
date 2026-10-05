@@ -45,7 +45,7 @@ export class Bot {
         if (o !== e && o.alive && Math.abs(o.x - e.x) < 2 && o.z - e.z < 1 && o.z - e.z > -5) score += 1.1;
       }
       if (e.kind === 'shaman' || e.kind === 'archer') score += 3;
-      if (e.def.boss) score += e.kind === 'boss_dragon' ? 12 : 4;
+      if (e.def.boss) score += e.def.ai?.shootEvery ? 12 : 4;
       if (e.elite) score += 3;
       if (e.hp < e.maxHp * 0.3) score -= 1;
       if (score > bestScore) {

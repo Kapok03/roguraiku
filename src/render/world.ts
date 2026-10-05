@@ -4,6 +4,7 @@ import {
   FIELD_HALF_W, SPAWN_Z, THROW_ORIGIN, WALL_Z, type Die, type Enemy, type Game, type GameEvent, type Projectile, type Zone,
 } from '../core/game';
 import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
+import { buildStageProps } from './props';
 import { SK } from '../core/cards';
 import { THEMES } from '../core/themes';
 import { visualScale } from '../core/enemies';
@@ -134,6 +135,23 @@ export class World {
     this.resize();
   }
 
+  private props!: THREE.Group;
+
+  private makeProps(theme: number): THREE.Group {
+    return buildStageProps(theme, -0.45, (i, r) => {
+      const texs = diceFaceTextures(i % 2 ? 0xd62828 : 0xf8f4e3, i % 2 ? '#ffffff' : '#1b1b2f', null);
+      const big = new THREE.Mesh(
+        this.dieGeo,
+        FACE_LAYOUT.map((f) => new THREE.MeshStandardMaterial({ map: texs[f - 1], roughness: 0.35 })),
+      );
+      big.scale.setScalar(1.8);
+      big.position.y = 0.9;
+      big.quaternion.copy(FACE_UP[1 + (i % 6)]).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 3));
+      big.castShadow = true;
+      return big;
+    });
+  }
+
   /** switch the board look to a stage theme (one per threat level) */
   setTheme(index: number) {
     if (index === this.themeIdx) return;
@@ -148,6 +166,13 @@ export class World {
     (this.scene.background as THREE.Color).setHex(t.bg);
     this.scene.fog!.color.setHex(t.bg);
     (this.portal.material as THREE.MeshBasicMaterial).color.setHex(t.portal);
+    this.scene.remove(this.props);
+    this.props.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (m) (Array.isArray(m) ? m : [m]).forEach((x) => x.dispose());
+    });
+    this.props = this.makeProps(index);
+    this.scene.add(this.props);
   }
 
   setQuality(q: 'high' | 'low') {
@@ -205,50 +230,10 @@ export class World {
     board.castShadow = true;
     this.scene.add(board);
 
-    // tabletop props: card decks, coin piles, spare dice, a box lid
+    // tabletop props (change with the stage theme)
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5e3b26, flatShading: true });
-    let seed = 42;
-    const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const cardMats = [0x264653, 0x9d0208, 0x5a189a].map((c) => new THREE.MeshLambertMaterial({ color: c }));
-    const cardEdge = new THREE.MeshLambertMaterial({ color: 0xf1e9d2 });
-    const coinMat = new THREE.MeshLambertMaterial({ color: 0xffc300, emissive: 0x3a2a00 });
-    const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.14, 18);
-    const props: [number, number][] = [[-13, -6], [13.5, -12], [-14, -24], [12.5, -30], [-13, -40], [14, -46]];
-    props.forEach(([x, z], i) => {
-      const kind = i % 3;
-      if (kind === 0) {
-        const n = 6 + Math.floor(r() * 8);
-        const deck = new THREE.Group();
-        for (let k = 0; k < n; k++) {
-          const card = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 3.8), [cardEdge, cardEdge, cardMats[i % 3], cardEdge, cardEdge, cardEdge]);
-          card.position.y = -0.4 + k * 0.08;
-          card.rotation.y = (r() - 0.5) * 0.15;
-          card.castShadow = true;
-          deck.add(card);
-        }
-        deck.position.set(x, 0, z);
-        deck.rotation.y = r() * 0.6;
-        this.scene.add(deck);
-      } else if (kind === 1) {
-        for (let k = 0; k < 7; k++) {
-          const coin = new THREE.Mesh(coinGeo, coinMat);
-          coin.position.set(x + (k > 4 ? r() * 1.5 : 0), -0.38 + (k > 4 ? 0 : k * 0.14), z + (k > 4 ? r() * 1.5 : 0));
-          coin.castShadow = true;
-          this.scene.add(coin);
-        }
-      } else {
-        const texs = diceFaceTextures(i % 2 ? 0xd62828 : 0xf8f4e3, i % 2 ? '#ffffff' : '#1b1b2f', null);
-        const big = new THREE.Mesh(
-          new RoundedBoxGeometry(1, 1, 1, 3, 0.14),
-          FACE_LAYOUT.map((f) => new THREE.MeshStandardMaterial({ map: texs[f - 1], roughness: 0.35 })),
-        );
-        big.scale.setScalar(1.8);
-        big.position.set(x, -0.45 + 0.9, z);
-        big.quaternion.copy(FACE_UP[1 + (i % 6)]).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 3));
-        big.castShadow = true;
-        this.scene.add(big);
-      }
-    });
+    this.props = this.makeProps(0);
+    this.scene.add(this.props);
 
     // monster nest: swirling spawn tile at the far end of the board
     this.portal = new THREE.Mesh(
@@ -566,7 +551,7 @@ export class World {
       if (p.kind === 'arrow') {
         if (prev.distanceToSquared(o.position) > 1e-6) o.lookAt(o.position.clone().multiplyScalar(2).sub(prev));
       } else if (Math.random() < 0.6) {
-        this.particles.spawn(p.x, p.y, p.z, Math.random() < 0.5 ? 0xff6d00 : 0xffd166, 1, 1, 0.3, 0.4, -2, 0.5);
+        this.particles.spawn(p.x, p.y, p.z, p.kind === 'ice' ? 0xbde0fe : p.kind === 'skull' ? 0xc77dff : Math.random() < 0.5 ? 0xff6d00 : 0xffd166, 1, 1, 0.3, 0.4, -2, 0.5);
       }
     }
     for (const [id, o] of this.projViews) {
@@ -632,7 +617,7 @@ export class World {
       if (e.kind === 'boss_lord') w.rotation.y = t * 0.8;
       else w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(t * (e.def.boss ? 5 : 16) + e.phase) * 0.7;
     }
-    root.rotation.y = e.kind === 'boss_dragon' ? Math.sin(t * 0.6) * 0.2 : 0;
+    root.rotation.y = e.def.boss && e.def.flying ? Math.sin(t * 0.6) * 0.2 : 0;
 
     // tint
     if (e.hp < v.lastHp - 0.01) v.flash = 0.12;
@@ -784,9 +769,10 @@ export class World {
       this.scene.add(g);
       return g;
     }
-    const m = new THREE.Mesh(sharedGeo.sphereSmooth, new THREE.MeshBasicMaterial({ color: 0xffb703 }));
+    const [core, halo] = p.kind === 'ice' ? [0xcaf0f8, 0x4cc9f0] : p.kind === 'skull' ? [0xe0aaff, 0x7b2cbf] : [0xffb703, 0xff6d00];
+    const m = new THREE.Mesh(sharedGeo.sphereSmooth, new THREE.MeshBasicMaterial({ color: core }));
     m.scale.setScalar(0.9);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff6d00, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: halo, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.scale.setScalar(4);
     m.add(glow);
     this.scene.add(m);

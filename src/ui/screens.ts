@@ -1,5 +1,5 @@
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
-import { ENEMIES, FINAL_WAVE, threatGold, threatHp } from '../core/enemies';
+import { ENEMIES, FINAL_WAVE, STAGE_BOSSES, threatGold, threatHp } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
@@ -200,7 +200,7 @@ function codexTab(save: SaveData): string {
   const enemies = Object.values(ENEMIES)
     .filter((e) => e.desc)
     .map((e) => {
-      const where = e.boss ? '' : e.themes ? `（${e.themes.filter((t) => t < THEMES.length - 1).map((t) => THEMES[t].name).join('・') || THEMES[THEMES.length - 1].name}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
+      const where = e.boss ? bossWhere(e.kind) : e.themes ? `（${e.themes.filter((t) => t < THEMES.length - 1).map((t) => THEMES[t].name).join('・') || THEMES[THEMES.length - 1].name}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
       const col = e.color.toString(16).padStart(6, '0');
       return `<div class="codex-item"><div class="up-ico" style="background:#${col}33;color:#${col}">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${where}</p></div></div>`;
     })
@@ -251,6 +251,14 @@ export function debugCardsHtml(g: Game): string {
     <div class="tabs-body">${groups.map(([t, cs]) => `<div class="section-title">${t}</div>${cs.map(row).join('')}`).join('')}</div>
     <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}ゲームに戻る</button>
   </div>`;
+}
+
+/** "(砂漠の盤 W10)" for stage bosses */
+function bossWhere(kind: string): string {
+  if (kind === 'boss_lord') return '（全ステージ W30）';
+  const i = STAGE_BOSSES.findIndex((p) => p.includes(kind as (typeof p)[number]));
+  if (i < 0) return '';
+  return `（${THEMES[i].name} W${STAGE_BOSSES[i][0] === kind ? 10 : 20}）`;
 }
 
 /** codex as a standalone page (opened from the pause menu) */

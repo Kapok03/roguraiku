@@ -20,6 +20,8 @@ export interface StageTheme {
   portal: number;
   /** how much the classic enemies still appear (1 = as usual) */
   baseWeight: number;
+  /** extra enemy HP on this stage (tuned with tools/stages.ts) */
+  hpMul?: number;
 }
 
 export const THEMES: StageTheme[] = [
@@ -45,7 +47,7 @@ export const THEMES: StageTheme[] = [
   },
   {
     name: '魔界の盤', tileA: '#3d2f55', tileB: '#1c1530', border: '#10002b', accent: '#ff006e', inner: '#2a1f3d',
-    nest: '#ff006e', home: '#c77dff', homeAccent: '#ff006e', bg: 0x07020f, table: 0x8a6fb0, portal: 0xff006e, baseWeight: 0.6,
+    nest: '#ff006e', home: '#c77dff', homeAccent: '#ff006e', bg: 0x07020f, table: 0x8a6fb0, portal: 0xff006e, baseWeight: 0.6, hpMul: 1.3,
   },
 ];
 

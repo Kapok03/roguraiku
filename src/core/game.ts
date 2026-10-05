@@ -1,9 +1,9 @@
 import { Rng } from './rng';
 import {
-  ENEMIES, BOSS_BY_WAVE, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatGold,
-  type EnemyDef, type EnemyKind,
+  ENEMIES, STAGE_BOSSES, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatGold,
+  type BossAI, type EnemyDef, type EnemyKind,
 } from './enemies';
-import { themeIndex, themeOf } from './themes';
+import { THEMES, themeIndex } from './themes';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SK, type CardDef } from './cards';
 import { computeStats } from './meta';
 import type { RunStats } from './stats';
@@ -50,6 +50,8 @@ export interface Enemy {
   flying: boolean;
   elite: boolean;
   revived: boolean;
+  /** piece of a split enemy: no gold / xp (the parent already paid out) */
+  fragment: boolean;
 }
 
 export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
@@ -107,7 +109,7 @@ export interface Zone {
 
 export interface Projectile {
   id: number;
-  kind: 'arrow' | 'fireball';
+  kind: 'arrow' | 'fireball' | 'ice' | 'skull';
   x: number;
   y: number;
   z: number;
@@ -158,6 +160,8 @@ export interface RunConfig {
   startLevelUps?: number;
   threat: number;
   seed?: number;
+  /** force a stage theme (balance experiments) */
+  themeOverride?: number;
 }
 
 export interface Offer {
@@ -232,6 +236,11 @@ export class Game {
     return this.cfg.threat;
   }
 
+  /** stage theme (normally follows the threat level; balance tools can force one) */
+  get theme() {
+    return this.cfg.themeOverride ?? themeIndex(this.cfg.threat);
+  }
+
   xpToNext(level = this.level): number {
     return Math.floor(5 + 3 * level + 0.35 * level * level);
   }
@@ -258,13 +267,13 @@ export class Game {
   private startWave(w: number) {
     this.wave = w;
     this.waveTime = 0;
-    const boss = BOSS_BY_WAVE[w] ?? null;
+    const boss = this.bossFor(w);
     const count = Math.round(waveEnemyCount(w) * (boss ? 0.4 : 1) * (1 + 0.04 * this.threat));
     const dur = Math.min(6 + w * 0.5, 18);
     this.waveDur = dur;
     // each stage (threat level) mixes its own enemies into the classic roster
-    const theme = themeIndex(this.threat);
-    const stage = themeOf(this.threat);
+    const theme = this.theme;
+    const stage = THEMES[this.theme];
     const pool = (Object.values(ENEMIES) as EnemyDef[]).filter(
       (d) => d.weight > 0 && d.fromWave <= w && (!d.themes || d.themes.includes(theme)),
     );
@@ -295,10 +304,20 @@ export class Game {
     this.emit({ t: 'wave', wave: w, boss });
   }
 
+  /** W10/W20 bosses depend on the stage; the demon lord always guards W30 */
+  private bossFor(w: number): EnemyKind | null {
+    if (w === FINAL_WAVE) return 'boss_lord';
+    if (w !== 10 && w !== 20) return null;
+    const idx = w === 10 ? 0 : 1;
+    const t = this.theme;
+    if (t < STAGE_BOSSES.length) return STAGE_BOSSES[t][idx];
+    return this.rng.pick(STAGE_BOSSES.map((p) => p[idx])); // demon realm: any stage's boss
+  }
+
   private spawnEnemy(kind: EnemyKind, x: number, z = SPAWN_Z - this.rng.range(0, 3), minion = false): Enemy {
     const def = ENEMIES[kind];
     const w = this.wave;
-    const hp = def.hp * hpScale(w) * threatHp(this.threat);
+    const hp = def.hp * hpScale(w) * threatHp(this.threat) * (THEMES[this.theme].hpMul ?? 1);
     const e: Enemy = {
       id: this.nextId++,
       kind,
@@ -326,11 +345,12 @@ export class Game {
       hitT: 0,
       abilityT: 3,
       enraged: false,
-      phase: kind === 'boss_dragon' ? 0 : this.rng.range(0, Math.PI * 2),
+      phase: def.ai ? 0 : this.rng.range(0, Math.PI * 2),
       minion,
       flying: !!def.flying,
       elite: false,
       revived: false,
+      fragment: false,
     };
     if (def.boss) this.bossAlive = true;
     this.enemies.push(e);
@@ -499,7 +519,7 @@ export class Game {
     const s = this.stats;
     const w = this.wave;
     const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat) * (e.elite ? 3 : 1);
-    const xp = e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul * (e.elite ? 3 : 1);
+    const xp = e.fragment ? 0 : e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul * (e.elite ? 3 : 1);
     if (e.elite) this.pendingChests++;
     this.gold += gold;
     this.gainXp(xp);
@@ -508,8 +528,9 @@ export class Game {
     if (split) {
       for (let i = 0; i < split.n; i++) {
         const off = (i - (split.n - 1) / 2) * 1.4;
-        const c = this.spawnEnemy(split.kind, e.x + off, e.z + this.rng.range(-0.3, 0.3));
+        const c = this.spawnEnemy(split.kind, e.x + off, e.z + this.rng.range(-0.3, 0.3), true);
         c.maxHp = c.hp = e.maxHp * split.hpFrac;
+        c.fragment = true;
       }
     }
     if (e.poison > 0 && (s.skills.poison ?? 0) >= 3) {
@@ -888,6 +909,11 @@ export class Game {
   }
 
   private ability(e: Enemy) {
+    const ai = e.def.ai;
+    if (ai) {
+      this.bossAbility(e, ai);
+      return;
+    }
     switch (e.kind) {
       case 'shaman': {
         e.abilityT = 3;
@@ -902,47 +928,39 @@ export class Game {
         if (healed) this.emit({ t: 'heal', x: e.x, z: e.z });
         break;
       }
-      case 'boss_ogre': {
-        e.abilityT = 6.5;
-        for (let i = 0; i < 3; i++) this.spawnEnemy('grunt', e.x + this.rng.range(-2.5, 2.5), e.z + this.rng.range(0.5, 2), true);
-        this.emit({ t: 'summon', x: e.x, z: e.z });
-        break;
-      }
-      case 'boss_dragon': {
-        e.abilityT = 3.6;
-        e.phase++;
-        if (e.flying && e.hp < e.maxHp * 0.7) {
-          e.flying = false;
-          e.y = 0;
-          e.speed *= 0.8;
-          this.emit({ t: 'enrage' });
-        }
-        if (e.phase % 3 === 0) {
-          for (let i = 0; i < 3; i++) this.spawnEnemy('bat', e.x + this.rng.range(-3, 3), e.z + 1, true);
-          this.emit({ t: 'summon', x: e.x, z: e.z });
-        } else if (e.state === 'walk') {
-          this.projectiles.push({
-            id: this.nextId++, kind: 'fireball', x: e.x, y: e.y, z: e.z, sx: e.x, sy: e.y, sz: e.z,
-            t: 0, dur: 1.3, dmg: e.dps * 0.55,
-          });
-          this.emit({ t: 'shoot', id: e.id });
-        }
-        break;
-      }
-      case 'boss_lord': {
-        e.abilityT = e.enraged ? 4 : 6;
-        const kinds: EnemyKind[] = ['grunt', 'runner', 'tank', 'shaman'];
-        for (let i = 0; i < 4; i++) this.spawnEnemy(this.rng.pick(kinds), e.x + this.rng.range(-3, 3), e.z + this.rng.range(0.5, 2), true);
-        this.emit({ t: 'summon', x: e.x, z: e.z });
-        if (!e.enraged && e.hp < e.maxHp * 0.5) {
-          e.enraged = true;
-          this.emit({ t: 'enrage' });
-        }
-        break;
-      }
       default:
         e.abilityT = 999;
     }
+  }
+
+  private bossAbility(e: Enemy, ai: BossAI) {
+    e.phase++;
+    if (ai.landAt && e.flying && e.hp < e.maxHp * ai.landAt) {
+      e.flying = false;
+      e.y = 0;
+      e.speed *= 0.8;
+      this.emit({ t: 'enrage' });
+    }
+    if (ai.enrageAt && !e.enraged && e.hp < e.maxHp * ai.enrageAt) {
+      e.enraged = true;
+      this.emit({ t: 'enrage' });
+    }
+    const pace = e.enraged ? 0.66 : 1;
+    if (ai.shootEvery && e.phase % 3 !== 0) {
+      e.abilityT = ai.shootEvery * pace;
+      if (e.state !== 'walk') return;
+      this.projectiles.push({
+        id: this.nextId++, kind: ai.missile ?? 'fireball', x: e.x, y: e.y + 1, z: e.z, sx: e.x, sy: e.y + 1, sz: e.z,
+        t: 0, dur: 1.3, dmg: e.dps * 0.55,
+      });
+      this.emit({ t: 'shoot', id: e.id });
+      return;
+    }
+    e.abilityT = ai.every * pace;
+    for (let i = 0; i < ai.n; i++) {
+      this.spawnEnemy(this.rng.pick(ai.summon), e.x + this.rng.range(-2.8, 2.8), e.z + this.rng.range(0.5, 2), true);
+    }
+    this.emit({ t: 'summon', x: e.x, z: e.z });
   }
 
   private updateZones(dt: number) {
