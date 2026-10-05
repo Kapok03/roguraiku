@@ -147,7 +147,7 @@ export class FloatingText {
   private active: FloatEntry[] = [];
   private v = new THREE.Vector3();
 
-  constructor(private root: HTMLElement, private camera: THREE.Camera, private max = 40) {}
+  constructor(private root: HTMLElement, private camera: THREE.Camera, private max = 70) {}
 
   add(text: string, x: number, y: number, z: number, cls: string, dur = 0.8, vy = 2.2, scale = 1): FloatEntry {
     if (this.active.length >= this.max) {

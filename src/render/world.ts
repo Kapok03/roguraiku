@@ -6,7 +6,7 @@ import {
 import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
 import { SK } from '../core/cards';
 import { visualScale } from '../core/enemies';
-import { FloatingText, HpBars, Particles, Transients, type FloatEntry } from './fx';
+import { FloatingText, HpBars, Particles, Transients } from './fx';
 import {
   boardTexture, diceFaceTextures, fireTexture, radialTexture, ringTexture, spiralTexture, woodTexture,
 } from './textures';
@@ -376,11 +376,10 @@ export class World {
     const hfov = 62;
     let vfov = (2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hfov / 2)) / aspect) * 180) / Math.PI;
     const portrait = aspect < 0.8;
-    // portrait: a high, steep "looking down at the board" view keeps the far end readable on phones
-    vfov = portrait ? THREE.MathUtils.clamp(vfov * 0.62, 58, 70) : 52;
+    vfov = portrait ? THREE.MathUtils.clamp(vfov, 46, 82) : 52;
     this.camera.fov = vfov;
-    this.camBase.set(0, portrait ? 28 : 21, portrait ? 10 : 17);
-    this.camLook.set(0, 0, portrait ? -19 : -16);
+    this.camBase.set(0, portrait ? 16 : 21, portrait ? 8.5 : 17);
+    this.camLook.set(0, 0, portrait ? -18 : -16);
     this.camera.updateProjectionMatrix();
   }
 
@@ -401,8 +400,6 @@ export class World {
     this.particles.clear();
     this.transients.clear();
     this.texts.clear();
-    this.dmgLabels.clear();
-    this.pendingDirect.clear();
     this.hideAim();
     this.wallMat.opacity = 0;
   }
@@ -644,8 +641,6 @@ export class World {
     }
   }
 
-  private pendingDirect = new Set<number>();
-  private dmgLabels = new Map<number, { entry: FloatEntry; sum: number; at: number }>();
   private barQueue: [number, number, number, number, number, boolean][] = [];
 
   private createDieView(d: Die): DieView {
@@ -785,30 +780,21 @@ export class World {
         const s = e.size;
         this.particles.spawn(e.x, 0.1, e.z, 0xb08968, e.mini ? 3 : 8, 3, 0.16 * s, 0.45, 12, 2);
         this.ring(e.x, e.z, 0.75 * s + 0.6, 0xffffff, 0.3);
+        if (!e.mini) {
+          const cls = e.combo === 3 ? 'face face-triple' : e.combo === 2 ? 'face face-pair' : e.face === 6 ? 'face face-six' : e.face === 1 ? 'face face-one' : 'face';
+          this.texts.add(String(e.value), e.x, 0.9, e.z + 0.6, cls, 0.6, 1.2, 0.75);
+        }
         break;
       }
       case 'hit': {
         if (this.numbersEnabled) {
-          // one number per enemy: hits landing in quick succession are summed into the same label
-          const direct = this.pendingDirect.delete(e.id);
-          const cls = direct ? 'dmg dmg-direct' : e.big ? 'dmg dmg-big' : e.src === 'lightning' ? 'dmg dmg-bolt' : e.src === 'explosion' || e.src === 'shock' ? 'dmg dmg-boom' : 'dmg';
-          const prev = this.dmgLabels.get(e.id);
-          if (prev && this.texts.alive(prev.entry) && this.time - prev.at < 0.35) {
-            prev.sum += e.dmg;
-            prev.at = this.time;
-            this.texts.bump(prev.entry, fmt(prev.sum), direct ? cls : undefined);
-          } else {
-            const v = this.enemyViews.get(e.id);
-            const top = v ? v.model.height * v.model.root.userData.baseScale + v.model.root.position.y : e.y + 1.5;
-            const entry = this.texts.add(direct ? `直撃 ${fmt(e.dmg)}` : fmt(e.dmg), e.x, top + 0.9, e.z, cls, 0.55, 1.6, 0.9);
-            this.dmgLabels.set(e.id, { entry, sum: e.dmg, at: this.time });
-          }
+          const cls = e.big ? 'dmg dmg-big' : e.src === 'lightning' ? 'dmg dmg-bolt' : e.src === 'explosion' || e.src === 'shock' ? 'dmg dmg-boom' : 'dmg';
+          this.texts.add(fmt(e.dmg), e.x + (Math.random() - 0.5) * 0.8, e.y + 2.2, e.z, cls, 0.6, 2.6, e.big ? 1.15 : 0.85);
         }
         this.particles.spawn(e.x, e.y + 0.8, e.z, 0xffffff, 2, 3, 0.1, 0.25, 8, 2);
         break;
       }
       case 'kill': {
-        this.dmgLabels.delete(e.id);
         const n = e.boss ? 60 : 10;
         this.particles.spawn(e.x, e.y + 0.7, e.z, e.color, n, e.boss ? 9 : 4.5, e.boss ? 0.45 : 0.22, 0.8, 14, e.boss ? 9 : 5);
         if (e.gold >= 1) this.particles.spawn(e.x, e.y + 0.9, e.z, 0xffd60a, Math.min(6, Math.ceil(e.gold)), 2, 0.14, 0.7, 10, 6);
@@ -831,7 +817,7 @@ export class World {
         this.addShake(0.2);
         break;
       case 'direct':
-        this.pendingDirect.add(e.id);
+        this.texts.add('直撃!', e.x, e.y + 2.6, e.z, 'direct', 0.6, 1.8, 0.9);
         break;
       case 'combo':
         this.texts.add(e.kind === 3 ? '3つ揃い!!' : 'ゾロ目!', e.x, 3.2, e.z, e.kind === 3 ? 'combo combo-3' : 'combo', 1.1, 1.6, 1);

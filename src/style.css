@@ -106,9 +106,8 @@ button {
   will-change: transform, opacity;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 0 8px rgba(0, 0, 0, 0.5);
 }
-.dmg { font-size: 13px; color: #fff; -webkit-text-stroke: 0.5px rgba(0,0,0,0.6); }
-.dmg-big { font-size: 16px; color: #ffd166; }
-.dmg-direct { font-size: 15px; color: #ffe066; }
+.dmg { font-size: 15px; color: #fff; }
+.dmg-big { font-size: 20px; color: #ffd166; }
 .dmg-bolt { color: #a0e7ff; }
 .dmg-boom { color: #ffb36b; }
 .face {
