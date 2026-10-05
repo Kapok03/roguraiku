@@ -323,16 +323,6 @@ export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromN
       for (let k = 0; k < 6; k++) g.fillRect(x + r() * tile, y + r() * tile, 3, 3);
     }
   }
-  // distance numbers every 10 m
-  g.fillStyle = 'rgba(80,50,30,0.35)';
-  g.font = `bold ${ppm * 1.1}px system-ui, sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  for (let m = 10; m <= 40; m += 10) {
-    const y = H - (homeZFromNear + m) * ppm;
-    g.fillText(String(m), bx / 2, y);
-    g.fillText(String(m), W - bx / 2, y);
-  }
   // monster nest at far end
   const nest = 6 * ppm;
   const grd = g.createLinearGradient(0, 0, 0, nest);
