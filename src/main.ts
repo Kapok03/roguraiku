@@ -8,7 +8,7 @@ import { applyRunResult, buyResearch, buyUpgrade, makeRunConfig, maxSelectableTh
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
-import { codexPageHtml, hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { codexPageHtml, debugCardsHtml, hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -55,6 +55,7 @@ class App {
     this.screens.addEventListener('click', (e) => this.onClick(e));
     this.screens.addEventListener('input', (e) => this.onInput(e));
     this.setupHold();
+    this.setupBuyRepeat();
     this.showHub();
     this.creditPending();
     document.getElementById('loading')?.remove();
@@ -104,7 +105,7 @@ class App {
   }
 
   private onClick(e: Event) {
-    const el = (e.target as HTMLElement).closest('[data-act],[data-tab],[data-buy],[data-research],[data-toggle]') as HTMLElement | null;
+    const el = (e.target as HTMLElement).closest('[data-act],[data-tab],[data-buy],[data-research],[data-toggle],[data-dbgcard]') as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
     const d = el.dataset;
@@ -115,6 +116,11 @@ class App {
       return;
     }
     if (d.buy) {
+      if (this.suppressBuyClick) {
+        // the press already bought repeatedly; ignore the click that ends it
+        this.suppressBuyClick = false;
+        return;
+      }
       if (buyUpgrade(this.save, d.buy)) {
         audio.play('buy');
         this.persist();
@@ -130,6 +136,16 @@ class App {
         this.persist();
         this.refreshHub();
       } else audio.play('error');
+      return;
+    }
+    if (d.dbgcard && this.game) {
+      this.game.debugCard(d.dbgcard, Number(d.delta));
+      audio.play('buy');
+      const body = this.screens.querySelector('.tabs-body');
+      const top = body?.scrollTop ?? 0;
+      this.screen(debugCardsHtml(this.game), 'dim', false);
+      const nb = this.screens.querySelector('.tabs-body');
+      if (nb) nb.scrollTop = top;
       return;
     }
     if (d.toggle) {
@@ -201,6 +217,11 @@ class App {
       case 'pause-codex':
         audio.play('click');
         if (this.game) this.screen(codexPageHtml(this.save), 'dim');
+        break;
+      case 'close-dbgcards':
+        audio.play('click');
+        this.processEvents();
+        this.resume();
         break;
       case 'close-codex':
         audio.play('click');
@@ -352,6 +373,8 @@ class App {
       <button data-dbg="wave">次のウェーブへ</button>
       <button data-dbg="kill">敵を全滅</button>
       <button data-dbg="level">レベルアップ</button>
+      <button data-dbg="cards">カードを選ぶ</button>
+      <button data-dbg="reload">装填無視 OFF</button>
       <button data-dbg="speed">速度 ×1</button>`;
     p.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-dbg]') as HTMLElement | null;
@@ -372,6 +395,15 @@ class App {
           break;
         case 'level':
           g.debugLevelUp();
+          break;
+        case 'cards':
+          this.mode = 'paused';
+          this.screen(debugCardsHtml(g), 'dim');
+          break;
+        case 'reload':
+          g.infiniteStock = !g.infiniteStock;
+          b.textContent = `装填無視 ${g.infiniteStock ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', g.infiniteStock);
           break;
         case 'speed': {
           const steps = [1, 2, 4, 8];
@@ -473,8 +505,52 @@ class App {
     this.screens.addEventListener('pointercancel', end);
     this.screens.addEventListener('pointerleave', end);
     this.screens.addEventListener('contextmenu', (e) => {
-      if ((e.target as HTMLElement).closest('[data-card]')) e.preventDefault();
+      if ((e.target as HTMLElement).closest('[data-card],[data-buy]')) e.preventDefault();
     });
+  }
+
+  // ── press-and-hold on an upgrade's buy button keeps buying, faster and faster
+  private buyRepeat: { id: string; pointer: number; timer: number; count: number } | null = null;
+  private suppressBuyClick = false;
+
+  private setupBuyRepeat() {
+    this.screens.addEventListener('pointerdown', (e) => {
+      const btn = (e.target as HTMLElement).closest('[data-buy]') as HTMLButtonElement | null;
+      if (!btn || btn.disabled || this.mode !== 'hub' || this.buyRepeat) return;
+      this.suppressBuyClick = false;
+      const id = btn.dataset.buy!;
+      const tick = (delay: number) => {
+        if (!this.buyRepeat) return;
+        if (!buyUpgrade(this.save, id)) {
+          this.stopBuyRepeat();
+          return;
+        }
+        this.buyRepeat.count++;
+        this.suppressBuyClick = true;
+        if (this.buyRepeat.count % 2 === 1) audio.play('buy');
+        this.refreshHub();
+        this.screens.querySelector(`[data-buy="${id}"]`)?.classList.add('repeating');
+        this.buyRepeat.timer = window.setTimeout(() => tick(Math.max(35, delay * 0.85)), delay);
+      };
+      this.buyRepeat = { id, pointer: e.pointerId, count: 0, timer: window.setTimeout(() => tick(160), 420) };
+    });
+    const end = (e: PointerEvent) => {
+      if (this.buyRepeat && e.pointerId === this.buyRepeat.pointer) this.stopBuyRepeat();
+    };
+    this.screens.addEventListener('pointerup', end);
+    this.screens.addEventListener('pointercancel', end);
+    this.screens.addEventListener('pointerleave', end);
+  }
+
+  private stopBuyRepeat() {
+    if (!this.buyRepeat) return;
+    clearTimeout(this.buyRepeat.timer);
+    if (this.buyRepeat.count > 0) {
+      this.persist();
+      this.toast(`${this.buyRepeat.count}回 強化しました`);
+    }
+    this.buyRepeat = null;
+    this.screens.querySelector('.repeating')?.classList.remove('repeating');
   }
 
   private cancelHold() {

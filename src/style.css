@@ -791,3 +791,8 @@ button {
 .debug-panel { position: absolute; left: 10px; top: calc(122px + var(--safe-top)); display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
 .debug-panel button { font: 800 11px var(--font); padding: 6px 8px; border-radius: 8px; background: rgba(6, 80, 60, 0.85); color: #c8f7e5; border: 1px solid #06d6a0; text-align: left; }
 .debug-panel button.on { background: #06d6a0; color: #022c22; }
+
+/* hold-to-buy repeat */
+.btn-buy.repeating { transform: scale(0.94); filter: brightness(1.25); box-shadow: 0 0 0 3px rgba(6, 214, 160, 0.5); }
+.dbg-step { flex: none; min-width: 40px; padding: 8px 0; font-size: 18px; }
+.dbg-card.owned { border-color: rgba(6, 214, 160, 0.6); }

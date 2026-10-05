@@ -128,7 +128,8 @@ function upgradeTab(save: SaveData): string {
     ['economy', '経済'],
     ['tactics', '戦術'],
   ];
-  return groups
+  const tip = `<div class="card-panel" style="font-size:12px;color:var(--muted);padding:9px 12px">${icon('info', 14)} 購入ボタンを<b style="color:var(--text)">長押し</b>すると連続で購入できます</div>`;
+  return tip + groups
     .map(([g, label]) => {
       const rows = META_UPGRADES.filter((m) => m.group === g)
         .map((m) => {
@@ -217,6 +218,32 @@ function evoReqHtml(c: CardDef, g: Game): string {
     lines.push(`進化 ▶ <b>${e.name}</b><br>${sk} ＋ ${pt}`);
   }
   return lines.length ? `<div class="evo-req">${lines.join('<hr style="border:0;border-top:1px dashed rgba(180,110,0,.4);margin:3px 0">')}</div>` : '';
+}
+
+/** debug: set any card's level during a run */
+export function debugCardsHtml(g: Game): string {
+  const groups: [string, CardDef[]][] = [
+    ['スキル', CARDS.filter((c) => c.kind === 'skill')],
+    ['進化', CARDS.filter((c) => c.kind === 'evo')],
+    ['強化', CARDS.filter((c) => c.kind === 'stat')],
+  ];
+  const row = (c: CardDef) => {
+    const lv = g.owned[c.id] ?? 0;
+    return `
+      <div class="up-row dbg-card ${lv ? 'owned' : ''}">
+        <div class="up-ico r-${c.rarity}">${icon(c.icon, 20)}</div>
+        <div class="up-info"><div class="up-name">${c.name}<em>Lv ${lv}/${c.maxLv}</em></div><div class="up-eff">${c.desc(Math.max(1, lv))}</div></div>
+        <button class="btn-sub dbg-step" data-dbgcard="${c.id}" data-delta="-1" ${lv <= 0 ? 'disabled' : ''}>−</button>
+        <button class="btn-buy dbg-step" data-dbgcard="${c.id}" data-delta="1" ${lv >= c.maxLv ? 'disabled' : ''}>＋</button>
+      </div>`;
+  };
+  return `
+  <div class="wrap">
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('chip', 20)} カードを自由に選択</h2>
+      <button class="btn-icon" data-act="close-dbgcards" aria-label="閉じる">${icon('close', 20)}</button></div>
+    <div class="tabs-body">${groups.map(([t, cs]) => `<div class="section-title">${t}</div>${cs.map(row).join('')}`).join('')}</div>
+    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}ゲームに戻る</button>
+  </div>`;
 }
 
 /** codex as a standalone page (opened from the pause menu) */

@@ -351,7 +351,7 @@ export class Game {
 
   throwVolley(tx: number, tz: number): boolean {
     if (!this.canThrow()) return false;
-    this.stock -= 1;
+    if (!this.infiniteStock) this.stock -= 1;
     this.lastThrowAt = this.time;
     [tx, tz] = this.clampTarget(tx, tz);
     this.launch(THROW_ORIGIN.x, THROW_ORIGIN.y, THROW_ORIGIN.z, tx, tz, this.stats.dicePerThrow, false);
@@ -1062,6 +1062,7 @@ export class Game {
       }
     }
 
+    if (this.infiniteStock) this.stock = s.maxStock;
     if (s.regen > 0) this.healWall(s.wallMaxHp * s.regen * dt);
 
     this.updateDice(dt);
@@ -1080,8 +1081,31 @@ export class Game {
     if (this.pendingChests > 0 || this.pendingLevelUps > 0) this.openOffer();
   }
 
+  /** change a card's level and rebuild stats (keeps life consistent with the new maximum) */
+  private setCardLevel(id: string, lv: number) {
+    const prevMax = this.stats.wallMaxHp;
+    if (lv > 0) this.owned[id] = lv;
+    else delete this.owned[id];
+    this.stats = computeStats(this.cfg.base, this.owned);
+    const newMax = this.stats.wallMaxHp;
+    if (newMax > prevMax) this.wallHp += newMax - prevMax;
+    if (id === 'wall' && lv > 0) this.healWall(newMax * 0.3);
+    this.wallHp = Math.min(this.wallHp, newMax);
+    if (this.stock > this.stats.maxStock) this.stock = this.stats.maxStock;
+  }
+
   // ───────────────────────────── debug tools ─────────────────────────────
   invincible = false;
+  /** dice never need reloading */
+  infiniteStock = false;
+
+  /** debug: add (+1) or remove (-1) a level of any card, ignoring slots and research */
+  debugCard(id: string, delta: number) {
+    const c = CARD_MAP[id];
+    if (!c || c.kind === 'util') return;
+    const lv = Math.max(0, Math.min(c.maxLv, (this.owned[id] ?? 0) + delta));
+    this.setCardLevel(id, lv);
+  }
 
   debugNextWave() {
     if (this.phase !== 'playing' || this.wave >= FINAL_WAVE) return;
@@ -1186,16 +1210,7 @@ export class Game {
       const g = (15 + this.wave * 6) * this.stats.goldMul;
       this.gold += g;
       this.emit({ t: 'gold', amount: g });
-    } else {
-      const prevMax = this.stats.wallMaxHp;
-      this.owned[id] = (this.owned[id] ?? 0) + 1;
-      this.stats = computeStats(this.cfg.base, this.owned);
-      const newMax = this.stats.wallMaxHp;
-      if (newMax > prevMax) this.wallHp += newMax - prevMax;
-      if (id === 'wall') this.healWall(newMax * 0.3);
-      this.wallHp = Math.min(this.wallHp, newMax);
-      if (this.stock > this.stats.maxStock) this.stock = this.stats.maxStock;
-    }
+    } else this.setCardLevel(id, (this.owned[id] ?? 0) + 1);
     if (this.offer.chest) this.pendingChests--;
     else this.pendingLevelUps--;
     this.offer = null;
