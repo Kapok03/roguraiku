@@ -352,6 +352,15 @@ export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromN
   g.moveTo(bx, hy);
   g.lineTo(W - bx, hy);
   g.stroke();
+  // label the home zone so players know what they are protecting
+  g.fillStyle = 'rgba(123,45,38,0.55)';
+  g.font = `900 ${ppm * 0.9}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const x of [bx + (W - 2 * bx) * 0.2, bx + (W - 2 * bx) * 0.8]) g.fillText('自陣', x, hy + ppm * 1.1);
+  // and the monster nest
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.fillText('魔物の巣', W / 2, ppm * 1.2);
   const t = tex(c);
   return t;
 }

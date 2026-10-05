@@ -41,7 +41,7 @@ export class Hud {
           <div class="mini-bar"><i></i></div>
         </div>
         <div class="chip wall-box">
-          <div class="wall-row">${icon('castle', 16)}<div class="hpbar"><i class="lag"></i><i class="fill"></i><span>100</span></div></div>
+          <div class="wall-row">${icon('heart', 16)}<div class="hpbar"><i class="lag"></i><i class="fill"></i><span>100</span></div></div>
           <div class="xp-row"><div class="lvl">Lv 1</div><div class="xpbar"><i></i></div></div>
         </div>
         <div class="hud-right">

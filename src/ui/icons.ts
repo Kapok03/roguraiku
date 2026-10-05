@@ -30,6 +30,7 @@ const P: Record<string, string> = {
   bounce: '<path d="M3 20c2-8 4-12 6-12s3 6 5 6 3-4 4-4 2 2 3 3"/><circle cx="19" cy="6" r="2.5"/>',
   turret: '<path d="M12 2v5M7 7l2 2M17 7l-2 2"/><rect x="4" y="10" width="16" height="6" rx="2"/><path d="M6 16v4M18 16v4"/><circle cx="12" cy="13" r="2"/>',
   orbit: '<circle cx="12" cy="12" r="3"/><path d="M3 12a9 4 0 1 0 18 0 9 4 0 1 0-18 0"/><path d="M12 3a4 9 0 1 0 0 18"/>',
+  plus: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
   heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
   reroll: '<path d="M21 12a9 9 0 0 0-9-9 9.8 9.8 0 0 0-6.7 2.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.8 9.8 0 0 0 6.7-2.7L21 16"/><path d="M16 21h5v-5"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',

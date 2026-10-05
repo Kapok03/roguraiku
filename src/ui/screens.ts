@@ -39,7 +39,7 @@ export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
 export function hubHtml(save: SaveData, tab: HubTab): string {
   const aff = hasAffordable(save);
   const tabs: [HubTab, string, string, boolean][] = [
-    ['play', 'castle', '出撃', false],
+    ['play', 'dice', 'プレイ', false],
     ['upgrade', 'up', '強化', aff.up],
     ['research', 'book', '研究', aff.res],
     ['codex', 'cards', '図鑑', false],
@@ -80,14 +80,14 @@ function playTab(save: SaveData): string {
   const next = WAVE_MILESTONES.find((m) => !save.milestones[`w${m.wave}`]);
   const col = '#' + dice.color.toString(16).padStart(6, '0');
   return `
-  <div class="logo"><h1>ダイス砦</h1><small>DICE BASTION</small></div>
+  <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
   <div class="card-panel play-panel">
     <div class="best">
       <div>最高到達<b>${best >= FINAL_WAVE && save.maxThreatCleared >= t ? 'CLEAR' : `W${best}`}</b></div>
-      <div>出撃回数<b>${save.runs}</b></div>
+      <div>プレイ回数<b>${save.runs}</b></div>
       <div>総撃破<b>${fmt(save.totalKills)}</b></div>
     </div>
-    <button class="btn-play" data-act="start">${icon('dice', 26)}出撃</button>
+    <button class="btn-play" data-act="start">${icon('dice', 26)}ゲーム開始</button>
     <div class="sel-row">
       <div class="selector">
         <button class="arrow" data-act="dice-prev" ${di <= 0 ? 'disabled' : ''}>◀</button>
@@ -108,6 +108,7 @@ function playTab(save: SaveData): string {
     ・画面を<b style="color:var(--text)">上へスワイプ</b>（またはタップ）でサイコロを投擲。出目×攻撃力のダメージ！<br>
     ・着弾したサイコロは奥へ転がり敵をなぎ倒す。群れの少し<b style="color:var(--text)">手前</b>に落とすと一網打尽！<br>
     ・飛んでいる途中でも敵の体に当たればヒット！硬い敵やボスには<b style="color:var(--text)">直撃</b>を狙おう（ダメージ2倍）。<br>
+    ・敵の駒が手前の金色の<b style="color:var(--text)">自陣</b>に入ると<b style="color:var(--text)">ライフ</b>が減る。0でゲームオーバー。<br>
     ・レベルアップで3択のカードを選んでビルドを作ろう。<br>
     ・倒れても<b style="color:var(--gold)">コイン</b>は持ち帰れる。強化と研究でどんどん先へ！
   </div>`;
@@ -123,7 +124,7 @@ function lvBar(lv: number, max: number): string {
 function upgradeTab(save: SaveData): string {
   const groups: [string, string][] = [
     ['attack', '攻撃'],
-    ['defense', '防衛'],
+    ['defense', 'ライフ'],
     ['economy', '経済'],
     ['tactics', '戦術'],
   ];
@@ -263,7 +264,7 @@ export function pauseHtml(g: Game): string {
       <div class="codex-grid">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${c.desc(g.owned[c.id])}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
       <button class="btn-main gold" data-act="resume">${icon('play', 18)}再開</button>
       <button class="btn-main ghost" data-act="settings">${icon('gear', 18)}設定</button>
-      <button class="btn-main ghost" data-act="retreat">${icon('flag', 18)}撤退する（コインは持ち帰り）</button>
+      <button class="btn-main ghost" data-act="retreat">${icon('flag', 18)}ゲームを終える（コインは持ち帰り）</button>
     </div>
   </div>`;
 }
@@ -288,7 +289,7 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
   return `
   <div class="wrap" style="overflow-y:auto">
     <div class="result-head ${win ? 'win' : 'lose'}">
-      <h2>${win ? '防衛成功！' : '砦、陥落…'}</h2>
+      <h2>${win ? '全ウェーブ突破！' : 'ゲームオーバー'}</h2>
       <p>${threatLabel(rew.threat)} ・ ${win ? `全${FINAL_WAVE}ウェーブ突破` : `ウェーブ ${g.wave} で力尽きた`}${rew.newBest ? '<span class="newbest">自己ベスト</span>' : ''}</p>
     </div>
     <div class="kv">
@@ -311,8 +312,8 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
       ${dmg || '<div class="up-eff">—</div>'}
       <div class="build-row">${skillPips(g)}</div>
     </div>
-    <button class="btn-main gold" data-act="to-hub">${icon('castle', 18)}砦に戻る</button>
-    <button class="btn-main ghost" data-act="again">${icon('reroll', 18)}すぐに再出撃</button>
+    <button class="btn-main gold" data-act="to-hub">${icon('cards', 18)}メニューに戻る</button>
+    <button class="btn-main ghost" data-act="again">${icon('reroll', 18)}もう一度遊ぶ</button>
   </div>`;
 }
 

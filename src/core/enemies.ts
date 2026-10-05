@@ -50,7 +50,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   archer: {
     kind: 'archer', name: 'ゴブリン弓兵', modelH: 1.7, hp: 12, speed: 2.0, dps: 6, radius: 0.5, gold: 2, xp: 2,
-    fromWave: 7, weight: 3, rangedStopZ: -24, color: 0xc9a227, desc: '遠くから城壁を射る。遠投で仕留めよう。',
+    fromWave: 7, weight: 3, rangedStopZ: -24, color: 0xc9a227, desc: '遠くから自陣を狙い撃つ。遠投で仕留めよう。',
   },
   bat: {
     kind: 'bat', name: '吸血コウモリ', modelH: 0.8, hp: 8, speed: 3.0, dps: 4, radius: 0.5, gold: 1, xp: 1,

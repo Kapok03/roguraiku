@@ -181,7 +181,7 @@ class App {
         this.resume();
         break;
       case 'retreat':
-        if (this.game && confirm('撤退しますか？ここまでのコインは持ち帰れます。')) this.finishRun();
+        if (this.game && confirm('ゲームを終えますか？ここまでのコインは持ち帰れます。')) this.finishRun();
         break;
       case 'reroll':
         if (this.game?.reroll()) {
@@ -238,7 +238,7 @@ class App {
     this.save.bestWave = Math.max(this.save.bestWave, p.wave);
     this.save.pending = null;
     this.persist();
-    if (gold > 0) setTimeout(() => this.toast(`前回の出撃の戦利品 +${fmt(gold)} コイン`), 600);
+    if (gold > 0) setTimeout(() => this.toast(`前回のゲームの戦利品 +${fmt(gold)} コイン`), 600);
     this.refreshHub();
   }
 

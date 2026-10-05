@@ -88,20 +88,20 @@ export const CARDS: CardDef[] = [
     tags: ['bowling'],
   },
   {
-    id: 'wall', name: '城壁補強', icon: 'shield', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => '城壁の最大HP +40%（取得時に回復）',
+    id: 'wall', name: 'ライフアップ', icon: 'heart', rarity: 'common', kind: 'stat', maxLv: 5,
+    desc: () => '最大ライフ +40%（取得時に回復）',
     apply: (s, lv) => { s.wallMaxHp *= 1 + 0.4 * lv; },
     tags: ['fort'],
   },
   {
-    id: 'regen', name: '修理工', icon: 'wrench', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => '城壁が毎秒 最大HPの0.8% 回復',
+    id: 'regen', name: 'リジェネ', icon: 'plus', rarity: 'common', kind: 'stat', maxLv: 5,
+    desc: () => 'ライフが毎秒 最大ライフの0.8% 回復',
     apply: (s, lv) => { s.regen += 0.008 * lv; },
     tags: ['fort'],
   },
   {
-    id: 'armor', name: '鉄板張り', icon: 'brick', rarity: 'common', kind: 'stat', maxLv: 4,
-    desc: () => '城壁が受けるダメージ -10%',
+    id: 'armor', name: 'お守り', icon: 'shield', rarity: 'common', kind: 'stat', maxLv: 4,
+    desc: () => '自陣に入られた時のライフ減少 -10%',
     apply: (s, lv) => { s.armor = 1 - Math.pow(0.9, lv); },
     unlock: { cost: 120, reqWave: 3 },
     tags: ['fort'],
@@ -145,8 +145,8 @@ export const CARDS: CardDef[] = [
     tags: ['gamble'],
   },
   {
-    id: 'moat', name: '堀', icon: 'waves', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: () => '城壁付近（8m以内）の敵の移動速度 -25%',
+    id: 'moat', name: 'ぬかるみマス', icon: 'waves', rarity: 'rare', kind: 'stat', maxLv: 3,
+    desc: () => '自陣から8マス(m)以内の敵の移動速度 -25%',
     apply: (s, lv) => { s.moatSlow = Math.min(0.75, 0.25 * lv); },
     unlock: { cost: 300, reqWave: 7 },
     tags: ['fort'],
@@ -165,14 +165,14 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'vampire', name: '吸血の刻印', icon: 'drop', rarity: 'epic', kind: 'stat', maxLv: 2,
-    desc: () => '与えたダメージの1.5%で城壁を回復',
+    desc: () => '与えたダメージの1.5%ぶんライフを回復',
     apply: (s, lv) => { s.vampire += 0.015 * lv; },
     unlock: { cost: 900, reqWave: 12 },
     tags: ['fort'],
   },
   {
     id: 'glass', name: 'ガラスの大砲', icon: 'glass', rarity: 'epic', kind: 'stat', maxLv: 1,
-    desc: () => '攻撃力 +70%、ただし城壁の最大HP -40%',
+    desc: () => '攻撃力 +70%、ただし最大ライフ -40%',
     apply: (s) => { s.atk *= 1.7; },
     unlock: { cost: 500, reqWave: 6 },
     tags: ['gamble'],
@@ -192,8 +192,8 @@ export const CARDS: CardDef[] = [
     tags: ['element'],
   },
   {
-    id: 'thorns', name: '棘の城壁', icon: 'spikes', rarity: 'rare', kind: 'skill', maxLv: 5,
-    desc: (lv) => `城壁から${SK.thornsRange(lv)}m以内の敵に毎秒 攻撃力×${SK.thornsMul(lv).toFixed(1)} のダメージ（堀と好相性）`,
+    id: 'thorns', name: 'トゲの罠マス', icon: 'spikes', rarity: 'rare', kind: 'skill', maxLv: 5,
+    desc: (lv) => `自陣から${SK.thornsRange(lv)}m以内の敵に毎秒 攻撃力×${SK.thornsMul(lv).toFixed(1)} のダメージ（ぬかるみマスと好相性）`,
     apply: skill('thorns'),
     tags: ['fort'],
   },
@@ -299,8 +299,8 @@ export const CARDS: CardDef[] = [
 
   // ───────────── UTIL (fallback, always available) ─────────────
   {
-    id: 'u_heal', name: '応急修理', icon: 'heart', rarity: 'common', kind: 'util', maxLv: 999,
-    desc: () => '城壁を最大HPの40%回復',
+    id: 'u_heal', name: 'ポーション', icon: 'plus', rarity: 'common', kind: 'util', maxLv: 999,
+    desc: () => 'ライフを最大ライフの40%回復',
   },
   {
     id: 'u_gold', name: '金貨袋', icon: 'coin', rarity: 'common', kind: 'util', maxLv: 999,

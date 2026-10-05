@@ -47,18 +47,18 @@ export const META_UPGRADES: MetaUpgrade[] = [
     apply: (s, lv) => { s.dicePerThrow += lv; },
   },
   {
-    id: 'm_hp', name: '城壁増築', icon: 'shield', maxLv: 100, baseCost: 22, growth: 1.27, group: 'defense',
-    effect: (lv) => `城壁HP +${lv * 15}%`,
+    id: 'm_hp', name: 'ライフ上限', icon: 'heart', maxLv: 100, baseCost: 22, growth: 1.27, group: 'defense',
+    effect: (lv) => `最大ライフ +${lv * 15}%`,
     apply: (s, lv) => { s.wallMaxHp *= 1 + 0.15 * lv; },
   },
   {
-    id: 'm_regen', name: '修繕班', icon: 'wrench', maxLv: 15, baseCost: 45, growth: 1.36, group: 'defense',
-    effect: (lv) => `毎秒 最大HPの${(lv * 0.15).toFixed(2)}%回復`,
+    id: 'm_regen', name: '回復の加護', icon: 'plus', maxLv: 15, baseCost: 45, growth: 1.36, group: 'defense',
+    effect: (lv) => `毎秒 最大ライフの${(lv * 0.15).toFixed(2)}%回復`,
     apply: (s, lv) => { s.regen += 0.0015 * lv; },
   },
   {
-    id: 'm_armor', name: '石積み技術', icon: 'brick', maxLv: 10, baseCost: 80, growth: 1.4, group: 'defense', reqWave: 4,
-    effect: (lv) => `被ダメージ -${lv * 3}%`,
+    id: 'm_armor', name: '守りの心得', icon: 'shield', maxLv: 10, baseCost: 80, growth: 1.4, group: 'defense', reqWave: 4,
+    effect: (lv) => `ライフ減少 -${lv * 3}%`,
     apply: (s, lv) => { s.armor = 1 - (1 - s.armor) * (1 - 0.03 * lv); },
   },
   {
@@ -152,7 +152,7 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.goldMul *= 1.6; s.xpMul *= 1.15; s.atk *= 0.8; },
   },
   {
-    id: 'd_chaos', name: '混沌のダイス', desc: '出目が 0,0,1,4,8,12。選択肢+1、城壁HP -30%。', color: 0x3c096c, pip: '#ff9e00',
+    id: 'd_chaos', name: '混沌のダイス', desc: '出目が 0,0,1,4,8,12。選択肢+1、最大ライフ -30%。', color: 0x3c096c, pip: '#ff9e00',
     unlock: { cost: 3000, reqWave: 20 },
     apply: (s) => { s.faces = [0, 0, 1, 4, 8, 12]; s.choices += 1; s.wallMaxHp *= 0.7; },
   },
