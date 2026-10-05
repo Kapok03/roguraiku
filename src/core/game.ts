@@ -3,6 +3,7 @@ import {
   ENEMIES, BOSS_BY_WAVE, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatGold,
   type EnemyDef, type EnemyKind,
 } from './enemies';
+import { themeIndex, themeOf } from './themes';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SK, type CardDef } from './cards';
 import { computeStats } from './meta';
 import type { RunStats } from './stats';
@@ -48,6 +49,7 @@ export interface Enemy {
   /** currently airborne (rolling dice pass under) */
   flying: boolean;
   elite: boolean;
+  revived: boolean;
 }
 
 export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
@@ -144,6 +146,7 @@ export type GameEvent =
   | { t: 'enrage' }
   | { t: 'overtime' }
   | { t: 'elite'; id: number }
+  | { t: 'revive'; id: number; x: number; z: number }
   | { t: 'gold'; amount: number }
   | { t: 'gameover' }
   | { t: 'victory' };
@@ -259,7 +262,12 @@ export class Game {
     const count = Math.round(waveEnemyCount(w) * (boss ? 0.4 : 1) * (1 + 0.04 * this.threat));
     const dur = Math.min(6 + w * 0.5, 18);
     this.waveDur = dur;
-    const pool = (Object.values(ENEMIES) as EnemyDef[]).filter((d) => d.weight > 0 && d.fromWave <= w);
+    // each stage (threat level) mixes its own enemies into the classic roster
+    const theme = themeIndex(this.threat);
+    const stage = themeOf(this.threat);
+    const pool = (Object.values(ENEMIES) as EnemyDef[]).filter(
+      (d) => d.weight > 0 && d.fromWave <= w && (!d.themes || d.themes.includes(theme)),
+    );
     const q: { t: number; kind: EnemyKind; x: number; elite?: boolean }[] = [];
     let n = 0;
     // Spawn in clusters for more interesting aiming.
@@ -268,7 +276,7 @@ export class Game {
       const kind = this.rng.weighted(pool, (d) => {
         // newer enemy types ramp up over a few waves
         const age = w - d.fromWave;
-        return d.weight * Math.min(1, 0.4 + age * 0.2);
+        return d.weight * Math.min(1, 0.4 + age * 0.2) * (d.themes ? 1 : stage.baseWeight);
       })!.kind;
       const size = kind === 'tank' ? 1 : this.rng.int(1, Math.min(5, 2 + Math.floor(w / 6)));
       const cx = this.rng.range(-FIELD_HALF_W + 1, FIELD_HALF_W - 1);
@@ -296,7 +304,7 @@ export class Game {
       kind,
       def,
       x,
-      y: def.flying ? (def.boss ? 4 : 1.8) : 0,
+      y: def.flying ? (def.boss ? 4 : def.hoverY ?? 1.8) : 0,
       z,
       hp,
       maxHp: hp,
@@ -322,6 +330,7 @@ export class Game {
       minion,
       flying: !!def.flying,
       elite: false,
+      revived: false,
     };
     if (def.boss) this.bossAlive = true;
     this.enemies.push(e);
@@ -477,6 +486,15 @@ export class Game {
   private kill(e: Enemy) {
     if (!e.alive) return;
     e.alive = false;
+    // revivers get back up once
+    if (e.def.revive && !e.revived) {
+      e.revived = true;
+      e.alive = true;
+      e.hp = e.maxHp * 0.5;
+      e.poison = 0;
+      this.emit({ t: 'revive', id: e.id, x: e.x, z: e.z });
+      return;
+    }
     this.kills++;
     const s = this.stats;
     const w = this.wave;
@@ -486,10 +504,12 @@ export class Game {
     this.gold += gold;
     this.gainXp(xp);
     this.emit({ t: 'kill', id: e.id, x: e.x, y: e.y, z: e.z, kind: e.kind, gold, xp, color: e.def.color, boss: !!e.def.boss });
-    if (e.kind === 'slime') {
-      for (const off of [-0.7, 0.7]) {
-        const c = this.spawnEnemy('slimelet', e.x + off, e.z + this.rng.range(-0.3, 0.3));
-        c.maxHp = c.hp = e.maxHp * 0.35;
+    const split = e.def.splitInto;
+    if (split) {
+      for (let i = 0; i < split.n; i++) {
+        const off = (i - (split.n - 1) / 2) * 1.4;
+        const c = this.spawnEnemy(split.kind, e.x + off, e.z + this.rng.range(-0.3, 0.3));
+        c.maxHp = c.hp = e.maxHp * split.hpFrac;
       }
     }
     if (e.poison > 0 && (s.skills.poison ?? 0) >= 3) {
@@ -1124,7 +1144,8 @@ export class Game {
   debugKillAll() {
     if (this.phase !== 'playing') return;
     for (const e of [...this.enemies]) if (e.alive) this.kill(e);
-    this.enemies = this.enemies.filter((e) => e.alive && e.kind !== 'slimelet');
+    for (const e of this.enemies) e.alive = false;
+    this.enemies = [];
     this.spawnQueue = [];
   }
 

@@ -8,6 +8,7 @@ import { applyRunResult, buyResearch, buyUpgrade, makeRunConfig, maxSelectableTh
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
+import { themeIndex, themeOf } from './core/themes';
 import { codexPageHtml, debugCardsHtml, hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
@@ -92,11 +93,13 @@ class App {
   showHub() {
     this.mode = 'hub';
     this.world.menuMode = true;
+    this.world.setTheme(themeIndex(Math.min(this.save.selectedThreat, maxSelectableThreat(this.save))));
     this.hud.show(false);
     this.screen(hubHtml(this.save, this.tab));
   }
 
   private refreshHub() {
+    this.world.setTheme(themeIndex(Math.min(this.save.selectedThreat, maxSelectableThreat(this.save))));
     const body = this.screens.querySelector('.tabs-body');
     const top = body?.scrollTop ?? 0;
     this.screen(hubHtml(this.save, this.tab), '', false);
@@ -222,6 +225,15 @@ class App {
         audio.play('click');
         this.processEvents();
         this.resume();
+        break;
+      case 'hide-choice':
+        audio.play('click');
+        this.cancelHold();
+        this.setChoiceHidden(true);
+        break;
+      case 'show-choice':
+        audio.play('click');
+        this.setChoiceHidden(false);
         break;
       case 'close-codex':
         audio.play('click');
@@ -375,6 +387,7 @@ class App {
       <button data-dbg="level">レベルアップ</button>
       <button data-dbg="cards">カードを選ぶ</button>
       <button data-dbg="reload">装填無視 OFF</button>
+      <button data-dbg="autopick" class="${this.autoPick ? 'on' : ''}">自動選択 ${this.autoPick ? 'ON' : 'OFF'}</button>
       <button data-dbg="speed">速度 ×1</button>`;
     p.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-dbg]') as HTMLElement | null;
@@ -399,6 +412,11 @@ class App {
         case 'cards':
           this.mode = 'paused';
           this.screen(debugCardsHtml(g), 'dim');
+          break;
+        case 'autopick':
+          this.autoPick = !this.autoPick;
+          b.textContent = `自動選択 ${this.autoPick ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', this.autoPick);
           break;
         case 'reload':
           g.infiniteStock = !g.infiniteStock;
@@ -425,6 +443,7 @@ class App {
     this.game = new Game(makeRunConfig(this.save));
     const dice = DICE_MAP[this.save.selectedDice] ?? DICE_TYPES[0];
     this.world.setDiceLook({ color: dice.color, pip: dice.pip, values: this.game.stats.faces });
+    this.world.setTheme(themeIndex(this.game.threat));
     this.world.reset();
     this.world.menuMode = false;
     this.world.resize();
@@ -439,11 +458,13 @@ class App {
     this.throwsThisRun = 0;
     this.mode = 'run';
     this.processEvents();
-    if (this.game.phase === 'choice') this.showChoice();
+    if (this.game.phase === 'choice') this.enterChoice();
   }
 
   pause() {
-    if (this.mode !== 'run' || !this.game) return;
+    if ((this.mode !== 'run' && this.mode !== 'choice') || !this.game) return;
+    this.setChoiceHidden(false);
+    this.cancelHold();
     this.mode = 'paused';
     this.cancelDrag();
     this.screen(pauseHtml(this.game), 'dim');
@@ -454,13 +475,48 @@ class App {
     this.screens.innerHTML = '';
     this.mode = 'run';
     this.last = performance.now();
-    if (this.game.phase === 'choice') this.showChoice();
+    if (this.game.phase === 'choice') this.enterChoice();
+  }
+
+  /** debug: level-up choices are picked at random automatically */
+  private autoPick = false;
+
+  /** a level-up / chest offer is waiting: show it (or let debug auto-pick handle it) */
+  private enterChoice(anim: 'full' | 'cards' = 'full') {
+    const g = this.game;
+    if (!g) return;
+    if (this.autoPick && this.save.debug) {
+      let guard = 0;
+      while (g.phase === 'choice' && g.offer && guard++ < 50) {
+        g.choose(g.offer.cards[Math.floor(Math.random() * g.offer.cards.length)]);
+      }
+      this.processEvents();
+      this.screens.innerHTML = '';
+      this.mode = 'run';
+      this.last = performance.now();
+      return;
+    }
+    this.showChoice(anim);
+  }
+
+  /** hide the level-up cards to look at the board / reach the HUD (game stays frozen) */
+  private setChoiceHidden(hidden: boolean) {
+    this.screens.classList.toggle('choice-hidden', hidden);
+    this.screens.querySelector('.choice-return')?.remove();
+    if (hidden) {
+      const b = document.createElement('button');
+      b.className = 'choice-return';
+      b.dataset.act = 'show-choice';
+      b.innerHTML = 'カード選択に戻る';
+      this.screens.appendChild(b);
+    }
   }
 
   /** anim: 'full' = fade in, 'cards' = only the cards deal in, 'none' = still (no flicker) */
   private showChoice(anim: 'full' | 'cards' | 'none' = 'full') {
     if (!this.game) return;
     if (anim !== 'none') this.choiceShownAt = performance.now();
+    this.setChoiceHidden(false);
     this.mode = 'choice';
     this.cancelDrag();
     this.cancelHold();
@@ -575,7 +631,7 @@ class App {
     g.choose(id);
     audio.play(chest ? 'chest' : 'buy');
     this.processEvents();
-    if (g.phase === 'choice') this.showChoice('cards');
+    if (g.phase === 'choice') this.enterChoice('cards');
     else {
       this.screens.innerHTML = '';
       this.mode = 'run';
@@ -666,7 +722,7 @@ class App {
       }
       this.processEvents();
       const phase = g.phase as Phase;
-      if (phase === 'choice') this.showChoice();
+      if (phase === 'choice') this.enterChoice();
       else if (phase === 'over' || phase === 'victory') {
         // let the final moment breathe before the result screen
         this.mode = 'result';
@@ -730,7 +786,7 @@ class App {
           this.world.addShake(0.6);
         } else {
           audio.play('wave');
-          this.hud.bannerShow(`WAVE ${e.wave}`, e.wave === 1 ? '魔物の群れが来るぞ！' : waveHint(e.wave));
+          this.hud.bannerShow(`WAVE ${e.wave}`, e.wave === 1 ? `${themeOf(g.threat).name} — 魔物の群れが来るぞ！` : waveHint(e.wave, g.threat));
         }
         this.save.pending = { gold: g.gold, wave: g.wave - 1, kills: g.kills };
         this.persist();
@@ -757,8 +813,9 @@ class App {
   }
 }
 
-function waveHint(w: number): string {
-  const intro = Object.values(ENEMIES).find((e) => e.fromWave === w);
+function waveHint(w: number, threat: number): string {
+  const t = themeIndex(threat);
+  const intro = Object.values(ENEMIES).find((e) => e.fromWave === w && (!e.themes || e.themes.includes(t)) && e.weight > 0);
   if (intro) return `新たな敵：${intro.name}`;
   if (w % 10 === 9) return '次はボスだ。備えよ！';
   return '';

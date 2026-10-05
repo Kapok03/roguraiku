@@ -281,19 +281,30 @@ export function woodTexture(): THREE.CanvasTexture {
  * a monster nest at the far end and the home zone near the player.
  * Covers width `w` (x) and length `l` (z) in world units; v=0 is the far end.
  */
-export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromNear: number): THREE.CanvasTexture {
+export interface BoardPalette {
+  tileA: string;
+  tileB: string;
+  border: string;
+  accent: string;
+  inner: string;
+  nest: string;
+  home: string;
+  homeAccent: string;
+}
+
+export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromNear: number, p: BoardPalette): THREE.CanvasTexture {
   const ppm = 28; // pixels per meter
   const [c, g] = canvas(Math.round(w * ppm), Math.round(l * ppm));
   const W = c.width;
   const H = c.height;
   // border
-  g.fillStyle = '#7b2d26';
+  g.fillStyle = p.border;
   g.fillRect(0, 0, W, H);
   const bx = (w / 2 - fieldHalf) * ppm;
-  g.fillStyle = '#e9d8a6';
+  g.fillStyle = p.inner;
   g.fillRect(bx - 6, 0, W - 2 * bx + 12, H);
   // border pattern (little diamonds)
-  g.fillStyle = '#f4a261';
+  g.fillStyle = p.accent;
   for (let y = 10; y < H; y += 28) {
     for (const x of [bx / 2, W - bx / 2]) {
       g.beginPath();
@@ -314,7 +325,7 @@ export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromN
       const x = bx + i * tile;
       const y = H - (j + 1) * tile;
       const even = (i + j) % 2 === 0;
-      g.fillStyle = even ? '#f2e8cf' : '#a7c4a0';
+      g.fillStyle = even ? p.tileA : p.tileB;
       const pad = 3;
       g.beginPath();
       g.roundRect(x + pad, y + pad, tile - pad * 2, tile - pad * 2, 7);
@@ -326,17 +337,17 @@ export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromN
   // monster nest at far end
   const nest = 6 * ppm;
   const grd = g.createLinearGradient(0, 0, 0, nest);
-  grd.addColorStop(0, '#3c096c');
-  grd.addColorStop(1, 'rgba(60,9,108,0)');
+  grd.addColorStop(0, p.nest);
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = grd;
   g.fillRect(bx, 0, W - 2 * bx, nest);
   // home zone near the player
   const hy = H - homeZFromNear * ppm;
-  g.fillStyle = '#e9c46a';
+  g.fillStyle = p.home;
   g.fillRect(bx, hy, W - 2 * bx, H - hy);
-  g.fillStyle = '#d4a017';
+  g.fillStyle = p.homeAccent;
   for (let x = bx; x < W - bx; x += 24) g.fillRect(x, hy, 12, 10);
-  g.strokeStyle = '#7b2d26';
+  g.strokeStyle = p.border;
   g.lineWidth = 6;
   g.beginPath();
   g.moveTo(bx, hy);

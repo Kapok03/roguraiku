@@ -6,6 +6,7 @@ import {
 } from '../core/meta';
 import { affordable, maxSelectableThreat, waveReqMet, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
+import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
 import { skillPips } from './hud';
 
@@ -23,8 +24,10 @@ export function threatLabel(t: number): string {
 }
 
 export function threatDesc(t: number): string {
-  if (t === 0) return '30ウェーブを守り抜け。クリアで「危険度」が解放される。';
-  return `敵HP ×${threatHp(t).toFixed(1)}・攻撃/速度UP ／ コイン ×${threatGold(t).toFixed(2)}`;
+  const stage = `<b style="color:var(--text)">ステージ：${themeOf(t).name}</b>`;
+  if (t === 0) return `${stage}<br>30ウェーブを守り抜け。クリアで「危険度」と新しいステージが解放される。`;
+  const foes = stageEnemies(t).map((e) => e.name).join('・');
+  return `${stage}（出現：${foes}）<br>敵HP ×${threatHp(t).toFixed(1)}・攻撃/速度UP ／ コイン ×${threatGold(t).toFixed(2)}`;
 }
 
 export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
@@ -196,7 +199,11 @@ function codexTab(save: SaveData): string {
     .join('');
   const enemies = Object.values(ENEMIES)
     .filter((e) => e.desc)
-    .map((e) => `<div class="codex-item"><div class="up-ico" style="background:#${e.color.toString(16).padStart(6, '0')}33;color:#${e.color.toString(16).padStart(6, '0')}">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${e.boss ? '' : `（W${e.fromWave}〜）`}</p></div></div>`)
+    .map((e) => {
+      const where = e.boss ? '' : e.themes ? `（${e.themes.filter((t) => t < THEMES.length - 1).map((t) => THEMES[t].name).join('・') || THEMES[THEMES.length - 1].name}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
+      const col = e.color.toString(16).padStart(6, '0');
+      return `<div class="codex-item"><div class="up-ico" style="background:#${col}33;color:#${col}">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${where}</p></div></div>`;
+    })
     .join('');
   return `${groups.map(([t, cs]) => `<div class="section-title">${t}</div><div class="codex-grid">${cs.map(card).join('')}</div>`).join('')}
     <div class="section-title">進化レシピ</div>${evoInfo}
@@ -291,6 +298,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
     <div class="cards">${cards}</div>
     <div class="hold-hint">${banishMode ? '除外するカードを長押し' : 'カードを長押しで決定'}</div>
     <div class="lv-actions">
+      <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}非表示</button>
       <button class="btn-sub" data-act="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
       <button class="btn-sub ${banishMode ? 'active' : ''}" data-act="banish" ${g.banishesLeft <= 0 ? 'disabled' : ''}>${icon('ban', 16)}除外 (${g.banishesLeft})</button>
     </div>

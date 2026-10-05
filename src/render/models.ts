@@ -248,6 +248,101 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.eyes(0.5 * s, 0.45 * s, 0.17 * s, 0.13 * s, 0x03045e);
       return b.done(0.9 * s, 0.6 * s);
     }
+    case 'scorpion': {
+      b.add(geo.box, color, [0, 0.35, 0], [0.8, 0.35, 1.0]);
+      b.add(geo.box, 0xb08968, [0, 0.4, 0.55], [0.55, 0.3, 0.35]);
+      b.eyes(0.5, 0.73, 0.12, 0.08, 0x111111);
+      for (const sx of [-1, 1]) {
+        b.add(geo.box, color, [sx * 0.55, 0.35, 0.75], [0.18, 0.15, 0.45], [0, sx * 0.4, 0]);
+        b.add(geo.box, 0x7f5539, [sx * 0.7, 0.35, 1.0], [0.28, 0.15, 0.2]);
+        for (const z of [-0.3, 0, 0.3]) b.add(geo.box, 0x7f5539, [sx * 0.5, 0.18, z], [0.35, 0.08, 0.08], [0, 0, sx * 0.4], b.body, { leg: true });
+      }
+      b.add(geo.box, color, [0, 0.65, -0.55], [0.18, 0.18, 0.5], [0.9, 0, 0]);
+      b.add(geo.box, color, [0, 1.0, -0.45], [0.16, 0.16, 0.4], [-0.3, 0, 0]);
+      b.add(geo.cone, 0x6f1d1b, [0, 1.15, -0.2], [0.12, 0.3, 0.12], [1.6, 0, 0]);
+      return b.done(1.0, 0.55);
+    }
+    case 'mummy': {
+      b.add(geo.box, color, [0, 0.6, 0], [0.62, 0.9, 0.42]);
+      b.add(geo.box, color, [0, 1.3, 0.02], [0.5, 0.5, 0.48]);
+      for (const y of [0.35, 0.65, 0.95, 1.2, 1.45]) b.add(geo.box, 0xcbb994, [0, y, 0.22], [0.64, 0.05, 0.04], [0, 0, (y * 7) % 0.3 - 0.15]);
+      b.eyes(1.33, 0.26, 0.12, 0.1, 0x80ffdb);
+      b.add(geo.box, color, [-0.42, 0.95, 0.3], [0.16, 0.16, 0.6]);
+      b.add(geo.box, color, [0.42, 0.95, 0.3], [0.16, 0.16, 0.6]);
+      b.add(geo.box, 0xcbb994, [-0.16, 0.12, 0], [0.2, 0.3, 0.24], [0, 0, 0], b.body, { leg: true });
+      b.add(geo.box, 0xcbb994, [0.16, 0.12, 0], [0.2, 0.3, 0.24], [0, 0, 0], b.body, { leg: true });
+      return b.done(1.7);
+    }
+    case 'snowman': {
+      b.add(geo.sphereSmooth, color, [0, 0.45, 0], [0.95, 0.85, 0.95]);
+      b.add(geo.sphereSmooth, color, [0, 1.1, 0], [0.65, 0.6, 0.65]);
+      b.add(geo.cone, 0xff7b00, [0, 1.12, 0.38], [0.1, 0.32, 0.1], [Math.PI / 2, 0, 0]);
+      b.eyes(1.22, 0.29, 0.12, 0.08, 0x111111);
+      b.add(geo.cyl, 0x222222, [0, 1.45, 0], [0.42, 0.08, 0.42]);
+      b.add(geo.cyl, 0x222222, [0, 1.6, 0], [0.3, 0.3, 0.3]);
+      b.add(geo.box, 0xd62828, [0, 0.8, 0], [0.7, 0.12, 0.7]);
+      b.add(geo.box, 0x7f5539, [-0.55, 0.65, 0], [0.06, 0.06, 0.6], [0, 0, 0.9]);
+      b.add(geo.box, 0x7f5539, [0.55, 0.65, 0], [0.06, 0.06, 0.6], [0, 0, -0.9]);
+      return b.done(1.6, 0.5);
+    }
+    case 'snowball': {
+      b.add(geo.sphereSmooth, color, [0, 0.35, 0], [0.7, 0.7, 0.7]);
+      b.eyes(0.42, 0.33, 0.1, 0.07, 0x111111);
+      return b.done(0.7, 0.35);
+    }
+    case 'yeti': {
+      b.add(geo.box, color, [0, 1.0, 0], [1.3, 1.3, 0.9]);
+      b.add(geo.box, 0xe0fbfc, [0, 1.95, 0.05], [0.8, 0.65, 0.7]);
+      b.add(geo.box, 0x5e6472, [0, 1.85, 0.4], [0.5, 0.35, 0.05]);
+      b.eyes(2.0, 0.42, 0.16, 0.1, 0x023e8a);
+      b.add(geo.cone, 0xf8f9fa, [-0.3, 2.35, 0], [0.12, 0.35, 0.12], [0, 0, 0.5]);
+      b.add(geo.cone, 0xf8f9fa, [0.3, 2.35, 0], [0.12, 0.35, 0.12], [0, 0, -0.5]);
+      b.add(geo.box, color, [-0.85, 0.9, 0.1], [0.4, 1.3, 0.4]);
+      b.add(geo.box, color, [0.85, 0.9, 0.1], [0.4, 1.3, 0.4]);
+      b.add(geo.box, 0xa9d6e5, [-0.3, 0.2, 0], [0.42, 0.4, 0.5], [0, 0, 0], b.body, { leg: true });
+      b.add(geo.box, 0xa9d6e5, [0.3, 0.2, 0], [0.42, 0.4, 0.5], [0, 0, 0], b.body, { leg: true });
+      return b.done(2.4, 0.85);
+    }
+    case 'imp': {
+      b.add(geo.sphere, 0xffb703, [0, 0, 0], [0.55, 0.6, 0.55], [0, 0, 0], b.body, { emissive: 0xffb703 });
+      b.add(geo.cone, 0xff4800, [0, 0.45, -0.05], [0.4, 0.7, 0.4], [-0.3, 0, 0], b.body, { emissive: 0xff4800 });
+      b.add(geo.cone, 0xff7b00, [-0.18, 0.25, 0], [0.15, 0.35, 0.15], [0, 0, 0.6], b.body, { emissive: 0xff7b00 });
+      b.add(geo.cone, 0xff7b00, [0.18, 0.25, 0], [0.15, 0.35, 0.15], [0, 0, -0.6], b.body, { emissive: 0xff7b00 });
+      b.eyes(0.05, 0.27, 0.1, 0.08, 0x370617);
+      return b.done(0.9, 0);
+    }
+    case 'magma': {
+      b.add(geo.sphere, 0x3d0c02, [0, 1.0, 0], [1.4, 1.4, 1.1]);
+      b.add(geo.sphere, 0x3d0c02, [0, 1.95, 0.05], [0.8, 0.7, 0.7]);
+      for (const [x, y, z] of [[-0.4, 1.1, 0.5], [0.35, 0.8, 0.52], [0.1, 1.45, 0.45], [-0.2, 0.6, 0.45]] as const)
+        b.add(geo.box, 0xff7b00, [x, y, z], [0.3, 0.08, 0.05], [0, 0, x * 2], b.body, { emissive: 0xff7b00 });
+      b.eyes(2.0, 0.37, 0.17, 0.12, 0xffba08);
+      b.add(geo.sphere, 0x3d0c02, [-0.95, 1.0, 0.1], [0.55, 0.8, 0.55]);
+      b.add(geo.sphere, 0x3d0c02, [0.95, 1.0, 0.1], [0.55, 0.8, 0.55]);
+      b.add(geo.box, 0x2b0a02, [-0.35, 0.22, 0], [0.45, 0.45, 0.5], [0, 0, 0], b.body, { leg: true });
+      b.add(geo.box, 0x2b0a02, [0.35, 0.22, 0], [0.45, 0.45, 0.5], [0, 0, 0], b.body, { leg: true });
+      return b.done(2.5, 0.9);
+    }
+    case 'ghost': {
+      b.add(geo.sphereSmooth, color, [0, 0.55, 0], [0.75, 0.8, 0.7], [0, 0, 0], b.body, { transparent: true, opacity: 0.7 });
+      b.add(geo.cone, color, [0, -0.05, 0], [0.75, 0.8, 0.7], [Math.PI, 0, 0], b.body, { transparent: true, opacity: 0.6 });
+      b.eyes(0.62, 0.33, 0.13, 0.12, 0x10002b);
+      b.add(geo.box, 0x10002b, [0, 0.42, 0.34], [0.16, 0.12, 0.04]);
+      return b.done(1.5, 0);
+    }
+    case 'skeleton': {
+      b.add(geo.box, color, [0, 0.65, 0], [0.18, 0.8, 0.18]);
+      for (const y of [0.55, 0.72, 0.89]) b.add(geo.box, color, [0, y, 0], [0.55, 0.07, 0.32]);
+      b.add(geo.box, color, [0, 1.3, 0.02], [0.48, 0.46, 0.46]);
+      b.add(geo.box, 0x222222, [-0.12, 1.32, 0.24], [0.13, 0.13, 0.02]);
+      b.add(geo.box, 0x222222, [0.12, 1.32, 0.24], [0.13, 0.13, 0.02]);
+      b.add(geo.box, color, [-0.36, 0.75, 0], [0.1, 0.7, 0.1], [0.2, 0, 0.1]);
+      b.add(geo.box, color, [0.36, 0.75, 0.1], [0.1, 0.7, 0.1], [0.5, 0, -0.1]);
+      b.add(geo.box, 0x6c757d, [0.42, 0.95, 0.45], [0.06, 0.06, 0.8]);
+      b.add(geo.box, color, [-0.13, 0.15, 0], [0.1, 0.35, 0.1], [0, 0, 0], b.body, { leg: true });
+      b.add(geo.box, color, [0.13, 0.15, 0], [0.1, 0.35, 0.1], [0, 0, 0], b.body, { leg: true });
+      return b.done(1.7, 0.45);
+    }
     case 'boss_ogre': {
       const s = 1.9;
       b.add(geo.box, color, [0, 1.0 * s, 0], [1.4 * s, 1.3 * s, 1.0 * s]);

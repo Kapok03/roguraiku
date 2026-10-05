@@ -5,6 +5,7 @@ import {
 } from '../core/game';
 import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
 import { SK } from '../core/cards';
+import { THEMES } from '../core/themes';
 import { visualScale } from '../core/enemies';
 import { FloatingText, HpBars, Particles, Transients } from './fx';
 import {
@@ -70,6 +71,11 @@ export class World {
   private torches: THREE.Mesh[] = [];
   private portal!: THREE.Mesh;
   private thorns!: THREE.Group;
+  private boardTop!: THREE.MeshLambertMaterial;
+  private boardDims: [number, number, number] = [0, 0, 0];
+  private tableMat!: THREE.MeshLambertMaterial;
+  private themeIdx = 0;
+  private boardSideMat!: THREE.MeshLambertMaterial;
   private thornZone!: THREE.Mesh;
 
   private aimGroup = new THREE.Group();
@@ -128,6 +134,22 @@ export class World {
     this.resize();
   }
 
+  /** switch the board look to a stage theme (one per threat level) */
+  setTheme(index: number) {
+    if (index === this.themeIdx) return;
+    this.themeIdx = index;
+    const t = THEMES[index];
+    const [bw, bl, home] = this.boardDims;
+    this.boardTop.map?.dispose();
+    this.boardTop.map = boardTexture(bw, bl, FIELD_HALF_W, home, t);
+    this.boardTop.needsUpdate = true;
+    this.boardSideMat.color.set(t.border);
+    this.tableMat.color.setHex(t.table);
+    (this.scene.background as THREE.Color).setHex(t.bg);
+    this.scene.fog!.color.setHex(t.bg);
+    (this.portal.material as THREE.MeshBasicMaterial).color.setHex(t.portal);
+  }
+
   setQuality(q: 'high' | 'low') {
     this.quality = q;
     this.renderer.shadowMap.enabled = q === 'high';
@@ -160,7 +182,8 @@ export class World {
     this.scene.add(sun, sun.target);
 
     // tabletop
-    const table = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ map: woodTexture() }));
+    this.tableMat = new THREE.MeshLambertMaterial({ map: woodTexture() });
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), this.tableMat);
     table.rotation.x = -Math.PI / 2;
     table.position.set(0, -0.45, -25);
     table.receiveShadow = true;
@@ -171,8 +194,11 @@ export class World {
     const far = SPAWN_Z - 8;
     const bw = FIELD_HALF_W * 2 + 3;
     const bl = near - far;
-    const boardTop = new THREE.MeshLambertMaterial({ map: boardTexture(bw, bl, FIELD_HALF_W, near - (WALL_Z - 0.2)) });
+    const boardTop = new THREE.MeshLambertMaterial({ map: boardTexture(bw, bl, FIELD_HALF_W, near - (WALL_Z - 0.2), THEMES[0]) });
+    this.boardTop = boardTop;
+    this.boardDims = [bw, bl, near - (WALL_Z - 0.2)];
     const boardSide = new THREE.MeshLambertMaterial({ color: 0x5c1f1a });
+    this.boardSideMat = boardSide;
     const board = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.45, bl), [boardSide, boardSide, boardTop, boardSide, boardSide, boardSide]);
     board.position.set(0, -0.225, (near + far) / 2);
     board.receiveShadow = true;
@@ -816,6 +842,10 @@ export class World {
         this.ring(e.x, e.z, e.r, 0xff70a6, 0.4, 0.5);
         this.particles.spawn(e.x, 0.3, e.z, 0xff70a6, 14, 7, 0.18, 0.5, 6, 2);
         this.addShake(0.2);
+        break;
+      case 'revive':
+        this.particles.spawn(e.x, 0.8, e.z, 0x80ffdb, 18, 3, 0.16, 0.7, -2, 3);
+        this.texts.add('復活!', e.x, 2.6, e.z, 'combo', 0.9, 1.4, 0.8);
         break;
       case 'direct':
         this.texts.add('直撃!', e.x, e.y + 2.6, e.z, 'direct', 0.6, 1.8, 0.9);

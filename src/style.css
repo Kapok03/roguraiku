@@ -796,3 +796,20 @@ button {
 .btn-buy.repeating { transform: scale(0.94); filter: brightness(1.25); box-shadow: 0 0 0 3px rgba(6, 214, 160, 0.5); }
 .dbg-step { flex: none; min-width: 40px; padding: 8px 0; font-size: 18px; }
 .dbg-card.owned { border-color: rgba(6, 214, 160, 0.6); }
+
+/* level-up screen hidden to look at the board */
+#screens.choice-hidden .screen { display: none; }
+.choice-return {
+  position: absolute;
+  left: 50%;
+  bottom: calc(70px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 12px 22px;
+  border-radius: 999px;
+  font: 900 15px var(--font);
+  color: #2b1600;
+  background: linear-gradient(180deg, #ffe08a, #ffb703 55%, #fb8500);
+  box-shadow: 0 4px 0 #9c4f00, 0 0 20px rgba(255, 183, 3, 0.5);
+  animation: pulse 0.8s infinite alternate;
+}

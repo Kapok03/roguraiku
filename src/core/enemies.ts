@@ -7,6 +7,15 @@ export type EnemyKind =
   | 'shaman'
   | 'slime'
   | 'slimelet'
+  | 'scorpion'
+  | 'mummy'
+  | 'snowman'
+  | 'snowball'
+  | 'yeti'
+  | 'imp'
+  | 'magma'
+  | 'ghost'
+  | 'skeleton'
   | 'boss_ogre'
   | 'boss_dragon'
   | 'boss_lord';
@@ -33,6 +42,14 @@ export interface EnemyDef {
   desc: string;
   /** height of the 3D model before scaling (matches render/models.ts) */
   modelH: number;
+  /** stage themes this enemy belongs to (undefined = every stage) */
+  themes?: number[];
+  /** hover height for flying units (default 1.8) */
+  hoverY?: number;
+  /** comes back once at half HP after being defeated */
+  revive?: boolean;
+  /** on death, breaks into smaller enemies */
+  splitInto?: { kind: EnemyKind; n: number; hpFrac: number };
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -62,11 +79,52 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   slime: {
     kind: 'slime', name: 'ビッグスライム', modelH: 1.17, hp: 24, speed: 1.7, dps: 6, radius: 0.7, gold: 2, xp: 2,
-    fromWave: 15, weight: 3, color: 0x4dd0e1, desc: '倒すと2匹に分裂する。',
+    fromWave: 15, weight: 3, splitInto: { kind: 'slimelet', n: 2, hpFrac: 0.35 }, color: 0x4dd0e1, desc: '倒すと2匹に分裂する。',
   },
   slimelet: {
     kind: 'slimelet', name: 'スライム', modelH: 0.68, hp: 8, speed: 2.4, dps: 3, radius: 0.4, gold: 0, xp: 1,
     fromWave: 999, weight: 0, color: 0x80deea, desc: '',
+  },
+  // ── stage enemies (appear from 危険度 1 on, see themes.ts) ──
+  scorpion: {
+    kind: 'scorpion', name: '砂漠サソリ', modelH: 1.0, hp: 14, speed: 3.2, dps: 5, radius: 0.55, gold: 1, xp: 1,
+    fromWave: 2, weight: 6, themes: [1, 5], color: 0xd4a373, desc: '素早く硬い砂漠のサソリ。',
+  },
+  mummy: {
+    kind: 'mummy', name: 'ミイラ', modelH: 1.7, hp: 16, speed: 1.8, dps: 5, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 4, weight: 4, themes: [1, 5], revive: true, color: 0xe9dcc9, desc: '一度倒しても半分の体力で起き上がる。',
+  },
+  snowman: {
+    kind: 'snowman', name: '雪だるま', modelH: 1.6, hp: 22, speed: 1.6, dps: 5, radius: 0.65, gold: 2, xp: 2,
+    fromWave: 3, weight: 4, themes: [2, 5], splitInto: { kind: 'snowball', n: 2, hpFrac: 0.35 }, color: 0xf1faee,
+    desc: '倒すと転がる雪玉2つに分かれる。',
+  },
+  snowball: {
+    kind: 'snowball', name: '雪玉', modelH: 0.7, hp: 8, speed: 2.8, dps: 3, radius: 0.4, gold: 0, xp: 1,
+    fromWave: 999, weight: 0, color: 0xe0fbfc, desc: '',
+  },
+  yeti: {
+    kind: 'yeti', name: 'イエティ', modelH: 2.4, hp: 60, speed: 1.1, dps: 10, radius: 0.9, gold: 4, xp: 4,
+    fromWave: 6, weight: 3, themes: [2, 5], heavy: true, color: 0xcaf0f8, desc: '巨体の雪男。転がるダイスを止めてしまう。',
+  },
+  imp: {
+    kind: 'imp', name: '火の精', modelH: 0.9, hp: 7, speed: 3.4, dps: 3, radius: 0.45, gold: 1, xp: 1,
+    fromWave: 3, weight: 5, themes: [3, 5], flying: true, hoverY: 1.4, color: 0xff7b00,
+    desc: '素早く飛び回る。転がるダイスは当たらない。',
+  },
+  magma: {
+    kind: 'magma', name: 'マグマゴーレム', modelH: 2.5, hp: 70, speed: 0.9, dps: 12, radius: 0.95, gold: 5, xp: 5,
+    fromWave: 5, weight: 3, themes: [3, 5], heavy: true, splitInto: { kind: 'imp', n: 2, hpFrac: 0.15 }, color: 0x9d0208,
+    desc: '溶岩の巨人。倒すと火の精を2体生み出す。',
+  },
+  ghost: {
+    kind: 'ghost', name: 'ゴースト', modelH: 1.5, hp: 12, speed: 2.2, dps: 4, radius: 0.5, gold: 1, xp: 1,
+    fromWave: 2, weight: 5, themes: [4, 5], flying: true, hoverY: 0.7, color: 0xbde0fe,
+    desc: '宙に浮く亡霊。転がるダイスはすり抜ける。',
+  },
+  skeleton: {
+    kind: 'skeleton', name: 'スケルトン', modelH: 1.7, hp: 12, speed: 2.3, dps: 5, radius: 0.5, gold: 1, xp: 1,
+    fromWave: 3, weight: 6, themes: [4, 5], revive: true, color: 0xe5e5e5, desc: '倒しても一度だけ起き上がる骸骨兵。',
   },
   boss_ogre: {
     kind: 'boss_ogre', name: 'オーガキング', modelH: 5.2, hp: 280, speed: 1.0, dps: 18, radius: 1.6, gold: 60, xp: 30,
