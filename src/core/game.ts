@@ -1069,6 +1069,7 @@ export class Game {
     this.updateZones(dt);
     this.updateProjectiles(dt);
 
+    if (this.invincible) this.wallHp = this.stats.wallMaxHp;
     if (this.wallHp <= 0) {
       this.wallHp = 0;
       this.phase = 'over';
@@ -1077,6 +1078,30 @@ export class Game {
     }
 
     if (this.pendingChests > 0 || this.pendingLevelUps > 0) this.openOffer();
+  }
+
+  // ───────────────────────────── debug tools ─────────────────────────────
+  invincible = false;
+
+  debugNextWave() {
+    if (this.phase !== 'playing' || this.wave >= FINAL_WAVE) return;
+    this.spawnQueue = [];
+    this.enemies = [];
+    this.projectiles = [];
+    this.waveBreak = 0;
+    this.startWave(this.wave + 1);
+  }
+
+  debugLevelUp() {
+    if (this.phase !== 'playing') return;
+    this.gainXp(this.xpToNext() - this.xp + 0.01);
+  }
+
+  debugKillAll() {
+    if (this.phase !== 'playing') return;
+    for (const e of [...this.enemies]) if (e.alive) this.kill(e);
+    this.enemies = this.enemies.filter((e) => e.alive && e.kind !== 'slimelet');
+    this.spawnQueue = [];
   }
 
   // ───────────────────────────── cards ─────────────────────────────

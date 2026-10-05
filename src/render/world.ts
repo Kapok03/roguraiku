@@ -438,7 +438,8 @@ export class World {
       cam.position.set(Math.sin(a) * 16, 9 + Math.sin(this.time * 0.2) * 0.6, 13 + Math.cos(a) * 2);
       cam.lookAt(0, 1, -16);
     } else {
-      const s = this.shake * this.shake * 0.6;
+      // no jitter while the game is frozen (level-up / pause screens)
+      const s = dt > 0 ? this.shake * this.shake * 0.6 : 0;
       cam.position.set(
         this.camBase.x + (Math.random() - 0.5) * s,
         this.camBase.y + (Math.random() - 0.5) * s,

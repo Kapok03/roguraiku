@@ -2,13 +2,13 @@ import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
 import { ENEMIES } from './core/enemies';
-import { Game, MAX_THROW_Z, MIN_THROW_Z, type GameEvent, type Phase } from './core/game';
+import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, type SaveData } from './core/meta';
-import { applyRunResult, buyResearch, buyUpgrade, makeRunConfig } from './core/progress';
+import { applyRunResult, buyResearch, buyUpgrade, makeRunConfig, maxSelectableThreat } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
-import { hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { codexPageHtml, hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -31,9 +31,6 @@ class App {
   private settingsReturn: Mode = 'hub';
   private throwsThisRun = 0;
 
-  // input state
-  private drag: { id: number; sx: number; sy: number; t: number; moved: boolean } | null = null;
-  private aim: [number, number] | null = null;
 
   constructor() {
     const gl = document.getElementById('gl')!;
@@ -171,17 +168,50 @@ class App {
         else this.showHub();
         break;
       case 'reset':
-        if (confirm('本当にセーブデータを削除しますか？（元に戻せません）')) {
+        audio.play('click');
+        this.confirm('セーブデータを削除', '本当に削除しますか？<br>コイン・強化・研究がすべて消え、元に戻せません。', '削除する', () => {
           this.save = resetSave();
           this.applySettings();
           this.showHub();
-        }
+          this.toast('セーブデータを削除しました');
+        }, true);
+        break;
+      case 'modal-ok': {
+        const cb = this.modalOk;
+        this.closeModal();
+        cb?.();
+        break;
+      }
+      case 'modal-cancel':
+        audio.play('click');
+        this.closeModal();
+        break;
+      case 'secret':
+        this.secretTap();
+        break;
+      case 'code-ok':
+        this.submitCode();
+        break;
+      case 'debug-off':
+        this.save.debug = false;
+        this.persist();
+        this.toast('デバッグモードをOFFにしました');
+        this.screen(settingsHtml(this.save), 'dim', false);
+        break;
+      case 'pause-codex':
+        audio.play('click');
+        if (this.game) this.screen(codexPageHtml(this.save), 'dim');
+        break;
+      case 'close-codex':
+        audio.play('click');
+        if (this.game) this.screen(pauseHtml(this.game), 'dim');
         break;
       case 'resume':
         this.resume();
         break;
       case 'retreat':
-        if (this.game && confirm('ゲームを終えますか？ここまでのコインは持ち帰れます。')) this.finishRun();
+        audio.play('click');
+        this.confirm('ゲームを終える', 'ここで終了しますか？<br>ここまでに集めたコインは持ち帰れます。', '終了する', () => this.finishRun());
         break;
       case 'reroll':
         if (this.game?.reroll()) {
@@ -208,7 +238,7 @@ class App {
       }
       case 'threat-prev':
       case 'threat-next': {
-        const max = this.save.maxThreatCleared + 1;
+        const max = maxSelectableThreat(this.save);
         this.save.selectedThreat = Math.max(0, Math.min(max, this.save.selectedThreat + (d.act === 'threat-next' ? 1 : -1)));
         audio.play('click');
         this.persist();
@@ -242,6 +272,120 @@ class App {
     this.refreshHub();
   }
 
+  // ───────────────────────────── in-game dialogs ─────────────────────────────
+  private modalOk: (() => void) | null = null;
+
+  private openModal(html: string) {
+    this.closeModal();
+    const m = document.createElement('div');
+    m.className = 'modal-layer';
+    m.innerHTML = `<div class="modal modal-box">${html}</div>`;
+    this.screens.appendChild(m);
+  }
+
+  private closeModal() {
+    this.screens.querySelector('.modal-layer')?.remove();
+    this.modalOk = null;
+  }
+
+  /** in-game replacement for window.confirm */
+  private confirm(title: string, body: string, ok: string, onOk: () => void, danger = false) {
+    this.openModal(`
+      <h2>${title}</h2>
+      <p class="modal-text">${body}</p>
+      <div class="modal-actions">
+        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
+        <button class="btn-main ${danger ? 'danger' : 'gold'}" data-act="modal-ok">${ok}</button>
+      </div>`);
+    this.modalOk = onOk;
+  }
+
+  // secret: tap the play-time row 5 times quickly → code entry
+  private secretTaps: number[] = [];
+  private secretTap() {
+    const now = performance.now();
+    this.secretTaps = this.secretTaps.filter((t) => now - t < 2500);
+    this.secretTaps.push(now);
+    if (this.secretTaps.length < 5) return;
+    this.secretTaps = [];
+    audio.play('chest');
+    this.openModal(`
+      <h2>コード入力</h2>
+      <input class="code-input" id="code-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="コードを入力">
+      <div class="modal-actions">
+        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
+        <button class="btn-main gold" data-act="code-ok">決定</button>
+      </div>`);
+    const input = document.getElementById('code-input') as HTMLInputElement;
+    input.focus();
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.submitCode();
+    });
+  }
+
+  private submitCode() {
+    const input = document.getElementById('code-input') as HTMLInputElement | null;
+    const code = (input?.value ?? '').trim().toLowerCase();
+    if (code === 'kapok') {
+      this.save.debug = true;
+      this.persist();
+      this.closeModal();
+      audio.play('victory');
+      this.toast('デバッグモードON');
+      this.screen(settingsHtml(this.save), 'dim', false);
+    } else {
+      audio.play('error');
+      input?.classList.remove('wrong');
+      void input?.offsetWidth;
+      input?.classList.add('wrong');
+    }
+  }
+
+  /** in-run debug buttons (debug mode only) */
+  private setupDebugPanel() {
+    this.hud.el.querySelector('.debug-panel')?.remove();
+    if (!this.save.debug || !this.game) return;
+    const p = document.createElement('div');
+    p.className = 'debug-panel';
+    p.innerHTML = `
+      <button data-dbg="god">無敵 OFF</button>
+      <button data-dbg="wave">次のウェーブへ</button>
+      <button data-dbg="kill">敵を全滅</button>
+      <button data-dbg="level">レベルアップ</button>
+      <button data-dbg="speed">速度 ×1</button>`;
+    p.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-dbg]') as HTMLElement | null;
+      const g = this.game;
+      if (!b || !g || this.mode !== 'run') return;
+      audio.play('click');
+      switch (b.dataset.dbg) {
+        case 'god':
+          g.invincible = !g.invincible;
+          b.textContent = `無敵 ${g.invincible ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', g.invincible);
+          break;
+        case 'wave':
+          g.debugNextWave();
+          break;
+        case 'kill':
+          g.debugKillAll();
+          break;
+        case 'level':
+          g.debugLevelUp();
+          break;
+        case 'speed': {
+          const steps = [1, 2, 4, 8];
+          this.timeScale = steps[(steps.indexOf(this.timeScale) + 1) % steps.length];
+          b.textContent = `速度 ×${this.timeScale}`;
+          this.hud.setSpeedLabel(this.timeScale);
+          break;
+        }
+      }
+      this.processEvents();
+    });
+    this.hud.el.appendChild(p);
+  }
+
   // ───────────────────────────── run flow ─────────────────────────────
   startRun() {
     audio.init();
@@ -256,6 +400,7 @@ class App {
     this.hud.setSpeedLabel(this.timeScale);
     this.hud.show(true);
     this.hud.setTutorial(!this.save.seenTutorial);
+    this.setupDebugPanel();
     this.screens.innerHTML = '';
     this.runTime = 0;
     this.acc = 0;
@@ -312,7 +457,17 @@ class App {
     });
     const end = (e: PointerEvent) => {
       if (!this.hold || e.pointerId !== this.hold.pointer) return;
+      // released too early → make the "hold to pick" hint impossible to miss
+      const card = this.hold.el;
       this.cancelHold();
+      const hint = this.screens.querySelector('.hold-hint') as HTMLElement | null;
+      for (const el of [hint, card]) {
+        if (!el) continue;
+        el.classList.remove('nudge');
+        void el.offsetWidth;
+        el.classList.add('nudge');
+      }
+      audio.play('click');
     };
     this.screens.addEventListener('pointerup', end);
     this.screens.addEventListener('pointercancel', end);
@@ -385,64 +540,21 @@ class App {
   }
 
   // ───────────────────────────── input ─────────────────────────────
+  /** tap to throw: the die is thrown at the touched spot on the board the moment the finger lands */
   private setupInput(el: HTMLElement) {
     el.addEventListener('pointerdown', (e) => {
       audio.init();
-      if (this.mode !== 'run' || !this.game || this.drag) return;
-      el.setPointerCapture(e.pointerId);
-      this.drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
-      this.aim = null;
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (!this.drag || e.pointerId !== this.drag.id || !this.game) return;
-      const dx = e.clientX - this.drag.sx;
-      const dy = e.clientY - this.drag.sy;
-      if (Math.hypot(dx, dy) > 12) this.drag.moved = true;
-      if (!this.drag.moved) return;
-      this.aim = this.dragTarget(dx, dy);
-      if (this.aim) {
-        const s = this.game.stats;
-        this.world.showAim(this.aim[0], this.aim[1], s.dicePerThrow, s.size, this.game.stock >= 1);
-      } else this.world.hideAim();
-    });
-    const up = (e: PointerEvent) => {
-      if (!this.drag || e.pointerId !== this.drag.id) return;
-      const d = this.drag;
-      this.drag = null;
-      this.world.hideAim();
       if (this.mode !== 'run' || !this.game) return;
-      let target: [number, number] | null = null;
-      if (!d.moved && performance.now() - d.t < 400) {
-        const r = el.getBoundingClientRect();
-        target = this.world.screenToGround(e.clientX - r.left, e.clientY - r.top);
-        if (target && target[1] > MAX_THROW_Z + 1.2) target = null; // tapped on the wall / behind
-      } else target = this.aim;
-      this.aim = null;
-      if (!target) return;
-      this.tryThrow(target[0], target[1]);
-    };
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', () => this.cancelDrag());
+      const r = el.getBoundingClientRect();
+      const p = this.world.screenToGround(e.clientX - r.left, e.clientY - r.top);
+      if (!p) return; // tapped the sky
+      const [x, z] = this.game.clampTarget(p[0], p[1]);
+      this.tryThrow(x, z);
+    });
   }
 
   private cancelDrag() {
-    this.drag = null;
-    this.aim = null;
     this.world.hideAim();
-  }
-
-  /** swipe vector → ground target. Swiping up ~40% of the screen reaches the far end. */
-  private dragTarget(dx: number, dy: number): [number, number] | null {
-    if (dy > 30) return null; // pulled down = cancel
-    const w = this.world;
-    const [ax, ay] = w.groundToScreen(0, -2);
-    const [, fy] = w.groundToScreen(0, MIN_THROW_Z);
-    const gain = (ay - fy) / (w.height * 0.38);
-    const sx = ax + dx * gain * 1.15;
-    const sy = Math.max(fy, ay + Math.min(0, dy) * gain);
-    const p = w.screenToGround(sx, sy);
-    if (!p) return [0, MIN_THROW_Z];
-    return this.game!.clampTarget(p[0], p[1]);
   }
 
   private tryThrow(x: number, z: number) {

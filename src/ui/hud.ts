@@ -52,7 +52,7 @@ export class Hud {
       </div>
       <div class="boss-bar"><div class="boss-name"></div><div class="bar"><i></i></div></div>
       <div class="banner"><h2></h2><p></p></div>
-      <div class="tutorial"><div class="hand">${icon('fist', 44)}</div><p>上へスワイプしてサイコロを投げよう！（タップでもOK）</p></div>
+      <div class="tutorial"><div class="hand">${icon('fist', 44)}</div><p>狙いたい場所をタップしてサイコロを投げよう！</p></div>
       <div class="hud-bottom">
         <div class="skills"></div>
         <div class="stock"><div class="stock-dice"></div><div class="stock-label">ストック</div></div>
@@ -91,7 +91,9 @@ export class Hud {
   }
 
   reset() {
-    this.skillKey = '';
+    // force a redraw: an empty build has the same key as the reset value
+    this.skillKey = '#';
+    this.skills.innerHTML = '';
     this.stockKey = '';
     this.lastHp = 0;
     this.boss.classList.remove('on');

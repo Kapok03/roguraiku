@@ -733,3 +733,61 @@ button {
 .loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 100; font-weight: 900; color: var(--muted); letter-spacing: 0.3em; }
 
 
+
+/* ───────── in-game dialogs ───────── */
+.modal-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 12, 6, 0.78);
+  animation: fade 0.15s ease-out;
+}
+.modal-box { background: #3a2517; max-width: 380px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); border: 2px solid rgba(233, 196, 106, 0.35); }
+.modal-box h2 { font-size: 20px; margin-bottom: 10px; }
+.modal-text { font-size: 14px; line-height: 1.6; text-align: center; color: var(--muted); }
+.modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+.modal-actions .btn-main { margin-top: 0; }
+.btn-main.danger { background: linear-gradient(180deg, #e63946, #a4161a); box-shadow: 0 4px 0 #5c0b0e; }
+.code-input {
+  width: 100%;
+  font: 800 20px var(--font);
+  text-align: center;
+  letter-spacing: 0.2em;
+  padding: 10px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.code-input.wrong { border-color: var(--red); animation: shake 0.3s; }
+.secret-row { cursor: default; }
+.debug-row { color: #6ef3c5; }
+
+/* hold hint gets loud when a card is only tapped */
+.hold-hint.nudge { animation: nudge 0.7s ease-out; }
+@keyframes nudge {
+  0% { transform: scale(1); color: var(--gold); }
+  20% { transform: scale(1.35); color: #fff; text-shadow: 0 0 12px #ffb703; }
+  40% { transform: scale(1.1); }
+  60% { transform: scale(1.25); color: #fff; }
+  100% { transform: scale(1); color: var(--gold); }
+}
+.lcard.nudge { animation: cardnudge 0.4s; }
+@keyframes cardnudge { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+
+/* evolution requirement line on level-up cards */
+.lcard .evo-req { font-size: 10.5px; line-height: 1.35; color: #8a4f00; background: rgba(255, 183, 3, 0.18); border: 1px dashed rgba(180, 110, 0, 0.6); border-radius: 8px; padding: 4px 5px; margin-top: 2px; }
+.lcard .evo-req b { color: #5c3300; }
+.lcard .evo-req .ok { color: #0b7a55; }
+.lcard .evo-req .ng { color: #a4161a; }
+
+/* debug panel during a run */
+.debug-panel { position: absolute; left: 10px; top: calc(122px + var(--safe-top)); display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
+.debug-panel button { font: 800 11px var(--font); padding: 6px 8px; border-radius: 8px; background: rgba(6, 80, 60, 0.85); color: #c8f7e5; border: 1px solid #06d6a0; text-align: left; }
+.debug-panel button.on { background: #06d6a0; color: #022c22; }

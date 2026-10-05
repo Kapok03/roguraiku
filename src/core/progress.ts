@@ -14,7 +14,7 @@ export function makeRunConfig(save: SaveData, seed?: number): RunConfig {
     unlocked,
     startCards: dice.startCards ? { ...dice.startCards } : undefined,
     startLevelUps: save.upgrades.m_start ?? 0,
-    threat: Math.max(0, Math.min(save.selectedThreat, save.maxThreatCleared + 1)),
+    threat: Math.max(0, Math.min(save.selectedThreat, maxSelectableThreat(save))),
     seed,
   };
 }
@@ -74,6 +74,21 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
   return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat };
 }
 
+/** highest threat the player may pick (debug mode lets you jump ahead) */
+export function maxSelectableThreat(save: SaveData): number {
+  return save.debug ? Math.max(10, save.maxThreatCleared + 1) : save.maxThreatCleared + 1;
+}
+
+/** wave requirements are ignored in debug mode */
+export function waveReqMet(save: SaveData, reqWave: number | undefined): boolean {
+  return !!save.debug || !reqWave || save.bestWave >= reqWave;
+}
+
+/** coins are unlimited in debug mode */
+export function affordable(save: SaveData, cost: number): boolean {
+  return !!save.debug || save.coins >= cost;
+}
+
 export function upgradeCost(save: SaveData, id: string): number {
   const m = META_MAP[id];
   return metaCost(m, save.upgrades[id] ?? 0);
@@ -83,13 +98,13 @@ export function canBuyUpgrade(save: SaveData, id: string): boolean {
   const m = META_MAP[id];
   const lv = save.upgrades[id] ?? 0;
   if (!m || lv >= m.maxLv) return false;
-  if (m.reqWave && save.bestWave < m.reqWave) return false;
-  return save.coins >= metaCost(m, lv);
+  if (!waveReqMet(save, m.reqWave)) return false;
+  return affordable(save, metaCost(m, lv));
 }
 
 export function buyUpgrade(save: SaveData, id: string): boolean {
   if (!canBuyUpgrade(save, id)) return false;
-  save.coins -= upgradeCost(save, id);
+  if (!save.debug) save.coins -= upgradeCost(save, id);
   save.upgrades[id] = (save.upgrades[id] ?? 0) + 1;
   return true;
 }
@@ -97,13 +112,13 @@ export function buyUpgrade(save: SaveData, id: string): boolean {
 export function canResearch(save: SaveData, id: string): boolean {
   const it = researchList().find((r) => r.id === id);
   if (!it || save.research[id]) return false;
-  return save.bestWave >= it.reqWave && save.coins >= it.cost;
+  return waveReqMet(save, it.reqWave) && affordable(save, it.cost);
 }
 
 export function buyResearch(save: SaveData, id: string): boolean {
   if (!canResearch(save, id)) return false;
   const it = researchList().find((r) => r.id === id)!;
-  save.coins -= it.cost;
+  if (!save.debug) save.coins -= it.cost;
   save.research[id] = true;
   return true;
 }

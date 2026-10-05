@@ -4,7 +4,7 @@ import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
-import type { RunReward } from '../core/progress';
+import { affordable, maxSelectableThreat, waveReqMet, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
 import { icon } from './icons';
 import { skillPips } from './hud';
@@ -30,9 +30,9 @@ export function threatDesc(t: number): string {
 export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
   const up = META_UPGRADES.some((m) => {
     const lv = save.upgrades[m.id] ?? 0;
-    return lv < m.maxLv && (!m.reqWave || save.bestWave >= m.reqWave) && save.coins >= metaCost(m, lv);
+    return lv < m.maxLv && waveReqMet(save, m.reqWave) && affordable(save, metaCost(m, lv));
   });
-  const res = researchList().some((r) => !save.research[r.id] && save.bestWave >= r.reqWave && save.coins >= r.cost);
+  const res = researchList().some((r) => !save.research[r.id] && waveReqMet(save, r.reqWave) && affordable(save, r.cost));
   return { up, res };
 }
 
@@ -47,7 +47,7 @@ export function hubHtml(save: SaveData, tab: HubTab): string {
   return `
   <div class="wrap">
     <div class="hub-head">
-      <div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${fmt(save.coins)}</span></div>
+      <div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${save.debug ? '∞' : fmt(save.coins)}</span></div>${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">DEBUG</span>` : ''}
       <button class="btn-icon" data-act="settings" aria-label="設定">${icon('gear', 20)}</button>
     </div>
     <div class="tabs-body">${tabBody(save, tab)}</div>
@@ -74,7 +74,7 @@ function playTab(save: SaveData): string {
   const dice = DICE_TYPES.find((d) => d.id === save.selectedDice) ?? DICE_TYPES[0];
   const unlockedDice = DICE_TYPES.filter((d) => !d.unlock || save.research[d.id]);
   const di = unlockedDice.findIndex((d) => d.id === dice.id);
-  const maxThreat = save.maxThreatCleared + 1;
+  const maxThreat = maxSelectableThreat(save);
   const t = Math.min(save.selectedThreat, maxThreat);
   const best = Math.max(save.bestWaveByThreat[t] ?? 0, t === 0 ? save.bestWave : 0);
   const next = WAVE_MILESTONES.find((m) => !save.milestones[`w${m.wave}`]);
@@ -105,7 +105,7 @@ function playTab(save: SaveData): string {
   ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}到達</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
     <b style="color:var(--text)">遊び方</b><br>
-    ・画面を<b style="color:var(--text)">上へスワイプ</b>（またはタップ）でサイコロを投擲。出目×攻撃力のダメージ！<br>
+    ・狙いたい場所を<b style="color:var(--text)">タップ</b>するとサイコロを投擲。出目×攻撃力のダメージ！<br>
     ・着弾したサイコロは奥へ転がり敵をなぎ倒す。群れの少し<b style="color:var(--text)">手前</b>に落とすと一網打尽！<br>
     ・飛んでいる途中でも敵の体に当たればヒット！硬い敵やボスには<b style="color:var(--text)">直撃</b>を狙おう（ダメージ2倍）。<br>
     ・敵の駒が手前の金色の<b style="color:var(--text)">自陣</b>に入ると<b style="color:var(--text)">ライフ</b>が減る。0でゲームオーバー。<br>
@@ -134,7 +134,7 @@ function upgradeTab(save: SaveData): string {
         .map((m) => {
           const lv = save.upgrades[m.id] ?? 0;
           const max = lv >= m.maxLv;
-          const locked = !!m.reqWave && save.bestWave < m.reqWave;
+          const locked = !waveReqMet(save, m.reqWave);
           const cost = metaCost(m, lv);
           const eff = max ? m.effect(lv) : lv === 0 ? `<b>${m.effect(1)}</b>` : `${m.effect(lv)} → <b>${m.effect(lv + 1)}</b>`;
           return `
@@ -145,7 +145,7 @@ function upgradeTab(save: SaveData): string {
               <div class="up-eff">${locked ? `<span class="req">ウェーブ${m.reqWave}到達で解放</span>` : eff}</div>
               ${lvBar(lv, m.maxLv)}
             </div>
-            ${max ? `<button class="btn-buy done" disabled>${icon('check', 16)}MAX</button>` : `<button class="btn-buy" data-buy="${m.id}" ${locked || save.coins < cost ? 'disabled' : ''}>${icon('coin', 14)}${fmt(cost)}</button>`}
+            ${max ? `<button class="btn-buy done" disabled>${icon('check', 16)}MAX</button>` : `<button class="btn-buy" data-buy="${m.id}" ${locked || !affordable(save, cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(cost)}</button>`}
           </div>`;
         })
         .join('');
@@ -159,7 +159,7 @@ function researchTab(save: SaveData): string {
   const open = items.filter((r) => !save.research[r.id]);
   const done = items.filter((r) => save.research[r.id]);
   const row = (r: (typeof items)[number], owned: boolean) => {
-    const locked = save.bestWave < r.reqWave;
+    const locked = !waveReqMet(save, r.reqWave);
     const c = r.kind === 'card' ? CARD_MAP[r.id] : null;
     const rar = r.kind === 'dice' ? 'r-dice' : `r-${r.rarity}`;
     const tag = c ? KIND_TAG[c.kind] : '<span class="tag tag-stat">ダイス</span>';
@@ -170,7 +170,7 @@ function researchTab(save: SaveData): string {
           <div class="up-name">${r.name}${tag}</div>
           <div class="up-eff">${locked && !owned ? `<span class="req">ウェーブ${r.reqWave}到達で研究可能</span><br>` : ''}${r.desc}</div>
         </div>
-        ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || save.coins < r.cost ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
+        ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || !affordable(save, r.cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
       </div>`;
   };
   return `
@@ -202,6 +202,34 @@ function codexTab(save: SaveData): string {
     <div class="section-title">敵</div><div class="codex-grid">${enemies}</div>`;
 }
 
+/** For researched evolutions: which skill level + partner card the offered card leads to. */
+function evoReqHtml(c: CardDef, g: Game): string {
+  if (c.kind === 'util' || c.kind === 'evo') return '';
+  const lines: string[] = [];
+  for (const e of CARDS) {
+    if (e.kind !== 'evo' || !g.cfg.unlocked.has(e.id) || g.owned[e.id]) continue;
+    const { skill, partner } = e.evo!;
+    if (c.id !== skill && c.id !== partner) continue;
+    const skLv = (g.owned[skill] ?? 0) + (c.id === skill ? 1 : 0);
+    const hasPartner = (g.owned[partner] ?? 0) > 0 || c.id === partner;
+    const sk = `${CARD_MAP[skill].name} Lv5 <span class="${skLv >= 5 ? 'ok' : 'ng'}">${skLv >= 5 ? '✓' : `(${skLv}/5)`}</span>`;
+    const pt = `${CARD_MAP[partner].name} <span class="${hasPartner ? 'ok' : 'ng'}">${hasPartner ? '✓' : '✗'}</span>`;
+    lines.push(`進化 ▶ <b>${e.name}</b><br>${sk} ＋ ${pt}`);
+  }
+  return lines.length ? `<div class="evo-req">${lines.join('<hr style="border:0;border-top:1px dashed rgba(180,110,0,.4);margin:3px 0">')}</div>` : '';
+}
+
+/** codex as a standalone page (opened from the pause menu) */
+export function codexPageHtml(save: SaveData): string {
+  return `
+  <div class="wrap">
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('book', 20)} 図鑑</h2>
+      <button class="btn-icon" data-act="close-codex" aria-label="戻る">${icon('close', 20)}</button></div>
+    <div class="tabs-body">${codexTab(save)}</div>
+    <button class="btn-main gold" data-act="close-codex">${icon('play', 18)}一時停止メニューに戻る</button>
+  </div>`;
+}
+
 // ───────────────────────────── level up ─────────────────────────────
 export function levelUpHtml(g: Game, banishMode: boolean): string {
   const offer = g.offer!;
@@ -220,6 +248,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
         <div style="min-width:0">
           <div class="lname">${c.name}<span class="tags">${KIND_TAG[c.kind]}${lvTxt}${hintTxt}</span></div>
           <div class="ldesc">${c.desc(lv)}</div>
+          ${evoReqHtml(c, g)}
         </div>
       </button>`;
     })
@@ -263,6 +292,7 @@ export function pauseHtml(g: Game): string {
       <div class="section-title">現在のビルド</div>
       <div class="codex-grid">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${c.desc(g.owned[c.id])}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
       <button class="btn-main gold" data-act="resume">${icon('play', 18)}再開</button>
+      <button class="btn-main ghost" data-act="pause-codex">${icon('book', 18)}図鑑（カード・敵・進化）</button>
       <button class="btn-main ghost" data-act="settings">${icon('gear', 18)}設定</button>
       <button class="btn-main ghost" data-act="retreat">${icon('flag', 18)}ゲームを終える（コインは持ち帰り）</button>
     </div>
@@ -331,7 +361,8 @@ export function settingsHtml(save: SaveData): string {
       <div class="set-row"><span>画面の揺れ</span>${tog('shake', s.shake)}</div>
       <div class="set-row"><span>ダメージ数値</span>${tog('numbers', s.numbers)}</div>
       <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
-      <div class="set-row" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
+      <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
+      ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} デバッグモード ON</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
       <button class="btn-main" data-act="close-settings">${icon('check', 18)}閉じる</button>
       <button class="btn-main ghost" data-act="reset" style="color:#ff8fa3;font-size:13px">${icon('close', 16)}セーブデータを削除</button>
     </div>
