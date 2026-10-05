@@ -62,9 +62,9 @@ export const META_UPGRADES: MetaUpgrade[] = [
     apply: (s, lv) => { s.armor = 1 - (1 - s.armor) * (1 - 0.03 * lv); },
   },
   {
-    id: 'm_gold', name: '徴税官', icon: 'coin', maxLv: 50, baseCost: 50, growth: 1.4, group: 'economy',
-    effect: (lv) => `獲得コイン +${lv * 5}%`,
-    apply: (s, lv) => { s.goldMul *= 1 + 0.05 * lv; },
+    id: 'm_gold', name: '徴税官', icon: 'coin', maxLv: 100, baseCost: 30, growth: 1.25, group: 'economy',
+    effect: (lv) => `獲得コイン +${lv * 10}%`,
+    apply: (s, lv) => { s.goldMul *= 1 + 0.1 * lv; },
   },
   {
     id: 'm_xp', name: '戦術書庫', icon: 'book', maxLv: 15, baseCost: 50, growth: 1.36, group: 'economy',
