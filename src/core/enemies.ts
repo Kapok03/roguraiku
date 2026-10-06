@@ -364,10 +364,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ai: { summon: ['harpy'], n: 3, every: 5, landAt: 0.6 },
   },
   boss_storm: {
-    kind: 'boss_storm', name: '嵐の巨人', modelH: 5.0, hp: 380, speed: 0.85, dps: 24, radius: 1.6, gold: 150, xp: 60,
+    kind: 'boss_storm', name: '嵐の巨人', modelH: 5.0, hp: 340, speed: 0.85, dps: 24, radius: 1.6, gold: 150, xp: 60,
     fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.15, color: 0x5c677d,
     desc: '雷を投げつけハーピーを呼ぶ巨人。鎧でダメージを軽減し、HPが減ると激昂する。',
-    ai: { summon: ['harpy'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'bolt', enrageAt: 0.4 },
+    ai: { summon: ['harpy'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'bolt', enrageAt: 0.3 },
   },
   boss_kraken: {
     kind: 'boss_kraken', name: 'クラーケン', modelH: 3.4, hp: 340, speed: 0.95, dps: 20, radius: 1.7, gold: 60, xp: 30,
