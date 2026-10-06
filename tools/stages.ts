@@ -11,7 +11,7 @@ import { snapshot } from './balance';
 
 const N = Number(process.argv[2] ?? 30);
 // meta level that clears the previous threat about half the time (from the progression sims)
-const LEVEL_FOR_THREAT = [12, 22, 28, 34, 40, 46];
+const LEVEL_FOR_THREAT = [12, 22, 28, 34, 40, 46, 52, 58, 64, 70, 76];
 
 function stats(res: RunResult[]) {
   const waves = res.map((r) => (r.cleared ? 31 : r.wave));

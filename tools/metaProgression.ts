@@ -67,7 +67,7 @@ for (let run = 1; run <= MAX_RUNS; run++) {
       `run ${String(run).padStart(3)} t=${minutes.toFixed(0).padStart(4)}m thr=${rew.threat} wave=${String(r.cleared ? 'CLR' : r.wave).padStart(3)} ` +
         `len=${(r.time / 60).toFixed(1)}m +${rew.total} coins, bought ${bought.length} (atk${save.upgrades.m_atk ?? 0} hp${save.upgrades.m_hp ?? 0})`,
     );
-  if (save.maxThreatCleared >= 5) break;
+  if (save.maxThreatCleared >= Number(process.env.STOP_THREAT ?? 10)) break;
 }
 console.log('milestones:', firsts);
 console.log('research owned:', Object.keys(save.research).length, '/', researchList().length);

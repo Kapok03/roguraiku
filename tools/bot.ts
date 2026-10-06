@@ -47,6 +47,7 @@ export class Bot {
       if (e.kind === 'shaman' || e.def.rangedStopZ !== undefined) score += 3;
       if (e.def.boss) score += e.def.ai?.shootEvery ? 12 : 4;
       if (e.elite) score += 3;
+      if (e.def.kamikaze) score += 2 + Math.max(0, e.z + 15) * 0.3;
       if (e.hp < e.maxHp * 0.3) score -= 1;
       if (score > bestScore) {
         bestScore = score;

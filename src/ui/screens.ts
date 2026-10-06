@@ -1,5 +1,5 @@
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
-import { ENEMIES, FINAL_WAVE, STAGE_BOSSES, threatGold, threatHp } from '../core/enemies';
+import { ENEMIES, FINAL_WAVE, STAGE_BOSSES, threatGold, threatHp, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
@@ -208,7 +208,9 @@ function codexTab(save: SaveData): string {
   const enemies = Object.values(ENEMIES)
     .filter((e) => e.desc)
     .map((e) => {
-      const where = e.boss ? bossWhere(e.kind) : e.themes ? `（${e.themes.filter((t) => t < THEMES.length - 1).map((t) => THEMES[t].name).join('・') || THEMES[THEMES.length - 1].name}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
+      const own = e.themes?.filter((t) => !THEMES[t].mix) ?? [];
+      const stages = (own.length ? own : e.themes ?? []).map((t) => THEMES[t].name).join('・');
+      const where = e.boss ? bossWhere(e.kind) : e.themes ? `（${stages}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
       const col = e.color.toString(16).padStart(6, '0');
       return `<div class="codex-item"><div class="up-ico" style="background:#${col}33;color:#${col}">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${where}</p></div></div>`;
     })
@@ -264,9 +266,9 @@ export function debugCardsHtml(g: Game): string {
 /** "(砂漠の盤 W10)" for stage bosses */
 function bossWhere(kind: string): string {
   if (kind === 'boss_lord') return '（全ステージ W30）';
-  const i = STAGE_BOSSES.findIndex((p) => p.includes(kind as (typeof p)[number]));
+  const i = STAGE_BOSSES.findIndex((p) => p?.includes(kind as EnemyKind));
   if (i < 0) return '';
-  return `（${THEMES[i].name} W${STAGE_BOSSES[i][0] === kind ? 10 : 20}）`;
+  return `（${THEMES[i].name} W${STAGE_BOSSES[i]![0] === kind ? 10 : 20}）`;
 }
 
 /** codex as a standalone page (opened from the pause menu) */
@@ -311,7 +313,8 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
       <h2>${offer.chest ? '宝箱！' : 'LEVEL UP!'}</h2>
       <p>${offer.chest ? '撃破報酬：強力なカードを1枚（進化の可能性あり）' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
     </div>
-    <div class="cards">${cards}</div>
+    <div class="cards-wrap"><div class="cards">${cards}</div></div>
+    <div class="swipe-hint">◀ 左右にスライドで全部見られます ▶</div>
     <div class="hold-hint">${banishMode ? '除外するカードを長押し' : 'カードを長押しで決定'}</div>
     <div class="lv-actions">
       <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}非表示</button>

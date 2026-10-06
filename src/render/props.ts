@@ -212,6 +212,174 @@ const skullPile: Maker = (r) => {
   return g;
 };
 
+// ── sky ──
+const cloud: Maker = (r) => {
+  const g = new THREE.Group();
+  const m = mat(0xffffff, 0x334455);
+  for (let k = 0; k < 5; k++) {
+    const s = 1 + r() * 1.2;
+    part(g, sph, m, [k * 0.9 - 1.8, 2.5 + r() * 0.5, r() * 0.8 - 0.4], [s * 1.3, s, s]);
+  }
+  return g;
+};
+const floatIsland: Maker = (r) => {
+  const g = new THREE.Group();
+  const s = 2 + r();
+  part(g, cone, mat(0x8d6e63), [0, 2.2, 0], [s, s * 0.9, s], [Math.PI, 0, 0]);
+  part(g, cyl, mat(0x80b918), [0, 2.7, 0], [s, 0.25, s]);
+  part(g, cyl, mat(0x6f4518), [0.2, 3.2, 0], [0.18, 0.9, 0.18]);
+  part(g, sph, mat(0x55a630), [0.2, 3.85, 0], [0.9, 0.8, 0.9]);
+  return g;
+};
+const pillar: Maker = (r) => {
+  const g = new THREE.Group();
+  const m = mat(0xf8f9fa);
+  const h = 2.5 + r() * 2;
+  part(g, box, m, [0, 0.15, 0], [1.3, 0.3, 1.3]);
+  part(g, cyl, m, [0, h / 2 + 0.3, 0], [0.8, h, 0.8]);
+  if (r() < 0.6) part(g, box, m, [0, h + 0.45, 0], [1.3, 0.3, 1.3]);
+  return g;
+};
+
+// ── deep sea ──
+const coral: Maker = (r) => {
+  const g = new THREE.Group();
+  const cols = [0xff70a6, 0xff9770, 0xffd670];
+  for (let k = 0; k < 5; k++) {
+    const h = 0.8 + r() * 1.8;
+    const a = r() * Math.PI * 2;
+    part(g, cyl, mat(cols[k % 3], 0x220011), [Math.cos(a) * 0.6, h / 2, Math.sin(a) * 0.6], [0.25, h, 0.25], [Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3]);
+    part(g, sph, mat(cols[k % 3]), [Math.cos(a) * (0.6 + h * 0.15), h, Math.sin(a) * (0.6 + h * 0.15)], [0.4, 0.4, 0.4]);
+  }
+  return g;
+};
+const shell: Maker = (r) => {
+  const g = new THREE.Group();
+  const s = 1.2 + r() * 0.8;
+  part(g, sph, mat(0xffe5ec), [0, s * 0.3, 0], [s * 1.6, s * 0.6, s * 1.4]);
+  for (let k = -2; k <= 2; k++) part(g, box, mat(0xffc2d1), [k * s * 0.25, s * 0.55, 0], [0.08, 0.05, s * 1.2], [0, k * 0.25, 0]);
+  part(g, sph, mat(0xffffff, 0x666666), [0, s * 0.45, s * 0.6], [0.4, 0.4, 0.4]);
+  return g;
+};
+const seaweed: Maker = (r) => {
+  const g = new THREE.Group();
+  const m = mat(0x2d6a4f, 0x081c15);
+  for (let k = 0; k < 4; k++) {
+    let y = 0;
+    const x = r() * 1.6 - 0.8;
+    const z = r() * 1.6 - 0.8;
+    for (let j = 0; j < 4; j++) {
+      part(g, box, m, [x + Math.sin(j) * 0.2, y + 0.4, z], [0.3, 0.8, 0.08], [0, 0, Math.sin(j * 1.7) * 0.3]);
+      y += 0.75;
+    }
+  }
+  return g;
+};
+
+// ── clockwork ──
+const gear = (g: THREE.Group, m: THREE.Material, x: number, y: number, z: number, s: number) => {
+  part(g, cyl, m, [x, y, z], [s, 0.3, s], [Math.PI / 2, 0, 0]);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    part(g, box, m, [x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55, z], [s * 0.18, s * 0.18, 0.3], [0, 0, a]);
+  }
+};
+const gears: Maker = (r) => {
+  const g = new THREE.Group();
+  const brass = mat(0xd4a017, 0x2a1f00);
+  const s = 2 + r();
+  gear(g, brass, 0, s * 0.62, 0, s);
+  gear(g, mat(0xb08968), s * 0.75, s * 0.4, 0.4, s * 0.6);
+  return g;
+};
+const pipes: Maker = (r) => {
+  const g = new THREE.Group();
+  const m = mat(0x8d99ae);
+  const h = 2.5 + r() * 2;
+  part(g, cyl, m, [0, h / 2, 0], [0.6, h, 0.6]);
+  part(g, cyl, m, [0.6, h, 0], [0.5, 1.4, 0.5], [0, 0, Math.PI / 2]);
+  part(g, cyl, mat(0xe0a458), [0, h * 0.35, 0], [0.75, 0.2, 0.75]);
+  part(g, sph, mat(0xf8f9fa, 0x444444), [1.4, h + 0.4, 0], [0.8, 0.6, 0.8]); // steam puff
+  return g;
+};
+const boltPile: Maker = (r) => {
+  const g = new THREE.Group();
+  const m = mat(0x6c757d);
+  for (let k = 0; k < 5; k++) {
+    const b = new THREE.Group();
+    part(b, cyl, m, [0, 0.5, 0], [0.25, 1, 0.25]);
+    part(b, cyl, mat(0x495057), [0, 1.05, 0], [0.55, 0.2, 0.55]);
+    b.position.set(r() * 2 - 1, 0, r() * 2 - 1);
+    b.rotation.set(Math.PI / 2, r() * 3, 0);
+    b.position.y = 0.3;
+    g.add(b);
+  }
+  return g;
+};
+
+// ── swamp ──
+const mushrooms: Maker = (r) => {
+  const g = new THREE.Group();
+  for (let k = 0; k < 3; k++) {
+    const h = 0.8 + r() * 1.6;
+    const p = new THREE.Group();
+    part(p, cyl, mat(0xf1e9d2), [0, h / 2, 0], [0.35, h, 0.35]);
+    part(p, sph, mat(k % 2 ? 0x9d4edd : 0x70e000, k % 2 ? 0x240046 : 0x1b3a00), [0, h, 0], [1.2, 0.6, 1.2]);
+    p.position.set(r() * 2 - 1, 0, r() * 2 - 1);
+    g.add(p);
+  }
+  return g;
+};
+const swampTree: Maker = (r) => {
+  const g = new THREE.Group();
+  const m = mat(0x4a4e3a);
+  const h = 3 + r() * 1.5;
+  part(g, cyl, m, [0, h / 2, 0], [0.55, h, 0.55]);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + r();
+    part(g, cyl, m, [Math.cos(a) * 0.5, 0.35, Math.sin(a) * 0.5], [0.2, 0.9, 0.2], [Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8]);
+  }
+  part(g, sph, mat(0x606c38), [0, h + 0.4, 0], [2.2, 1.0, 2.2]);
+  for (let k = 0; k < 3; k++) part(g, box, mat(0x90a955), [r() * 1.4 - 0.7, h - 0.3, r() * 1.4 - 0.7], [0.08, 1.2, 0.08]);
+  return g;
+};
+const bubbles: Maker = (r) => {
+  const g = new THREE.Group();
+  part(g, cyl, mat(0x38b000, 0x0f3d00), [0, 0.04, 0], [3, 0.08, 2.4]);
+  const m = mat(0xccff33, 0x335500, { transparent: true, opacity: 0.8 });
+  for (let k = 0; k < 4; k++) {
+    const s = 0.3 + r() * 0.4;
+    part(g, sph, m, [r() * 2 - 1, s * 0.4, r() * 1.6 - 0.8], [s, s, s]);
+  }
+  return g;
+};
+
+// ── chaos ──
+const planet: Maker = (r) => {
+  const g = new THREE.Group();
+  const s = 1.6 + r() * 1.2;
+  part(g, sph, mat([0x4cc9f0, 0xf72585, 0xffd60a][Math.floor(r() * 3)], 0x221144), [0, s + 1.2, 0], [s, s, s]);
+  part(g, cyl, mat(0xe0aaff, 0x3c096c), [0, s + 1.2, 0], [s * 1.8, 0.04, s * 1.8], [0.4, 0, 0.2]);
+  return g;
+};
+const voidShards: Maker = (r) => {
+  const g = new THREE.Group();
+  for (let k = 0; k < 5; k++) {
+    const h = 0.8 + r() * 2.6;
+    part(g, oct, mat(k % 2 ? 0x4cc9f0 : 0xf72585, k % 2 ? 0x1b4f72 : 0x6a0033), [r() * 2 - 1, h / 2 + r() * 0.8, r() * 2 - 1], [0.5, h, 0.5], [r(), r() * 3, r()]);
+  }
+  return g;
+};
+const portalRing: Maker = () => {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.22, 8, 24), mat(0x240046, 0x3c096c));
+  ring.position.y = 1.8;
+  ring.castShadow = true;
+  g.add(ring);
+  part(g, cyl, mat(0x7209b7, 0x7209b7, { transparent: true, opacity: 0.6 }), [0, 1.8, 0], [2.7, 0.05, 2.7], [Math.PI / 2, 0, 0]);
+  return g;
+};
+
 const SETS: Maker[][] = [
   [deck, coins], // grassland also gets the big dice from the world
   [cactus, pyramid, sandRocks, cactus],
@@ -219,6 +387,11 @@ const SETS: Maker[][] = [
   [volcano, lavaRocks, emberCrystals, lavaRocks],
   [tombstones, deadTree, pumpkins, tombstones],
   [darkCrystals, obelisk, skullPile, darkCrystals],
+  [cloud, floatIsland, pillar, cloud],
+  [coral, shell, seaweed, coral],
+  [gears, pipes, boltPile, gears],
+  [mushrooms, swampTree, bubbles, mushrooms],
+  [planet, voidShards, portalRing, voidShards],
 ];
 
 /** positions along both sides of the board, on the tabletop */

@@ -21,6 +21,22 @@ export type EnemyKind =
   | 'icewitch'
   | 'salamander'
   | 'banshee'
+  | 'harpy'
+  | 'gargoyle'
+  | 'stormcloud'
+  | 'crab'
+  | 'jelly'
+  | 'jellylet'
+  | 'merman'
+  | 'clockwork'
+  | 'bomber'
+  | 'cannon'
+  | 'troll'
+  | 'frog'
+  | 'witch'
+  | 'shadowknight'
+  | 'voidbeast'
+  | 'starseer'
   | 'boss_ogre'
   | 'boss_dragon'
   | 'boss_lord'
@@ -31,7 +47,19 @@ export type EnemyKind =
   | 'boss_titan'
   | 'boss_phoenix'
   | 'boss_reaper'
-  | 'boss_lich';
+  | 'boss_lich'
+  | 'boss_roc'
+  | 'boss_storm'
+  | 'boss_kraken'
+  | 'boss_leviathan'
+  | 'boss_golem'
+  | 'boss_mecha'
+  | 'boss_hydra'
+  | 'boss_swamplord'
+  | 'boss_eye'
+  | 'boss_chaos';
+
+export type MissileKind = 'arrow' | 'fireball' | 'ice' | 'skull' | 'bolt' | 'water' | 'acid';
 
 /** data-driven boss behaviour */
 export interface BossAI {
@@ -42,7 +70,7 @@ export interface BossAI {
   every: number;
   /** if set, the boss alternates: 2 shots then 1 summon */
   shootEvery?: number;
-  missile?: 'fireball' | 'ice' | 'skull';
+  missile?: MissileKind;
   /** flying boss lands when HP drops below this fraction (rolling dice can hit it then) */
   landAt?: number;
   /** moves and summons faster below this HP fraction */
@@ -81,7 +109,17 @@ export interface EnemyDef {
   splitInto?: { kind: EnemyKind; n: number; hpFrac: number };
   ai?: BossAI;
   /** what a ranged unit shoots (default arrow) */
-  missile?: 'arrow' | 'fireball' | 'ice' | 'skull';
+  missile?: MissileKind;
+  /** fraction of damage ignored (fire, poison and the spike trap go straight through) */
+  armor?: number;
+  /** completely blocks this many hits (lightning, fire, poison and spikes are not blocked) */
+  shield?: number;
+  /** regenerates this fraction of max HP per second when it hasn't been hurt for 2 seconds */
+  regen?: number;
+  /** leaps this many meters forward every few seconds */
+  blink?: number;
+  /** blows up on reaching the home row: one big hit (dps = burst damage), then it's gone */
+  kamikaze?: boolean;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -239,16 +277,168 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ai: { summon: ['skeleton'], n: 4, every: 3.5, shootEvery: 3.5, missile: 'skull' },
   },
 
+  // ── 危険度6〜10 ──
+  harpy: {
+    kind: 'harpy', name: 'ハーピー', modelH: 1.3, hp: 12, speed: 3.6, dps: 5, radius: 0.5, gold: 1, xp: 1,
+    fromWave: 2, weight: 6, themes: [6, 10], flying: true, hoverY: 1.6, color: 0xe9c46a,
+    desc: '空を素早く飛ぶ鳥人。転がるダイスは当たらない。',
+  },
+  gargoyle: {
+    kind: 'gargoyle', name: 'ガーゴイル', modelH: 1.8, hp: 30, speed: 1.5, dps: 8, radius: 0.65, gold: 3, xp: 3,
+    fromWave: 4, weight: 4, themes: [6, 10], armor: 0.5, color: 0x8d99ae,
+    desc: '石の体でダメージを半減する。炎・毒・トゲの罠は軽減されない。',
+  },
+  stormcloud: {
+    kind: 'stormcloud', name: '雷雲の精', modelH: 1.2, hp: 14, speed: 2.0, dps: 7, radius: 0.55, gold: 2, xp: 2,
+    fromWave: 5, weight: 3, themes: [6, 10], flying: true, hoverY: 2.0, rangedStopZ: -24, missile: 'bolt', color: 0x6c757d,
+    desc: '空の上から雷を落としてくる。',
+  },
+  crab: {
+    kind: 'crab', name: 'カニ兵', modelH: 1.1, hp: 16, speed: 2.0, dps: 6, radius: 0.6, gold: 2, xp: 2,
+    fromWave: 2, weight: 6, themes: [7, 10], shield: 2, color: 0xe76f51,
+    desc: 'ハサミの盾で最初の2回の攻撃を完全に防ぐ。雷・炎・毒・トゲは防げない。',
+  },
+  jelly: {
+    kind: 'jelly', name: 'オオクラゲ', modelH: 1.3, hp: 22, speed: 1.8, dps: 5, radius: 0.6, gold: 2, xp: 2,
+    fromWave: 3, weight: 4, themes: [7, 10], flying: true, hoverY: 0.8, splitInto: { kind: 'jellylet', n: 2, hpFrac: 0.35 },
+    color: 0xff99c8, desc: '宙を漂い、倒すと小クラゲ2匹に分かれる。転がるダイスは当たらない。',
+  },
+  jellylet: {
+    kind: 'jellylet', name: '小クラゲ', modelH: 0.7, hp: 8, speed: 2.4, dps: 3, radius: 0.4, gold: 0, xp: 1,
+    fromWave: 999, weight: 0, flying: true, hoverY: 0.7, color: 0xffc8dd, desc: '',
+  },
+  merman: {
+    kind: 'merman', name: '半魚人', modelH: 1.8, hp: 15, speed: 2.0, dps: 6, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 4, weight: 4, themes: [7, 10], rangedStopZ: -23, missile: 'water', color: 0x2a9d8f,
+    desc: '槍の先から水の弾を撃ち出す。',
+  },
+  clockwork: {
+    kind: 'clockwork', name: 'ゼンマイ兵', modelH: 1.6, hp: 18, speed: 2.0, dps: 6, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 2, weight: 6, themes: [8, 10], armor: 0.4, color: 0xd4a017,
+    desc: '真鍮の装甲でダメージを4割カット。炎・毒・トゲの罠は軽減されない。',
+  },
+  bomber: {
+    kind: 'bomber', name: 'ボム兵', modelH: 1.1, hp: 8, speed: 3.8, dps: 28, radius: 0.45, gold: 1, xp: 1,
+    fromWave: 3, weight: 4, themes: [8, 10], kamikaze: true, color: 0x343a40,
+    desc: '自陣にたどり着くと自爆して大ダメージ。最優先で倒せ。',
+  },
+  cannon: {
+    kind: 'cannon', name: '砲撃ロボ', modelH: 1.9, hp: 40, speed: 1.2, dps: 10, radius: 0.8, gold: 4, xp: 4,
+    fromWave: 5, weight: 2, themes: [8, 10], heavy: true, rangedStopZ: -28, missile: 'fireball', color: 0x6c757d,
+    desc: 'はるか遠くから砲弾を撃ち込む重いロボ。転がるダイスを止めてしまう。',
+  },
+  troll: {
+    kind: 'troll', name: '沼トロール', modelH: 2.4, hp: 50, speed: 1.2, dps: 11, radius: 0.85, gold: 4, xp: 4,
+    fromWave: 4, weight: 3, themes: [9, 10], heavy: true, regen: 0.08, color: 0x6a994e,
+    desc: '2秒間攻撃されないと傷がみるみる再生する。炎や毒で再生を止めろ。',
+  },
+  frog: {
+    kind: 'frog', name: '毒ガエル', modelH: 0.9, hp: 12, speed: 2.3, dps: 5, radius: 0.5, gold: 1, xp: 1,
+    fromWave: 2, weight: 6, themes: [9, 10], blink: 4, color: 0x9ef01a,
+    desc: 'ときどき大きく跳ねて一気に距離を詰める。',
+  },
+  witch: {
+    kind: 'witch', name: '沼の魔女', modelH: 2.0, hp: 15, speed: 1.8, dps: 6, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 4, weight: 3, themes: [9, 10], rangedStopZ: -25, missile: 'acid', color: 0x588157,
+    desc: '遠くから酸の雫を投げつける。',
+  },
+  shadowknight: {
+    kind: 'shadowknight', name: '影の騎士', modelH: 1.9, hp: 26, speed: 1.7, dps: 9, radius: 0.6, gold: 3, xp: 3,
+    fromWave: 3, weight: 4, themes: [10], shield: 2, armor: 0.3, color: 0x3c096c,
+    desc: '盾で2回まで攻撃を防ぎ、鎧でダメージを3割カット。雷・炎・毒が有効。',
+  },
+  voidbeast: {
+    kind: 'voidbeast', name: '虚無の獣', modelH: 1.3, hp: 18, speed: 3.2, dps: 6, radius: 0.55, gold: 2, xp: 2,
+    fromWave: 2, weight: 5, themes: [10], blink: 5, color: 0x7209b7,
+    desc: '空間を跳んで瞬時に間合いを詰める。',
+  },
+  starseer: {
+    kind: 'starseer', name: '星詠み', modelH: 1.6, hp: 16, speed: 2.0, dps: 7, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 4, weight: 3, themes: [10], flying: true, hoverY: 1.6, rangedStopZ: -27, missile: 'bolt', color: 0x4cc9f0,
+    desc: '宙に浮かび、星の光を遠くから撃ち込む。',
+  },
+  boss_roc: {
+    kind: 'boss_roc', name: 'ロック鳥', modelH: 2.4, hp: 320, speed: 1.2, dps: 18, radius: 1.8, gold: 60, xp: 30,
+    fromWave: 999, weight: 0, flying: true, boss: true, color: 0xbc6c25,
+    desc: '天空の巨鳥。ハーピーを呼び、HP60%で地上に降りる。',
+    ai: { summon: ['harpy'], n: 3, every: 5, landAt: 0.6 },
+  },
+  boss_storm: {
+    kind: 'boss_storm', name: '嵐の巨人', modelH: 5.0, hp: 420, speed: 0.85, dps: 24, radius: 1.6, gold: 150, xp: 60,
+    fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.25, color: 0x5c677d,
+    desc: '雷を投げつけ雷雲の精を呼ぶ巨人。鎧でダメージを軽減し、HPが減ると激昂する。',
+    ai: { summon: ['stormcloud'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'bolt', enrageAt: 0.4 },
+  },
+  boss_kraken: {
+    kind: 'boss_kraken', name: 'クラーケン', modelH: 3.4, hp: 340, speed: 0.95, dps: 20, radius: 1.7, gold: 60, xp: 30,
+    fromWave: 999, weight: 0, heavy: true, boss: true, shield: 4, color: 0xb5179e,
+    desc: '深海の大ダコ。触手で4回まで攻撃を防ぎ、カニ兵を呼ぶ。',
+    ai: { summon: ['crab'], n: 3, every: 6 },
+  },
+  boss_leviathan: {
+    kind: 'boss_leviathan', name: 'リヴァイアサン', modelH: 3.4, hp: 400, speed: 0.95, dps: 24, radius: 1.7, gold: 150, xp: 60,
+    fromWave: 999, weight: 0, heavy: true, revive: true, boss: true, color: 0x1d4e89,
+    desc: '海の竜王。水の弾とクラゲで攻め、一度だけ蘇る。',
+    ai: { summon: ['jelly'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'water' },
+  },
+  boss_golem: {
+    kind: 'boss_golem', name: '機械ゴーレム', modelH: 5.0, hp: 330, speed: 0.85, dps: 22, radius: 1.7, gold: 60, xp: 30,
+    fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.35, color: 0xb08968,
+    desc: '分厚い装甲の歯車仕掛けの巨人。ボム兵を送り出す。',
+    ai: { summon: ['bomber'], n: 3, every: 6 },
+  },
+  boss_mecha: {
+    kind: 'boss_mecha', name: '機甲竜', modelH: 2.5, hp: 420, speed: 1.1, dps: 22, radius: 1.8, gold: 150, xp: 60,
+    fromWave: 999, weight: 0, flying: true, boss: true, armor: 0.2, color: 0x6c757d,
+    desc: '鋼鉄の竜。砲弾を撃ちゼンマイ兵を降下させる。HP60%で着地する。',
+    ai: { summon: ['clockwork'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'fireball', landAt: 0.6 },
+  },
+  boss_hydra: {
+    kind: 'boss_hydra', name: 'ヒドラ', modelH: 3.6, hp: 320, speed: 0.95, dps: 20, radius: 1.7, gold: 60, xp: 30,
+    fromWave: 999, weight: 0, heavy: true, revive: true, boss: true, regen: 0.012, color: 0x386641,
+    desc: '再生する多頭の蛇。毒ガエルを呼び、一度だけ蘇る。',
+    ai: { summon: ['frog'], n: 3, every: 6 },
+  },
+  boss_swamplord: {
+    kind: 'boss_swamplord', name: '沼の主', modelH: 4.4, hp: 440, speed: 0.85, dps: 24, radius: 1.7, gold: 150, xp: 60,
+    fromWave: 999, weight: 0, heavy: true, boss: true, regen: 0.01, color: 0x4f772d,
+    desc: '酸を吐き毒ガエルを生み出す沼の巨人。再生し、HPが減ると激昂する。',
+    ai: { summon: ['frog'], n: 3, every: 3.4, shootEvery: 3.4, missile: 'acid', enrageAt: 0.4 },
+  },
+  boss_eye: {
+    kind: 'boss_eye', name: '虚無の眼', modelH: 2.4, hp: 360, speed: 1.0, dps: 20, radius: 1.7, gold: 60, xp: 30,
+    fromWave: 999, weight: 0, flying: true, boss: true, color: 0x7209b7,
+    desc: '宙に浮かぶ巨大な眼。呪いの弾と虚無の獣で攻め、HP50%で降りてくる。',
+    ai: { summon: ['voidbeast'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'skull', landAt: 0.5 },
+  },
+  boss_chaos: {
+    kind: 'boss_chaos', name: '混沌竜', modelH: 2.5, hp: 440, speed: 1.1, dps: 26, radius: 1.8, gold: 150, xp: 60,
+    fromWave: 999, weight: 0, flying: true, revive: true, boss: true, color: 0x3a0ca3,
+    desc: '星を喰らう竜。雷を吐き影の騎士を呼ぶ。HP60%で着地し、一度だけ蘇る。',
+    ai: { summon: ['shadowknight'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'bolt', landAt: 0.6 },
+  },
 };
 
-/** W10 / W20 bosses for each stage (W30 is always the demon lord) */
-export const STAGE_BOSSES: [EnemyKind, EnemyKind][] = [
+/** W10 / W20 bosses for each stage (W30 is always the demon lord); null = mixed stage (bosses picked at random) */
+export const STAGE_BOSSES: ([EnemyKind, EnemyKind] | null)[] = [
   ['boss_ogre', 'boss_dragon'],
   ['boss_worm', 'boss_pharaoh'],
   ['boss_yetiking', 'boss_frostdragon'],
   ['boss_titan', 'boss_phoenix'],
   ['boss_reaper', 'boss_lich'],
+  null, // 魔界: bosses of stages 0-4
+  ['boss_roc', 'boss_storm'],
+  ['boss_kraken', 'boss_leviathan'],
+  ['boss_golem', 'boss_mecha'],
+  ['boss_hydra', 'boss_swamplord'],
+  null, // 混沌: bosses of stages 6-9
 ];
+
+/** the boss pairs a mixed stage draws from */
+export function mixedBossPool(theme: number): [EnemyKind, EnemyKind][] {
+  const lo = theme >= 10 ? 6 : 0;
+  return STAGE_BOSSES.slice(lo, theme).filter((p): p is [EnemyKind, EnemyKind] => !!p);
+}
 export const BOSS_WAVES = [10, 20, 30];
 
 export const FINAL_WAVE = 30;
@@ -276,13 +466,22 @@ export function threatHp(threat: number): number {
   return 1 + 1.1 * threat + 0.3 * threat * threat;
 }
 
-/** from 危険度1 on, enemies also get tougher faster with every wave */
+/**
+ * From 危険度1 on enemies also get tougher with every wave.
+ * The growth eases off for 危険度4-5 and picks up again on the 6-10 stages.
+ */
+export function threatGrowth(threat: number): number {
+  const t = Math.min(threat, MAX_THREAT);
+  return Math.min(t, 3) + 0.6 * Math.max(0, Math.min(t, 5) - 3) + 0.8 * Math.max(0, t - 5);
+}
 export function threatWaveHp(threat: number, wave: number): number {
-  return Math.pow(1 + 0.008 * Math.min(threat, 10), wave - 1);
+  return Math.pow(1 + 0.008 * threatGrowth(threat), wave - 1);
 }
 export function threatWaveDmg(threat: number, wave: number): number {
-  return 1 + 0.012 * Math.min(threat, 10) * (wave - 1);
+  return 1 + 0.012 * threatGrowth(threat) * (wave - 1);
 }
+/** the last stage (危険度10) */
+export const MAX_THREAT = 10;
 export function threatGold(threat: number): number {
   return 1 + 0.35 * threat;
 }

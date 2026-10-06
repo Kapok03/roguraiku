@@ -1,6 +1,6 @@
 import { Rng } from './rng';
 import {
-  ENEMIES, STAGE_BOSSES, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatWaveDmg, threatWaveHp, threatGold,
+  ENEMIES, STAGE_BOSSES, mixedBossPool, type MissileKind, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatWaveDmg, threatWaveHp, threatGold,
   type BossAI, type EnemyDef, type EnemyKind,
 } from './enemies';
 import { THEMES, themeIndex } from './themes';
@@ -52,6 +52,10 @@ export interface Enemy {
   revived: boolean;
   /** piece of a split enemy: no gold / xp (the parent already paid out) */
   fragment: boolean;
+  /** hits left that the shield blocks */
+  shield: number;
+  /** seconds since last hurt (regeneration starts after 2s) */
+  calmT: number;
 }
 
 export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
@@ -109,7 +113,7 @@ export interface Zone {
 
 export interface Projectile {
   id: number;
-  kind: 'arrow' | 'fireball' | 'ice' | 'skull';
+  kind: MissileKind;
   x: number;
   y: number;
   z: number;
@@ -149,6 +153,9 @@ export type GameEvent =
   | { t: 'overtime' }
   | { t: 'elite'; id: number }
   | { t: 'revive'; id: number; x: number; z: number }
+  | { t: 'block'; id: number; x: number; y: number; z: number }
+  | { t: 'blink'; id: number; x: number; z0: number; z1: number }
+  | { t: 'selfdestruct'; x: number; z: number; dmg: number }
   | { t: 'laser'; x1: number; z1: number; x2: number; z2: number; w: number }
   | { t: 'gold'; amount: number }
   | { t: 'gameover' }
@@ -312,14 +319,16 @@ export class Game {
     if (this.cfg.endless) {
       if (w % 30 === 0) return 'boss_lord';
       if (w % 10 !== 0) return null;
-      return this.rng.pick(STAGE_BOSSES.map((p) => p[w % 20 === 10 ? 0 : 1]));
+      const all = STAGE_BOSSES.filter((p): p is [EnemyKind, EnemyKind] => !!p);
+      return this.rng.pick(all.map((p) => p[w % 20 === 10 ? 0 : 1]));
     }
     if (w === FINAL_WAVE) return 'boss_lord';
     if (w !== 10 && w !== 20) return null;
     const idx = w === 10 ? 0 : 1;
     const t = this.theme;
-    if (t < STAGE_BOSSES.length) return STAGE_BOSSES[t][idx];
-    return this.rng.pick(STAGE_BOSSES.map((p) => p[idx])); // demon realm: any stage's boss
+    const own = STAGE_BOSSES[t];
+    if (own) return own[idx];
+    return this.rng.pick(mixedBossPool(t).map((p) => p[idx])); // mixed stage: a boss of an earlier stage
   }
 
   private spawnEnemy(kind: EnemyKind, x: number, z = SPAWN_Z - this.rng.range(0, 3), minion = false): Enemy {
@@ -359,6 +368,8 @@ export class Game {
       elite: false,
       revived: false,
       fragment: false,
+      shield: def.shield ?? 0,
+      calmT: 0,
     };
     if (def.boss) this.bossAlive = true;
     this.enemies.push(e);
@@ -483,6 +494,15 @@ export class Game {
   // ───────────────────────────── damage ─────────────────────────────
   private damage(e: Enemy, amount: number, src: DamageSource, show = true) {
     if (!e.alive || amount <= 0) return;
+    e.calmT = 0;
+    const dot = src === 'fire' || src === 'poison' || src === 'thorns';
+    if (e.shield > 0 && !dot && src !== 'lightning') {
+      e.shield--;
+      e.hitT = 0.12;
+      this.emit({ t: 'block', id: e.id, x: e.x, y: e.y, z: e.z });
+      return;
+    }
+    if (e.def.armor && !dot) amount *= 1 - e.def.armor;
     if (e.freezeT > 0 && this.stats.evos.evo_zero) amount *= 1.5;
     if (e.slowT > 0 && this.stats.skills.frost) amount *= 1 + 0.06 * this.stats.skills.frost;
     if (e.def.boss) amount *= this.stats.bossDmg;
@@ -544,9 +564,12 @@ export class Game {
     }
     if (e.poison > 0 && (s.skills.poison ?? 0) >= 3) {
       const plague = s.evos.evo_plague;
-      const near = this.nearestEnemies(e.x, e.z, plague ? 4.5 : 3.5, plague ? 4 : 2, new Set([e.id]));
+      const cap = SK.poisonMaxStacks(s.skills.poison!) + (plague ? 5 : 0);
+      // spread to enemies that can still take more poison
+      const skip = new Set([e.id, ...this.enemies.filter((o) => o.poison >= cap).map((o) => o.id)]);
+      const near = this.nearestEnemies(e.x, e.z, plague ? 4.5 : 3.5, plague ? 4 : 2, skip);
       for (const n of near) {
-        n.poison = Math.min(SK.poisonMaxStacks(s.skills.poison!) + (plague ? 5 : 0), n.poison + Math.ceil(e.poison / 2));
+        n.poison = Math.min(cap, n.poison + Math.ceil(e.poison / 2));
         n.poisonT = SK.poisonDur;
         n.poisonDps = Math.max(n.poisonDps, e.poisonDps);
       }
@@ -868,6 +891,8 @@ export class Game {
         if (e.slowT <= 0) e.slow = 0;
       }
       if (e.freezeT > 0) e.freezeT -= dt;
+      e.calmT += dt;
+      if (e.def.regen && e.calmT > 2 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.def.regen * dt);
       if (e.poison > 0) {
         e.poisonT -= dt;
         this.damage(e, e.poison * e.poisonDps * dt, 'poison', false);
@@ -894,6 +919,15 @@ export class Game {
         if (e.z >= WALL_Z - e.radius - 0.2) {
           e.z = WALL_Z - e.radius - 0.2;
           e.state = 'wall';
+          if (e.def.kamikaze) {
+            // one big blast, then it's gone (no reward)
+            const dmg = e.dps * (1 - s.armor);
+            this.wallHp -= dmg;
+            e.alive = false;
+            this.emit({ t: 'selfdestruct', x: e.x, z: e.z, dmg });
+            this.emit({ t: 'wallhit', dmg, x: e.x });
+            continue;
+          }
         }
       }
       e.x = Math.max(-FIELD_HALF_W + e.radius * 0.5, Math.min(FIELD_HALF_W - e.radius * 0.5, e.x));
@@ -964,6 +998,15 @@ export class Game {
     const ai = e.def.ai;
     if (ai) {
       this.bossAbility(e, ai);
+      return;
+    }
+    if (e.def.blink) {
+      e.abilityT = this.rng.range(3.5, 5.5);
+      if (e.state === 'walk' && e.freezeT <= 0 && e.pullT <= 0 && e.z < -8) {
+        const z0 = e.z;
+        e.z = Math.min(e.z + e.def.blink, -6);
+        this.emit({ t: 'blink', id: e.id, x: e.x, z0, z1: e.z });
+      }
       return;
     }
     switch (e.kind) {
@@ -1077,6 +1120,7 @@ export class Game {
       if (e.def.boss) score += 3;
       if (e.elite) score += 2;
       if (e.kind === 'shaman' || e.def.rangedStopZ !== undefined) score += 2;
+      if (e.def.kamikaze) score += 3;
       if (score > bestScore) {
         bestScore = score;
         best = e;

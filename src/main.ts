@@ -541,10 +541,27 @@ class App {
     this.cancelDrag();
     this.cancelHold();
     this.screen(levelUpHtml(this.game, this.banishMode), `dim ${anim === 'cards' ? 'still-bg' : ''}`, anim !== 'none');
+    this.watchCardScroll();
+  }
+
+  /** when the cards don't fit (4 choices on a phone) show edge fades + a slide hint */
+  private watchCardScroll() {
+    const wrap = this.screens.querySelector('.cards-wrap') as HTMLElement | null;
+    const row = wrap?.querySelector('.cards') as HTMLElement | null;
+    if (!wrap || !row) return;
+    const update = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      wrap.classList.toggle('scrolls', max > 2);
+      wrap.classList.toggle('at-start', row.scrollLeft <= 2);
+      wrap.classList.toggle('at-end', row.scrollLeft >= max - 2);
+    };
+    row.addEventListener('scroll', update, { passive: true });
+    update();
+    requestAnimationFrame(update);
   }
 
   // ── hold-to-pick: a card is chosen only after pressing it for HOLD_MS, so a throw-tap can't pick by accident
-  private hold: { el: HTMLElement; id: string; timer: number; pointer: number } | null = null;
+  private hold: { el: HTMLElement; id: string; timer: number; pointer: number; x: number; y: number } | null = null;
   private choiceShownAt = 0;
 
   private setupHold() {
@@ -561,7 +578,14 @@ class App {
         el.classList.remove('holding');
         this.pickCard(id);
       }, HOLD_MS);
-      this.hold = { el, id, timer, pointer: e.pointerId };
+      this.hold = { el, id, timer, pointer: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    // sliding through the cards (4 choices on a phone) is a scroll, not a pick
+    this.screens.addEventListener('pointermove', (e) => {
+      if (this.hold && e.pointerId === this.hold.pointer && Math.hypot(e.clientX - this.hold.x, e.clientY - this.hold.y) > 10) this.cancelHold();
+    });
+    this.screens.addEventListener('pointercancel', (e) => {
+      if (this.hold && e.pointerId === this.hold.pointer) this.cancelHold();
     });
     const end = (e: PointerEvent) => {
       if (!this.hold || e.pointerId !== this.hold.pointer) return;
@@ -578,7 +602,6 @@ class App {
       audio.play('click');
     };
     this.screens.addEventListener('pointerup', end);
-    this.screens.addEventListener('pointercancel', end);
     this.screens.addEventListener('pointerleave', end);
     this.screens.addEventListener('contextmenu', (e) => {
       if ((e.target as HTMLElement).closest('[data-card],[data-buy]')) e.preventDefault();

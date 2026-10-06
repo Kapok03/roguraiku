@@ -29,11 +29,22 @@ const FACE_UP: Record<number, THREE.Quaternion> = (() => {
   };
 })();
 
+/** core / glow colours of enemy missiles */
+const MISSILE_COLORS: Partial<Record<Projectile['kind'], [number, number]>> = {
+  ice: [0xcaf0f8, 0x4cc9f0],
+  skull: [0xe0aaff, 0x7b2cbf],
+  bolt: [0xfffbd6, 0xffd60a],
+  water: [0xcaf0f8, 0x0096c7],
+  acid: [0xd9ed92, 0x70e000],
+};
+
 interface EnemyView {
   model: EnemyModel;
   flash: number;
   dying: number;
   lastHp: number;
+  /** bubble shown while the enemy's shield still blocks hits */
+  shield?: THREE.Mesh;
 }
 
 interface DieView {
@@ -588,7 +599,7 @@ export class World {
       if (p.kind === 'arrow') {
         if (prev.distanceToSquared(o.position) > 1e-6) o.lookAt(o.position.clone().multiplyScalar(2).sub(prev));
       } else if (Math.random() < 0.6) {
-        this.particles.spawn(p.x, p.y, p.z, p.kind === 'ice' ? 0xbde0fe : p.kind === 'skull' ? 0xc77dff : Math.random() < 0.5 ? 0xff6d00 : 0xffd166, 1, 1, 0.3, 0.4, -2, 0.5);
+        this.particles.spawn(p.x, p.y, p.z, MISSILE_COLORS[p.kind]?.[1] ?? (Math.random() < 0.5 ? 0xff6d00 : 0xffd166), 1, 1, 0.3, 0.4, -2, 0.5);
       }
     }
     for (const [id, o] of this.projViews) {
@@ -620,11 +631,22 @@ export class World {
       aura.position.y = model.height * 0.5;
       model.root.add(aura);
     }
+    let shield: THREE.Mesh | undefined;
+    if (e.def.shield) {
+      shield = new THREE.Mesh(
+        sharedGeo.sphereSmooth,
+        new THREE.MeshBasicMaterial({ color: 0x8ecae6, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      shield.userData.ownMat = true;
+      shield.scale.set(model.height * 1.1, model.height * 1.15, model.height * 1.1);
+      shield.position.y = model.height * 0.5;
+      model.root.add(shield);
+    }
     model.root.userData.baseScale = s;
     model.root.scale.setScalar(s);
     model.root.position.set(e.x, e.y, e.z);
     this.scene.add(model.root);
-    const v: EnemyView = { model, flash: 0, dying: 0, lastHp: e.hp };
+    const v: EnemyView = { model, flash: 0, dying: 0, lastHp: e.hp, shield };
     this.enemyViews.set(e.id, v);
     // spawn puff
     this.particles.spawn(e.x, 0.5, e.z, 0x9d4edd, 6, 2, 0.25, 0.5, 4, 2);
@@ -655,6 +677,11 @@ export class World {
       else w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(t * (e.def.boss ? 5 : 16) + e.phase) * 0.7;
     }
     root.rotation.y = e.def.boss && e.def.flying ? Math.sin(t * 0.6) * 0.2 : 0;
+    if (v.shield) {
+      v.shield.visible = e.shield > 0;
+      (v.shield.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.07 * e.shield + Math.sin(t * 4 + e.phase) * 0.04;
+    }
+    if (e.def.regen && e.calmT > 2 && e.hp < e.maxHp && Math.random() < 0.08) this.particles.spawn(e.x, 1.2, e.z, 0x9ef01a, 1, 0.8, 0.15, 0.6, -2, 1);
 
     // tint
     if (e.hp < v.lastHp - 0.01) v.flash = 0.12;
@@ -806,7 +833,7 @@ export class World {
       this.scene.add(g);
       return g;
     }
-    const [core, halo] = p.kind === 'ice' ? [0xcaf0f8, 0x4cc9f0] : p.kind === 'skull' ? [0xe0aaff, 0x7b2cbf] : [0xffb703, 0xff6d00];
+    const [core, halo] = MISSILE_COLORS[p.kind] ?? [0xffb703, 0xff6d00];
     const m = new THREE.Mesh(sharedGeo.sphereSmooth, new THREE.MeshBasicMaterial({ color: core }));
     m.scale.setScalar(0.9);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: halo, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -887,6 +914,18 @@ export class World {
         this.addShake(0.08);
         break;
       }
+      case 'block':
+        this.particles.spawn(e.x, e.y + 1, e.z, 0x8ecae6, 8, 3, 0.14, 0.35, 4, 2);
+        this.texts.add('ガード!', e.x, e.y + 2.4, e.z, 'combo', 0.8, 1.2, 0.7);
+        break;
+      case 'blink':
+        this.particles.spawn(e.x, 0.6, e.z0, 0xc77dff, 10, 2.5, 0.16, 0.45, 2, 2);
+        this.particles.spawn(e.x, 0.6, e.z1, 0xc77dff, 10, 2.5, 0.16, 0.45, 2, 2);
+        break;
+      case 'selfdestruct':
+        this.explosionFx(e.x, e.z, 2.2, false);
+        this.addShake(0.4);
+        break;
       case 'revive':
         this.particles.spawn(e.x, 0.8, e.z, 0x80ffdb, 18, 3, 0.16, 0.7, -2, 3);
         this.texts.add('復活!', e.x, 2.6, e.z, 'combo', 0.9, 1.4, 0.8);

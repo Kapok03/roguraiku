@@ -1,5 +1,5 @@
 import { CARDS } from './cards';
-import { FINAL_WAVE } from './enemies';
+import { FINAL_WAVE, MAX_THREAT } from './enemies';
 import type { Game, RunConfig } from './game';
 import {
   DICE_MAP, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
@@ -92,7 +92,7 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
 
 /** highest threat the player may pick (debug mode lets you jump ahead) */
 export function maxSelectableThreat(save: SaveData): number {
-  return save.debug ? Math.max(10, save.maxThreatCleared + 1) : save.maxThreatCleared + 1;
+  return save.debug ? MAX_THREAT : Math.min(MAX_THREAT, save.maxThreatCleared + 1);
 }
 
 /** wave requirements are ignored in debug mode */
