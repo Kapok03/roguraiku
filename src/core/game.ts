@@ -5,6 +5,7 @@ import {
 } from './enemies';
 import { THEMES, themeIndex } from './themes';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, type CardDef } from './cards';
+import { EVOS, SKILLS, STATS } from '../config/cards';
 import { computeStats } from './meta';
 import type { RunStats } from './stats';
 
@@ -579,7 +580,7 @@ export class Game {
         pierce: s.pierce,
         hit: new Set(),
         mini: 0,
-        hops: s.skills.bounce ? SK.bounceHops(s.skills.bounce) + (s.evos.evo_pinball ? 4 : 0) : 0,
+        hops: s.skills.bounce ? SK.bounceHops(s.skills.bounce) + (s.evos.evo_pinball ? EVOS.pinball.extraHops : 0) : 0,
         settleT: 0,
         turret,
         spin: this.rng.next() * 1000,
@@ -595,7 +596,7 @@ export class Game {
     let m = d.value * d.mul;
     if (d.face === 6) m *= s.sixMul;
     if (d.face === 1) m *= s.oneMul;
-    if (d.mini) m *= SK.splitMul(s.skills.split ?? 1) * (s.evos.evo_mitosis ? 1.5 : 1);
+    if (d.mini) m *= SK.splitMul(s.skills.split ?? 1) * (s.evos.evo_mitosis ? EVOS.mitosis.dmgMul : 1);
     return s.atk * m;
   }
 
@@ -612,8 +613,8 @@ export class Game {
     }
     if (e.def.armor && !dot) amount *= 1 - e.def.armor;
     if (e.elite && !e.def.boss) amount *= this.stats.bossDmg;
-    if (e.freezeT > 0 && this.stats.evos.evo_zero) amount *= 1.5;
-    if (e.slowT > 0 && this.stats.skills.frost) amount *= 1 + 0.06 * this.stats.skills.frost;
+    if (e.freezeT > 0 && this.stats.evos.evo_zero) amount *= EVOS.zero.frozenDmgMul;
+    if (e.slowT > 0 && this.stats.skills.frost) amount *= 1 + SK.frostVuln(this.stats.skills.frost);
     if (e.def.boss) amount *= this.stats.bossDmg;
     // shields soak damage first (シールド砕き / 盾砕きの技 hit them harder)
     let toHp = amount;
@@ -644,14 +645,14 @@ export class Game {
     if (fl) {
       e.slow = Math.max(e.slow, SK.frostSlow(fl));
       e.slowT = SK.frostDur;
-      if (!e.def.boss && (s.evos.evo_zero || this.rng.chance(SK.freezeChance(fl)))) e.freezeT = s.evos.evo_zero ? 1.2 : 1.0;
+      if (!e.def.boss && (s.evos.evo_zero || this.rng.chance(SK.freezeChance(fl)))) e.freezeT = s.evos.evo_zero ? EVOS.zero.freezeTime : SK.freezeTime;
     }
     const pl = s.skills.poison ?? 0;
     if (pl) {
       const plague = s.evos.evo_plague;
-      e.poison = Math.min(SK.poisonMaxStacks(pl) + (plague ? 5 : 0), e.poison + 1);
+      e.poison = Math.min(SK.poisonMaxStacks(pl) + (plague ? EVOS.plague.extraStacks : 0), e.poison + 1);
       e.poisonT = SK.poisonDur;
-      e.poisonDps = s.atk * SK.poisonDpsMul(pl) * (plague ? 1.5 : 1);
+      e.poisonDps = s.atk * SK.poisonDpsMul(pl) * (plague ? EVOS.plague.dmgMul : 1);
     }
   }
 
@@ -686,12 +687,17 @@ export class Game {
         c.fragment = true;
       }
     }
-    if (e.poison > 0 && (s.skills.poison ?? 0) >= 3) {
+    if (e.poison > 0 && (s.skills.poison ?? 0) >= SKILLS.poison.spreadFromLv) {
       const plague = s.evos.evo_plague;
-      const cap = SK.poisonMaxStacks(s.skills.poison!) + (plague ? 5 : 0);
+      const cap = SK.poisonMaxStacks(s.skills.poison!) + (plague ? EVOS.plague.extraStacks : 0);
       // spread to enemies that can still take more poison
       const skip = new Set([e.id, ...this.enemies.filter((o) => o.poison >= cap).map((o) => o.id)]);
-      const near = this.nearestEnemies(e.x, e.z, plague ? 4.5 : 3.5, plague ? 4 : 2, skip);
+      const near = this.nearestEnemies(
+        e.x, e.z,
+        plague ? EVOS.plague.spreadRange : SKILLS.poison.spreadRange,
+        plague ? EVOS.plague.spreadCount : SKILLS.poison.spreadCount,
+        skip,
+      );
       for (const n of near) {
         n.poison = Math.min(cap, n.poison + Math.ceil(e.poison / 2));
         n.poisonT = SK.poisonDur;
@@ -761,8 +767,8 @@ export class Game {
     const lv = s.skills.lightning ?? 0;
     if (!lv) return;
     const thunder = !!s.evos.evo_thunder;
-    let targets = SK.lightningTargets(lv) + (thunder ? 5 : 0);
-    const range = SK.lightningRange + (thunder ? 3 : 0);
+    let targets = SK.lightningTargets(lv) + (thunder ? EVOS.thunder.extraTargets : 0);
+    const range = SK.lightningRange + (thunder ? EVOS.thunder.extraRange : 0);
     const dmg = base * SK.lightningMul(lv);
     const pts: [number, number, number][] = [[x, 0.4, z]];
     const done = new Set<number>();
@@ -801,25 +807,25 @@ export class Game {
     const el = s.skills.explosion ?? 0;
     if (el) {
       const meteor = !!s.evos.evo_meteor;
-      const er = SK.explosionRadius(el) + (meteor ? 1.5 : 0);
-      this.aoe(d.x, d.z, er, dmg * SK.explosionMul(el) * (meteor ? 2 : 1), 'explosion');
+      const er = SK.explosionRadius(el) + (meteor ? EVOS.meteor.extraRadius : 0);
+      this.aoe(d.x, d.z, er, dmg * SK.explosionMul(el) * (meteor ? EVOS.meteor.dmgMul : 1), 'explosion');
       this.emit({ t: 'explosion', x: d.x, z: d.z, r: er, big: meteor });
-      if (meteor) this.addFire(d.x, d.z, Math.max(3, s.skills.fire ?? 3));
+      if (meteor) this.addFire(d.x, d.z, Math.max(EVOS.meteor.fireLv, s.skills.fire ?? EVOS.meteor.fireLv));
     }
-    if (s.evos.evo_thunder) this.chainLightning(d.x, d.z, dmg * 0.6);
+    if (s.evos.evo_thunder) this.chainLightning(d.x, d.z, dmg * EVOS.thunder.landingBoltMul);
   }
 
   private addFire(x: number, z: number, lv: number) {
     const inf = this.stats.evos.evo_inferno;
-    const r = SK.fireRadius(lv) * (inf ? 1.5 : 1);
+    const r = SK.fireRadius(lv) * (inf ? EVOS.inferno.radiusMul : 1);
     const zone = (zx: number, zr: number, delay: number) =>
       this.zones.push({
-        id: this.nextId++, kind: 'fire', x: zx, z, r: zr, t: -delay, dur: SK.fireDur * (inf ? 2 : 1),
-        dps: this.stats.atk * SK.fireDpsMul(lv) * (inf ? 1.5 : 1), burst: 0,
+        id: this.nextId++, kind: 'fire', x: zx, z, r: zr, t: -delay, dur: SK.fireDur * (inf ? EVOS.inferno.durationMul : 1),
+        dps: this.stats.atk * SK.fireDpsMul(lv) * (inf ? EVOS.inferno.dmgMul : 1), burst: 0,
       });
     zone(x, r, 0);
     // 煉獄: the flames spread out to both sides
-    if (inf) {
+    if (inf && EVOS.inferno.sideFlames) {
       for (const side of [-1, 1]) {
         const zx = x + side * r * 1.3;
         if (Math.abs(zx) < FIELD_HALF_W) zone(zx, r * 0.75, 0.35);
@@ -839,8 +845,8 @@ export class Game {
     const reach = 70;
     const ex = ox + dx * reach;
     const ez = oz + dz * reach;
-    const width = SK.laserWidth * (mega ? 2 : 1);
-    const dmg = s.atk * SK.laserMul(lv) * (mega ? 1.5 : 1) * (1 + SK.laserWaveGrowth * (this.wave - 1));
+    const width = SK.laserWidth * (mega ? EVOS.megalaser.widthMul : 1);
+    const dmg = s.atk * SK.laserMul(lv) * (mega ? EVOS.megalaser.dmgMul : 1) * (1 + SK.laserWaveGrowth * (this.wave - 1));
     for (const e of [...this.enemies]) {
       if (!e.alive) continue;
       const px = e.x - ox;
@@ -867,10 +873,10 @@ export class Game {
     if (d.combo === 3 && !d.mini) {
       const first = this.dice.find((o) => o.volley === d.volley && o.face === d.face && o.combo === 3);
       if (first === d) {
-        const hits = this.aoe(d.x, d.z, 3.2, this.dieDamage(d), 'shock');
-        this.emit({ t: 'shock', x: d.x, z: d.z, r: 3.2 });
+        const hits = this.aoe(d.x, d.z, SKILLS.combo.shockRadius, this.dieDamage(d), 'shock');
+        this.emit({ t: 'shock', x: d.x, z: d.z, r: SKILLS.combo.shockRadius });
         if (this.stats.evos.evo_jackpot && hits > 0) {
-          const g = (3 + this.wave) * this.stats.goldMul;
+          const g = (EVOS.jackpot.goldBase + this.wave) * this.stats.goldMul;
           this.gold += g;
           this.emit({ t: 'gold', amount: g });
         }
@@ -885,7 +891,7 @@ export class Game {
 
   private afterLanding(d: Die) {
     if (d.hops > 0) {
-      const [e] = this.nearestEnemies(d.x, d.z, SK.bounceRange + (this.stats.evos.evo_pinball ? 3 : 0), 1, d.hit);
+      const [e] = this.nearestEnemies(d.x, d.z, SK.bounceRange + (this.stats.evos.evo_pinball ? EVOS.pinball.extraRange : 0), 1, d.hit);
       if (e) {
         d.hops--;
         d.phase = 'hop';
@@ -913,8 +919,8 @@ export class Game {
     if (d.mini) {
       // 無限分裂: every small die pops with a small shockwave and the first generation splits once more
       if (s.evos.evo_mitosis) {
-        this.aoe(d.x, d.z, 1.5, base * 0.6, 'shock');
-        this.emit({ t: 'shock', x: d.x, z: d.z, r: 1.5, mini: true });
+        this.aoe(d.x, d.z, EVOS.mitosis.shockRadius, base * EVOS.mitosis.shockMul, 'shock');
+        this.emit({ t: 'shock', x: d.x, z: d.z, r: EVOS.mitosis.shockRadius, mini: true });
         if (d.mini === 1) this.splitDie(d);
       }
       return;
@@ -925,8 +931,8 @@ export class Game {
     if (gl) {
       const bh = !!s.evos.evo_blackhole;
       this.zones.push({
-        id: this.nextId++, kind: 'gravity', x: d.x, z: d.z, r: SK.gravityRadius(gl) * (bh ? 1.6 : 1), t: 0,
-        dur: bh ? 1.6 : 0.7, dps: bh ? base * 0.9 : 0, burst: base * SK.gravityMul(gl),
+        id: this.nextId++, kind: 'gravity', x: d.x, z: d.z, r: SK.gravityRadius(gl) * (bh ? EVOS.blackhole.radiusMul : 1), t: 0,
+        dur: bh ? EVOS.blackhole.duration : 0.7, dps: bh ? base * EVOS.blackhole.dpsMul : 0, burst: base * SK.gravityMul(gl),
       });
       this.emit({ t: 'zone', id: this.zones[this.zones.length - 1].id });
     }
@@ -938,7 +944,7 @@ export class Game {
     const s = this.stats;
     const sl = s.skills.split ?? 0;
     if (sl && (d.mini === 0 || (d.mini === 1 && s.evos.evo_mitosis))) {
-      const n = d.mini === 1 ? 2 : SK.splitCount(sl) + (s.evos.evo_mitosis ? 1 : 0);
+      const n = d.mini === 1 ? EVOS.mitosis.secondSplit : SK.splitCount(sl) + (s.evos.evo_mitosis ? EVOS.mitosis.extraDice : 0);
       // keep splitting light: past the cap the small dice hit on the spot instead of flying out as new dice
       if (this.dice.length >= MAX_DICE) {
         const dmg = this.dieDamage({ ...d, mini: d.mini + 1 }) * n;
@@ -1062,8 +1068,8 @@ export class Game {
       // movement
       let sp = e.speed * (1 - e.slow);
       if (e.enraged) sp *= 1.8;
-      if (e.z > -8 && s.moatSlow > 0 && !e.flying) sp *= 1 - s.moatSlow;
-      if (s.evos.evo_fortress && thornLv && !e.flying && e.z > WALL_Z - SK.thornsRange(thornLv) - 4) sp *= 0.7;
+      if (e.z > -STATS.moat.range && s.moatSlow > 0 && !e.flying) sp *= 1 - s.moatSlow;
+      if (s.evos.evo_fortress && thornLv && !e.flying && e.z > WALL_Z - SK.thornsRange(thornLv) - EVOS.fortress.extraRange) sp *= 1 - EVOS.fortress.slow;
       if (e.freezeT > 0) sp = 0;
       if (e.pullT > 0) {
         const k = Math.min(1, dt / e.pullT);
@@ -1092,8 +1098,8 @@ export class Game {
       e.x = Math.max(-FIELD_HALF_W + e.radius * 0.5, Math.min(FIELD_HALF_W - e.radius * 0.5, e.x));
 
       // attacks
-      if (thornLv && !e.flying && e.z > WALL_Z - SK.thornsRange(thornLv) - (s.evos.evo_fortress ? 4 : 0)) {
-        this.damage(e, s.atk * SK.thornsMul(thornLv) * (s.evos.evo_fortress ? 2 : 1) * dt, 'thorns', false);
+      if (thornLv && !e.flying && e.z > WALL_Z - SK.thornsRange(thornLv) - (s.evos.evo_fortress ? EVOS.fortress.extraRange : 0)) {
+        this.damage(e, s.atk * SK.thornsMul(thornLv) * (s.evos.evo_fortress ? EVOS.fortress.dmgMul : 1) * dt, 'thorns', false);
         if (!e.alive) continue;
       }
       if (e.state === 'wall' && e.freezeT <= 0) {
@@ -1235,7 +1241,7 @@ export class Game {
           if (d <= z.r + e.radius) {
             if (z.dps > 0) this.damage(e, z.dps * dt, 'gravity', false);
             // big enemies resist the pull: bosses barely move, heavy / elite ones half as much
-            const give = e.def.boss ? 0.15 : e.def.heavy || e.elite ? 0.5 : 1;
+            const give = e.def.boss ? SKILLS.gravity.bossPull : e.def.heavy || e.elite ? SKILLS.gravity.bigPull : 1;
             e.pullX = e.x + (z.x + (e.x - z.x) * 0.15 - e.x) * give;
             e.pullZ = e.z + (z.z + (e.z - z.z) * 0.15 - e.z) * give;
             e.pullT = 0.25;
@@ -1351,7 +1357,7 @@ export class Game {
       if (this.turretT >= SK.turretInterval(tl)) {
         const t = this.bestTarget();
         if (t) {
-          this.turretT = s.evos.evo_megalaser ? SK.turretInterval(tl) * 0.5 : 0;
+          this.turretT = s.evos.evo_megalaser ? SK.turretInterval(tl) * (1 - EVOS.megalaser.intervalMul) : 0;
           this.turretSide = -this.turretSide;
           this.fireLaser(this.turretSide * 6.2, 0.6, t[0], t[1], tl);
         }
@@ -1399,7 +1405,7 @@ export class Game {
     this.stats = computeStats(this.cfg.base, this.owned);
     const newMax = this.stats.wallMaxHp;
     if (newMax > prevMax) this.wallHp += newMax - prevMax;
-    if (id === 'wall' && lv > 0) this.healWall(newMax * 0.3);
+    if (id === 'wall' && lv > 0) this.healWall(newMax * (STATS.wall.healPct / 100));
     this.wallHp = Math.min(this.wallHp, newMax);
     if (this.stock > this.stats.maxStock) this.stock = this.stats.maxStock;
   }

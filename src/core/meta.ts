@@ -1,6 +1,7 @@
 import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
 import { CARDS, CARD_MAP } from './cards';
+import { STATS } from '../config/cards';
 import { CLEAR_REWARD, DICE_RESEARCH, UPGRADES as U, WAVE_BONUS } from '../config/balance';
 
 export interface MetaUpgrade {
@@ -224,7 +225,7 @@ export function computeStats(base: RunStats, owned: Record<string, number>): Run
     const lv = owned[c.id] ?? 0;
     if (lv > 0 && c.apply) c.apply(s, lv);
   }
-  if (owned.glass) s.wallMaxHp *= 0.6;
+  if (owned.glass) s.wallMaxHp *= 1 - STATS.glass.lifeLossPct / 100;
   if (s.singleDie) s.dicePerThrow = 1;
   s.reloadTime = Math.max(0.18, s.reloadTime);
   return s;

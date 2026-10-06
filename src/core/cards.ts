@@ -1,5 +1,9 @@
 import type { RunStats, SkillId, EvoId } from './stats';
 import { RESEARCH } from '../config/balance';
+import { CARD_SETTINGS, EVOS, SKILLS, STATS as ST } from '../config/cards';
+
+/** tidy number for card text (0.8 / 1.5 / 2) */
+const num = (v: number) => String(Math.round(v * 100) / 100);
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type CardKind = 'stat' | 'skill' | 'evo' | 'util';
@@ -22,41 +26,48 @@ export interface CardDef {
   tags?: string[];
 }
 
-/** Skill tuning shared by sim + descriptions. */
+/** value at a level from a [Lv1..Lv5] table (past the end → last value) */
+const at = (arr: number[], lv: number) => arr[Math.max(0, Math.min(arr.length, lv) - 1)];
+const K = SKILLS;
+
+/** Skill tuning shared by sim + descriptions — the numbers live in config/cards.ts */
 export const SK = {
-  lightningTargets: (lv: number) => 1 + Math.ceil(lv * 0.8),
-  lightningMul: (lv: number) => 0.3 + 0.07 * lv,
-  lightningRange: 6,
-  explosionRadius: (lv: number) => 1.8 + 0.2 * lv,
-  explosionMul: (lv: number) => 0.45 + 0.12 * lv,
-  frostSlow: (lv: number) => Math.min(0.7, 0.25 + 0.07 * lv),
-  frostDur: 2.5,
-  freezeChance: (lv: number) => (lv >= 5 ? 0.2 : 0),
-  fireRadius: (lv: number) => 1.5 + 0.2 * lv,
-  fireDpsMul: (lv: number) => 1.0 + 0.45 * lv,
-  fireDur: 3.2,
-  poisonDpsMul: (lv: number) => 0.4 + 0.12 * lv,
-  poisonMaxStacks: (lv: number) => 2 + lv,
-  poisonDur: 4,
-  splitCount: (lv: number) => 1 + Math.ceil(lv / 2),
-  splitMul: (lv: number) => 0.45 + 0.1 * lv,
-  comboPairMul: (lv: number) => 1.6 + 0.35 * lv,
-  comboTripleMul: (lv: number) => 2.4 + 0.6 * lv,
-  gravityRadius: (lv: number) => 3.2 + 0.35 * lv,
-  gravityMul: (lv: number) => 0.4 + 0.15 * lv,
-  bounceHops: (lv: number) => lv + 1,
-  bounceMul: 0.85,
-  bounceRange: 7,
-  turretInterval: (lv: number) => 4.2 - 0.5 * lv,
-  laserMul: (lv: number) => 2.5 + 0.8 * lv,
-  laserWidth: 0.55,
+  lightningTargets: (lv: number) => at(K.lightning.targets, lv),
+  lightningMul: (lv: number) => at(K.lightning.mul, lv),
+  lightningRange: K.lightning.range,
+  explosionRadius: (lv: number) => at(K.explosion.radius, lv),
+  explosionMul: (lv: number) => at(K.explosion.mul, lv),
+  frostSlow: (lv: number) => at(K.frost.slow, lv),
+  frostVuln: (lv: number) => K.frost.vulnPerLv * lv,
+  frostDur: K.frost.duration,
+  freezeChance: (lv: number) => at(K.frost.freezeChance, lv),
+  freezeTime: K.frost.freezeTime,
+  fireRadius: (lv: number) => at(K.fire.radius, lv),
+  fireDpsMul: (lv: number) => at(K.fire.dpsMul, lv),
+  fireDur: K.fire.duration,
+  poisonDpsMul: (lv: number) => at(K.poison.dpsMul, lv),
+  poisonMaxStacks: (lv: number) => at(K.poison.maxStacks, lv),
+  poisonDur: K.poison.duration,
+  splitCount: (lv: number) => at(K.split.count, lv),
+  splitMul: (lv: number) => at(K.split.mul, lv),
+  comboPairMul: (lv: number) => at(K.combo.pairMul, lv),
+  comboTripleMul: (lv: number) => at(K.combo.tripleMul, lv),
+  gravityRadius: (lv: number) => at(K.gravity.radius, lv),
+  gravityMul: (lv: number) => at(K.gravity.mul, lv),
+  bounceHops: (lv: number) => at(K.bounce.hops, lv),
+  bounceMul: K.bounce.mul,
+  bounceRange: K.bounce.range,
+  turretInterval: (lv: number) => at(K.turret.interval, lv),
+  laserMul: (lv: number) => at(K.turret.mul, lv),
+  laserWidth: K.turret.width,
   /** laser damage grows with the wave so it keeps up with enemy HP */
-  laserWaveGrowth: 0.05,
-  laserSlow: 0.3,
-  laserSlowDur: 2,
-  thornsMul: (lv: number) => 1.5 + 1.5 * lv,
-  thornsRange: (lv: number) => 7 + lv,
+  laserWaveGrowth: K.turret.waveGrowth,
+  laserSlow: K.turret.slow,
+  laserSlowDur: K.turret.slowTime,
+  thornsMul: (lv: number) => at(K.thorns.dpsMul, lv),
+  thornsRange: (lv: number) => at(K.thorns.range, lv),
 };
+
 
 /** enemy shields appear from this threat level on */
 export const SHIELD_THREAT = 3;
@@ -73,117 +84,117 @@ export const CARDS: CardDef[] = [
   // ───────────── STAT CARDS ─────────────
   {
     id: 'power', name: '研がれた角', icon: 'sword', rarity: 'common', kind: 'stat', maxLv: 8,
-    desc: (lv) => `攻撃力 +25%（合計 +${lv * 25}%）`,
-    apply: (s, lv) => { s.atk *= 1 + 0.25 * lv; },
+    desc: (lv) => `攻撃力 +${ST.power.atkPct}%（合計 +${lv * ST.power.atkPct}%）`,
+    apply: (s, lv) => { s.atk *= 1 + (ST.power.atkPct / 100) * lv; },
   },
   {
     id: 'reload', name: '早撃ち', icon: 'timer', rarity: 'common', kind: 'stat', maxLv: 6,
-    desc: (lv) => `ダイス装填速度 +15%（合計 +${lv * 15}%）`,
-    apply: (s, lv) => { s.reloadTime /= 1 + 0.15 * lv; },
+    desc: (lv) => `ダイス装填速度 +${ST.reload.reloadPct}%（合計 +${lv * ST.reload.reloadPct}%）`,
+    apply: (s, lv) => { s.reloadTime /= 1 + (ST.reload.reloadPct / 100) * lv; },
   },
   {
     id: 'stock', name: '大きなポーチ', icon: 'bag', rarity: 'common', kind: 'stat', maxLv: 4,
-    desc: (lv) => `ダイスの最大ストック +1、装填速度 +5%（合計 ストック+${lv}・装填+${lv * 5}%）`,
-    apply: (s, lv) => { s.maxStock += lv; s.reloadTime /= 1 + 0.05 * lv; },
+    desc: (lv) => `ダイスの最大ストック +${ST.stock.stock}、装填速度 +${ST.stock.reloadPct}%（合計 ストック+${lv * ST.stock.stock}・装填+${lv * ST.stock.reloadPct}%）`,
+    apply: (s, lv) => { s.maxStock += ST.stock.stock * lv; s.reloadTime /= 1 + (ST.stock.reloadPct / 100) * lv; },
   },
   {
     id: 'size', name: '巨大化', icon: 'expand', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: (lv) => `ダイスの大きさ +20%・ダメージ +10%（合計 +${lv * 20}%・+${lv * 10}%）`,
-    apply: (s, lv) => { s.size *= 1 + 0.2 * lv; s.atk *= 1 + 0.1 * lv; },
+    desc: (lv) => `ダイスの大きさ +${ST.size.sizePct}%・ダメージ +${ST.size.atkPct}%（合計 +${lv * ST.size.sizePct}%・+${lv * ST.size.atkPct}%）`,
+    apply: (s, lv) => { s.size *= 1 + (ST.size.sizePct / 100) * lv; s.atk *= 1 + (ST.size.atkPct / 100) * lv; },
     tags: ['bowling'],
   },
   {
     id: 'pierce', name: '重量級', icon: 'weight', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: (lv) => `貫通 +1、転がる距離 +25%、転がりダメージ +15%（合計 貫通+${lv}・距離+${lv * 25}%・+${lv * 15}%）。重い敵には残り貫通ぶん大ダメージ`,
-    apply: (s, lv) => { s.pierce += lv; s.rollDist *= 1 + 0.25 * lv; s.rollMul *= 1 + 0.15 * lv; },
+    desc: (lv) => `貫通 +${ST.pierce.pierce}、転がる距離 +${ST.pierce.rollDistPct}%、転がりダメージ +${ST.pierce.rollDmgPct}%（合計 貫通+${lv * ST.pierce.pierce}・距離+${lv * ST.pierce.rollDistPct}%・+${lv * ST.pierce.rollDmgPct}%）。重い敵には残り貫通ぶん大ダメージ`,
+    apply: (s, lv) => { s.pierce += ST.pierce.pierce * lv; s.rollDist *= 1 + (ST.pierce.rollDistPct / 100) * lv; s.rollMul *= 1 + (ST.pierce.rollDmgPct / 100) * lv; },
     tags: ['bowling'],
   },
   {
     id: 'wall', name: 'ライフアップ', icon: 'heart', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: (lv) => `最大ライフ +40%（合計 +${lv * 40}%、取得時に回復）`,
-    apply: (s, lv) => { s.wallMaxHp *= 1 + 0.4 * lv; },
+    desc: (lv) => `最大ライフ +${ST.wall.lifePct}%（合計 +${lv * ST.wall.lifePct}%、取得時に回復）`,
+    apply: (s, lv) => { s.wallMaxHp *= 1 + (ST.wall.lifePct / 100) * lv; },
     tags: ['fort'],
   },
   {
     id: 'regen', name: 'リジェネ', icon: 'plus', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: (lv) => `ライフが毎秒 最大ライフの${(lv * 0.8).toFixed(1)}% 回復`,
-    apply: (s, lv) => { s.regen += 0.008 * lv; },
+    desc: (lv) => `ライフが毎秒 最大ライフの${num(lv * ST.regen.regenPct)}% 回復`,
+    apply: (s, lv) => { s.regen += (ST.regen.regenPct / 100) * lv; },
     tags: ['fort'],
   },
   {
     id: 'armor', name: 'お守り', icon: 'shield', rarity: 'common', kind: 'stat', maxLv: 4,
-    desc: (lv) => `自陣に入られた時のライフ減少 -10%（合計 -${Math.round((1 - Math.pow(0.9, lv)) * 100)}%）`,
-    apply: (s, lv) => { s.armor = 1 - Math.pow(0.9, lv); },
+    desc: (lv) => `自陣に入られた時のライフ減少 -${ST.armor.reducePct}%（合計 -${Math.round((1 - Math.pow(1 - ST.armor.reducePct / 100, lv)) * 100)}%）`,
+    apply: (s, lv) => { s.armor = 1 - Math.pow(1 - ST.armor.reducePct / 100, lv); },
     tags: ['fort'],
   },
   {
     id: 'xp', name: '学習', icon: 'book', rarity: 'common', kind: 'stat', maxLv: 3,
-    desc: (lv) => `獲得経験値 +20%（合計 +${lv * 20}%）`,
-    apply: (s, lv) => { s.xpMul *= 1 + 0.2 * lv; },
+    desc: (lv) => `獲得経験値 +${ST.xp.xpPct}%（合計 +${lv * ST.xp.xpPct}%）`,
+    apply: (s, lv) => { s.xpMul *= 1 + (ST.xp.xpPct / 100) * lv; },
   },
   {
     id: 'greed', name: '強欲', icon: 'coin', rarity: 'common', kind: 'stat', maxLv: 3,
-    desc: (lv) => `獲得コイン +30%（合計 +${lv * 30}%）`,
-    apply: (s, lv) => { s.goldMul *= 1 + 0.3 * lv; },
+    desc: (lv) => `獲得コイン +${ST.greed.goldPct}%（合計 +${lv * ST.greed.goldPct}%）`,
+    apply: (s, lv) => { s.goldMul *= 1 + (ST.greed.goldPct / 100) * lv; },
   },
   {
     id: 'loaded', name: 'イカサマ', icon: 'loaded', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: (lv) => `最低出目 +1（${lv + 1}〜6が出る）`,
-    apply: (s, lv) => { s.minFace = Math.min(5, s.minFace + lv); },
+    desc: (lv) => `最低出目 +${ST.loaded.minFace}（${Math.min(6, 1 + lv * ST.loaded.minFace)}〜6が出る）`,
+    apply: (s, lv) => { s.minFace = Math.min(5, s.minFace + ST.loaded.minFace * lv); },
     tags: ['combo'],
   },
   {
     id: 'multi', name: 'マルチスロー', icon: 'multi', rarity: 'epic', kind: 'stat', maxLv: 2,
-    desc: (lv) => `1回の投擲でダイス +1個（合計 +${lv}個）`,
-    apply: (s, lv) => { s.dicePerThrow += lv; },
+    desc: (lv) => `1回の投擲でダイス +${ST.multi.dice}個（合計 +${lv * ST.multi.dice}個）`,
+    apply: (s, lv) => { s.dicePerThrow += ST.multi.dice * lv; },
     requires: (_o, s) => !s.singleDie,
     tags: ['combo'],
   },
   {
     id: 'six', name: '会心の六', icon: 'crown', rarity: 'rare', kind: 'stat', maxLv: 4,
-    desc: (lv) => `出目6のダメージ ×${(1 + 0.6 * lv).toFixed(1)}`,
-    apply: (s, lv) => { s.sixMul *= 1 + 0.6 * lv; },
+    desc: (lv) => `出目6のダメージ ×${num(1 + (ST.six.sixMulPct / 100) * lv)}`,
+    apply: (s, lv) => { s.sixMul *= 1 + (ST.six.sixMulPct / 100) * lv; },
     tags: ['gamble'],
   },
   {
     id: 'snake', name: '1の逆襲', icon: 'one', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: (lv) => `出目1のダメージが ×${5 + 3 * lv}（イカサマと相性最悪）`,
-    apply: (s, lv) => { s.oneMul = 5 + 3 * lv; },
+    desc: (lv) => `出目1のダメージが ×${ST.snake.base + ST.snake.perLv * lv}（イカサマと相性最悪）`,
+    apply: (s, lv) => { s.oneMul = ST.snake.base + ST.snake.perLv * lv; },
     requires: (o) => !o.loaded,
     tags: ['gamble'],
   },
   {
     id: 'moat', name: 'ぬかるみマス', icon: 'waves', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: (lv) => `自陣から8マス(m)以内の敵の移動速度 -${Math.min(75, lv * 25)}%`,
-    apply: (s, lv) => { s.moatSlow = Math.min(0.75, 0.25 * lv); },
+    desc: (lv) => `自陣から${ST.moat.range}マス(m)以内の敵の移動速度 -${Math.min(ST.moat.maxSlowPct, lv * ST.moat.slowPct)}%`,
+    apply: (s, lv) => { s.moatSlow = Math.min(ST.moat.maxSlowPct, ST.moat.slowPct * lv) / 100; },
     tags: ['fort'],
   },
   {
     id: 'luck', name: '四つ葉', icon: 'clover', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: (lv) => `レアカードが出やすくなる（幸運+${lv * 2}）、コイン +${lv * 10}%`,
-    apply: (s, lv) => { s.luck += 2 * lv; s.goldMul *= 1 + 0.1 * lv; },
+    desc: (lv) => `レアカードが出やすくなる（幸運+${lv * ST.luck.luck}）、コイン +${lv * ST.luck.goldPct}%`,
+    apply: (s, lv) => { s.luck += ST.luck.luck * lv; s.goldMul *= 1 + (ST.luck.goldPct / 100) * lv; },
   },
   {
     id: 'slayer', name: '巨人殺し', icon: 'skull', rarity: 'rare', kind: 'stat', maxLv: 4,
-    desc: (lv) => `ボス・精鋭へのダメージ +25%（合計 +${lv * 25}%）`,
-    apply: (s, lv) => { s.bossDmg *= 1 + 0.25 * lv; },
+    desc: (lv) => `ボス・精鋭へのダメージ +${ST.slayer.dmgPct}%（合計 +${lv * ST.slayer.dmgPct}%）`,
+    apply: (s, lv) => { s.bossDmg *= 1 + (ST.slayer.dmgPct / 100) * lv; },
   },
   {
     id: 'vampire', name: '吸血の刻印', icon: 'drop', rarity: 'epic', kind: 'stat', maxLv: 2,
-    desc: (lv) => `与えたダメージの1.5%ぶんライフを回復（毎秒 最大ライフの${1 + lv}%まで）`,
-    apply: (s, lv) => { s.vampire += 0.015 * lv; s.vampCap = 0.01 + 0.01 * lv; },
+    desc: (lv) => `与えたダメージの${num(ST.vampire.healPct * lv)}%ぶんライフを回復（毎秒 最大ライフの${num(ST.vampire.capBasePct + ST.vampire.capPerLvPct * lv)}%まで）`,
+    apply: (s, lv) => { s.vampire += (ST.vampire.healPct / 100) * lv; s.vampCap = (ST.vampire.capBasePct + ST.vampire.capPerLvPct * lv) / 100; },
     tags: ['fort'],
   },
   {
     id: 'shieldbreak', name: 'シールド砕き', icon: 'hammer', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: (lv) => `敵のシールドへのダメージ +15%（合計 +${lv * 15}%）`,
-    apply: (s, lv) => { s.shieldDmg *= 1 + 0.15 * lv; },
+    desc: (lv) => `敵のシールドへのダメージ +${ST.shieldbreak.dmgPct}%（合計 +${lv * ST.shieldbreak.dmgPct}%）`,
+    apply: (s, lv) => { s.shieldDmg *= 1 + (ST.shieldbreak.dmgPct / 100) * lv; },
     requires: (_o, _s, threat) => threat >= SHIELD_THREAT,
   },
   {
     id: 'glass', name: 'ガラスの大砲', icon: 'glass', rarity: 'epic', kind: 'stat', maxLv: 1,
-    desc: () => '攻撃力 +70%、ただし最大ライフ -40%',
-    apply: (s) => { s.atk *= 1.7; },
+    desc: () => `攻撃力 +${ST.glass.atkPct}%、ただし最大ライフ -${ST.glass.lifeLossPct}%`,
+    apply: (s) => { s.atk *= 1 + ST.glass.atkPct / 100; },
     tags: ['gamble'],
   },
 
@@ -196,7 +207,7 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'frost', name: '氷結ダイス', icon: 'snow', rarity: 'rare', kind: 'skill', maxLv: 5,
-    desc: (lv) => `当たった敵を ${pct(SK.frostSlow(lv))} 減速、減速中は被ダメージ +${lv * 6}%${lv >= 5 ? '、20%で凍結' : ''}`,
+    desc: (lv) => `当たった敵を ${pct(SK.frostSlow(lv))} 減速、減速中は被ダメージ +${pct(SK.frostVuln(lv))}${SK.freezeChance(lv) > 0 ? `、${pct(SK.freezeChance(lv))}で凍結` : ''}`,
     apply: skill('frost'),
     tags: ['element'],
   },
@@ -233,7 +244,7 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'poison', name: '毒ダイス', icon: 'poison', rarity: 'rare', kind: 'skill', maxLv: 5,
-    desc: (lv) => `当たった敵に毒（最大${SK.poisonMaxStacks(lv)}スタック）${lv >= 3 ? '、倒すと周囲に感染' : ''}`,
+    desc: (lv) => `当たった敵に毒（最大${SK.poisonMaxStacks(lv)}スタック）${lv >= SKILLS.poison.spreadFromLv ? `、倒すと周囲${SKILLS.poison.spreadCount}体に感染` : ''}`,
     apply: skill('poison'),
     tags: ['element'],
   },
@@ -257,25 +268,25 @@ export const CARDS: CardDef[] = [
   // ───────────── EVOLUTIONS ─────────────
   {
     id: 'evo_thunder', name: '雷神の裁き', icon: 'bolt', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】雷撃の連鎖数+5・射程+3m、着弾時にも落雷',
+    desc: () => `【進化】雷撃の連鎖数+${EVOS.thunder.extraTargets}・射程+${EVOS.thunder.extraRange}m、着弾時にも落雷`,
     apply: evo('evo_thunder'),
     evo: { skill: 'lightning', partner: 'reload' },
   },
   {
     id: 'evo_meteor', name: 'メテオダイス', icon: 'bomb', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】爆発の範囲+1.5m・威力×2、跡地が燃える',
+    desc: () => `【進化】爆発の範囲+${EVOS.meteor.extraRadius}m・威力×${EVOS.meteor.dmgMul}、跡地が燃える`,
     apply: evo('evo_meteor'),
     evo: { skill: 'explosion', partner: 'size' },
   },
   {
     id: 'evo_zero', name: '絶対零度', icon: 'snow', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】当たった敵を必ず凍結、凍結中の敵は被ダメージ×1.5',
+    desc: () => `【進化】当たった敵を必ず凍結、凍結中の敵は被ダメージ×${EVOS.zero.frozenDmgMul}`,
     apply: evo('evo_zero'),
     evo: { skill: 'frost', partner: 'wall' },
   },
   {
     id: 'evo_mitosis', name: '無限分裂', icon: 'split', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】小ダイスが+1個、さらにもう一度分裂し威力+50%。小ダイスが止まると小さな衝撃波',
+    desc: () => `【進化】小ダイスが+${EVOS.mitosis.extraDice}個、さらにもう一度${EVOS.mitosis.secondSplit}個に分裂し威力×${EVOS.mitosis.dmgMul}。小ダイスが止まると小さな衝撃波`,
     apply: evo('evo_mitosis'),
     evo: { skill: 'split', partner: 'multi' },
   },
@@ -287,36 +298,36 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'evo_blackhole', name: 'ブラックホール', icon: 'orbit', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】重力の範囲×1.6、吸い込んだ敵に継続ダメージ（ボス・大型の敵は吸い込みにくい）',
+    desc: () => `【進化】重力の範囲×${EVOS.blackhole.radiusMul}、吸い込んだ敵に継続ダメージ（ボス・大型の敵は吸い込みにくい）`,
     apply: evo('evo_blackhole'),
     evo: { skill: 'gravity', partner: 'glass' },
   },  {
     id: 'evo_fortress', name: '茨の要塞', icon: 'spikes', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】トゲの罠の範囲+4m・威力×2、罠の中の敵は30%減速',
+    desc: () => `【進化】トゲの罠の範囲+${EVOS.fortress.extraRange}m・威力×${EVOS.fortress.dmgMul}、罠の中の敵は${pct(EVOS.fortress.slow)}減速`,
     apply: evo('evo_fortress'),
     evo: { skill: 'thorns', partner: 'armor' },
   },
   {
     id: 'evo_inferno', name: '煉獄', icon: 'flame', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】炎の範囲×1.5・持続×2・威力×1.5、さらに炎が左右に燃え広がる',
+    desc: () => `【進化】炎の範囲×${EVOS.inferno.radiusMul}・持続×${EVOS.inferno.durationMul}・威力×${EVOS.inferno.dmgMul}${EVOS.inferno.sideFlames ? '、さらに炎が左右に燃え広がる' : ''}`,
     apply: evo('evo_inferno'),
     evo: { skill: 'fire', partner: 'moat' },
   },
   {
     id: 'evo_plague', name: '疫病', icon: 'poison', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】毒の最大スタック+5・威力×1.5、倒すと周囲4体に必ず感染',
+    desc: () => `【進化】毒の最大スタック+${EVOS.plague.extraStacks}・威力×${EVOS.plague.dmgMul}、倒すと周囲${EVOS.plague.spreadCount}体に必ず感染`,
     apply: evo('evo_plague'),
     evo: { skill: 'poison', partner: 'regen' },
   },
   {
     id: 'evo_pinball', name: 'ピンボール', icon: 'bounce', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】跳ねる回数+4・跳ねる距離+3m、跳ねても威力が落ちない',
+    desc: () => `【進化】跳ねる回数+${EVOS.pinball.extraHops}・跳ねる距離+${EVOS.pinball.extraRange}m、跳ねても威力が落ちない`,
     apply: evo('evo_pinball'),
     evo: { skill: 'bounce', partner: 'pierce' },
   },
   {
     id: 'evo_megalaser', name: 'メガレーザー', icon: 'turret', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】レーザーの発射間隔半分・太さ×2・威力×1.5',
+    desc: () => `【進化】レーザーの発射間隔×${EVOS.megalaser.intervalMul}・太さ×${EVOS.megalaser.widthMul}・威力×${EVOS.megalaser.dmgMul}`,
     apply: evo('evo_megalaser'),
     evo: { skill: 'turret', partner: 'stock' },
   },
@@ -333,8 +344,16 @@ export const CARDS: CardDef[] = [
   },
 ];
 
-// research costs / waves come from config/balance.ts
-for (const c of CARDS) if (RESEARCH[c.id]) c.unlock = { ...RESEARCH[c.id] };
+// research costs / waves come from config/balance.ts, rarity / max level from config/cards.ts
+for (const c of CARDS) {
+  if (RESEARCH[c.id]) c.unlock = { ...RESEARCH[c.id] };
+  const cs = CARD_SETTINGS[c.id];
+  if (cs) {
+    c.rarity = cs.rarity;
+    c.maxLv = cs.maxLv;
+  }
+}
+export { EVOS };
 
 export const CARD_MAP: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 

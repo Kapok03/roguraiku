@@ -6,6 +6,7 @@ import {
 import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
 import { buildStageProps } from './props';
 import { SK } from '../core/cards';
+import { EVOS, STATS } from '../config/cards';
 import { THEMES } from '../core/themes';
 import { visualScale } from '../core/enemies';
 import { FloatingText, HpBars, Particles, Transients } from './fx';
@@ -561,7 +562,7 @@ export class World {
     const tl = g.stats.skills.thorns ?? 0;
     this.thorns.visible = tl > 0;
     if (tl) {
-      const r = SK.thornsRange(tl) + (g.stats.evos.evo_fortress ? 4 : 0);
+      const r = SK.thornsRange(tl) + (g.stats.evos.evo_fortress ? EVOS.fortress.extraRange : 0);
       this.thornZone.scale.set(1, r, 1);
       this.thornZone.position.z = -r / 2;
       this.thornEdge.position.z = -r;
@@ -572,8 +573,9 @@ export class World {
     this.moat.visible = moat > 0;
     if (moat > 0) {
       const mud = this.moat.children[0];
-      mud.scale.y = 8;
-      mud.position.z = -4;
+      mud.scale.y = STATS.moat.range;
+      mud.position.z = -STATS.moat.range / 2;
+      this.moatEdge.position.z = -STATS.moat.range;
       this.moatMat.opacity = 0.18 + moat * 0.35;
     }
 
