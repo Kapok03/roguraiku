@@ -757,20 +757,39 @@ class App {
   // ── hold-to-pick: a card is chosen only after pressing it for HOLD_MS, so a throw-tap can't pick by accident
   private hold: { el: HTMLElement; id: string; timer: number; pointer: number; x: number; y: number } | null = null;
   private choiceShownAt = 0;
+  private hintTimer = 0;
+
+  /** long-press actions on the level-up screen */
+  private choiceAct(act: string) {
+    if (act === 'reroll') {
+      if (this.game?.reroll()) {
+        audio.play('click');
+        this.banishMode = false;
+        this.showChoice('cards');
+      } else audio.play('error');
+    } else if (act === 'banish') {
+      this.banishMode = !this.banishMode;
+      audio.play('click');
+      this.showChoice('none');
+    }
+  }
 
   private setupHold() {
     const HOLD_MS = 450;
     this.screens.addEventListener('pointerdown', (e) => {
-      const el = (e.target as HTMLElement).closest('[data-card]') as HTMLElement | null;
-      if (!el || this.mode !== 'choice' || this.hold) return;
+      const el = (e.target as HTMLElement).closest('[data-card],[data-holdact]') as HTMLElement | null;
+      if (!el || this.mode !== 'choice' || this.hold || (el as HTMLButtonElement).disabled) return;
       if (performance.now() - this.choiceShownAt < 250) return;
       audio.init();
       el.classList.add('holding');
-      const id = el.dataset.card!;
+      const id = el.dataset.card ?? '';
+      const act = el.dataset.holdact;
       const timer = window.setTimeout(() => {
         this.hold = null;
         el.classList.remove('holding');
-        this.pickCard(id);
+        // cards and the リロール / 除外 buttons all need a long press, so a stray throw-tap can't trigger them
+        if (act) this.choiceAct(act);
+        else this.pickCard(id);
       }, HOLD_MS);
       this.hold = { el, id, timer, pointer: e.pointerId, x: e.clientX, y: e.clientY };
     });
@@ -792,6 +811,12 @@ class App {
         el.classList.remove('nudge');
         void el.offsetWidth;
         el.classList.add('nudge');
+      }
+      // keep the hint loud for a moment so it can't be missed
+      if (hint) {
+        hint.classList.add('loud');
+        clearTimeout(this.hintTimer);
+        this.hintTimer = window.setTimeout(() => hint.classList.remove('loud'), 1600);
       }
       audio.play('click');
     };

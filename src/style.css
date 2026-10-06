@@ -896,3 +896,15 @@ button {
 .coin-edit { cursor: pointer; border: 1px dashed #ffd166 !important; font: inherit; color: inherit; }
 .coin-edit em { font-style: normal; font-size: 10px; font-weight: 900; color: #2b1600; background: #ffd166; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
 .coin-quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0 4px; }
+
+/* リロール / 除外: hold to use, like the cards */
+.hold-btn { position: relative; overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.hold-btn::after { content: ''; position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: linear-gradient(90deg, #f4a100, #c0392b); }
+.hold-btn.holding { transform: scale(0.96); }
+.hold-btn.holding::after { width: 100%; transition: width 0.45s linear; }
+.hold-btn.nudge { animation: cardnudge 0.4s; }
+/* a plain tap: the hint stays big and bright for a moment */
+.hold-hint { transition: background 0.2s, padding 0.2s; border-radius: 999px; }
+.hold-hint.loud { font-size: 15px; color: #2b1600; background: linear-gradient(180deg, #ffe08a, #ffb703); padding: 6px 14px; margin: 6px auto 2px; width: fit-content; box-shadow: 0 0 18px rgba(255, 183, 3, 0.7); }
+.hold-hint.loud.nudge { animation: nudgeloud 0.7s ease-out; }
+@keyframes nudgeloud { 0% { transform: scale(1); } 25% { transform: scale(1.18); } 50% { transform: scale(1.04); } 75% { transform: scale(1.12); } 100% { transform: scale(1); } }
