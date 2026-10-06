@@ -1,11 +1,12 @@
 import { Rng } from './rng';
 import {
-  ENEMIES, STAGE_BOSSES, mixedBossPool, shieldFrac, type MissileKind, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatWaveDmg, threatWaveHp, threatGold,
+  ENEMIES, STAGE_BOSSES, mixedBossPool, shieldFrac, stageHpMul, type MissileKind, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatWaveDmg, threatWaveHp, threatGold,
   type BossAI, type EnemyDef, type EnemyKind,
 } from './enemies';
 import { THEMES, themeIndex } from './themes';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, type CardDef } from './cards';
 import { EVOS, SKILLS, STATS } from '../config/cards';
+import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
 import type { RunStats } from './stats';
 
@@ -403,7 +404,7 @@ export class Game {
     }
     if (boss) q.push({ t: 1.5, kind: boss, x: 0 });
     // elites: tough, glowing, drop a treasure chest
-    else if (w >= 6 && this.rng.chance(0.12 + w * 0.006)) {
+    else if (w >= ELITE.fromWave && this.rng.chance(ELITE.chance + w * ELITE.chancePerWave)) {
       const kinds = pool.filter((d) => d.kind !== 'archer').map((d) => d.kind);
       q.push({ t: this.rng.range(dur * 0.3, dur * 0.8), kind: this.rng.pick(kinds), x: this.rng.range(-5, 5), elite: true });
     }
@@ -432,7 +433,7 @@ export class Game {
   private spawnEnemy(kind: EnemyKind, x: number, z = SPAWN_Z - this.rng.range(0, 3), minion = false): Enemy {
     const def = ENEMIES[kind];
     const w = this.wave;
-    const hp = def.hp * hpScale(w) * threatHp(this.threat) * threatWaveHp(this.threat, w) * (THEMES[this.theme].hpMul ?? 1);
+    const hp = def.hp * hpScale(w) * threatHp(this.threat) * threatWaveHp(this.threat, w) * stageHpMul(this.theme);
     const e: Enemy = {
       id: this.nextId++,
       kind,
@@ -486,11 +487,11 @@ export class Game {
 
   private makeElite(e: Enemy) {
     e.elite = true;
-    e.maxHp = e.hp = e.hp * 7;
+    e.maxHp = e.hp = e.hp * ELITE.hpMul;
     this.setBarrier(e);
-    e.radius *= 1.3;
-    e.speed *= 0.85;
-    e.dps *= 2;
+    e.radius *= ELITE.sizeMul;
+    e.speed *= ELITE.speedMul;
+    e.dps *= ELITE.dmgMul;
     this.emit({ t: 'elite', id: e.id });
   }
 
@@ -671,8 +672,8 @@ export class Game {
     this.kills++;
     const s = this.stats;
     const w = this.wave;
-    const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat) * (e.elite ? 3 : 1);
-    const xp = e.fragment ? 0 : e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul * (e.elite ? 3 : 1);
+    const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat) * (e.elite ? ELITE.rewardMul : 1);
+    const xp = e.fragment ? 0 : e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul * (e.elite ? ELITE.rewardMul : 1);
     if (e.elite) this.pendingChests++;
     this.gold += gold;
     this.gainXp(xp);

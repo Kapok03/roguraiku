@@ -2,6 +2,7 @@ import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
 import { CARDS, CARD_MAP } from './cards';
 import { STATS } from '../config/cards';
+import { DICE_TEXT, UPGRADE_TEXT, fillText } from '../config/texts';
 import { CLEAR_REWARD, DICE_RESEARCH, UPGRADES as U, WAVE_BONUS } from '../config/balance';
 
 export interface MetaUpgrade {
@@ -11,6 +12,8 @@ export interface MetaUpgrade {
   maxLv: number;
   baseCost: number;
   growth: number;
+  /** explicit price list (price of Lv0→1, Lv1→2, …); used instead of the formula while it lasts */
+  costs?: number[];
   /** text for the effect at total level lv */
   effect: (lv: number) => string;
   apply: (s: RunStats, lv: number) => void;
@@ -22,45 +25,61 @@ export interface MetaUpgrade {
 
 /** number shown on the upgrade screen (keeps 0.15 etc. readable) */
 const n = (v: number) => String(Math.round(v * 100) / 100);
+/** base value for upgrades whose text shows a total (参謀: 3 cards, 魔導回路: 4 slots) */
+const TOTAL_BASE: Record<string, number> = { m_choice: 3, m_slot: 4 };
 
-/** effect text + how it changes the run stats; costs / levels / per-level values live in config/balance.ts */
-const EFFECTS: Record<string, Pick<MetaUpgrade, 'name' | 'icon' | 'group' | 'effect' | 'apply'>> = {
-  m_atk: { name: '投擲訓練', icon: 'sword', group: 'attack', effect: (lv) => `攻撃力 +${n(lv * U.m_atk.perLv)}%`, apply: (s, lv) => { s.atk *= 1 + (U.m_atk.perLv / 100) * lv; } },
-  m_reload: { name: '装填機構', icon: 'timer', group: 'attack', effect: (lv) => `装填速度 +${n(lv * U.m_reload.perLv)}%`, apply: (s, lv) => { s.reloadTime /= 1 + (U.m_reload.perLv / 100) * lv; } },
-  m_stock: { name: 'ダイス袋', icon: 'bag', group: 'attack', effect: (lv) => `最大ストック +${n(lv * U.m_stock.perLv)}`, apply: (s, lv) => { s.maxStock += U.m_stock.perLv * lv; } },
-  m_crit: { name: '六の目修行', icon: 'crown', group: 'attack', effect: (lv) => `出目6のダメージ +${n(lv * U.m_crit.perLv)}%`, apply: (s, lv) => { s.sixMul *= 1 + (U.m_crit.perLv / 100) * lv; } },
-  m_size: { name: '大型ダイス', icon: 'expand', group: 'attack', effect: (lv) => `ダイスの大きさ +${n(lv * U.m_size.perLv)}%`, apply: (s, lv) => { s.size *= 1 + (U.m_size.perLv / 100) * lv; } },
-  m_multi: { name: '二刀流の極意', icon: 'multi', group: 'attack', effect: (lv) => (lv ? '最初から1投で2個' : '最初から1投で2個投げる（巨大サイコロには無効）'), apply: (s, lv) => { s.dicePerThrow += U.m_multi.perLv * lv; } },
-  m_shield: { name: '盾砕きの技', icon: 'hammer', group: 'attack', effect: (lv) => `敵のシールドへのダメージ +${n(lv * U.m_shield.perLv)}%`, apply: (s, lv) => { s.shieldDmg *= 1 + (U.m_shield.perLv / 100) * lv; } },
-  m_hp: { name: 'ライフ上限', icon: 'heart', group: 'defense', effect: (lv) => `最大ライフ +${n(lv * U.m_hp.perLv)}%`, apply: (s, lv) => { s.wallMaxHp *= 1 + (U.m_hp.perLv / 100) * lv; } },
-  m_regen: { name: '回復の加護', icon: 'plus', group: 'defense', effect: (lv) => `毎秒 最大ライフの${n(lv * U.m_regen.perLv)}%回復`, apply: (s, lv) => { s.regen += (U.m_regen.perLv / 100) * lv; } },
-  m_armor: { name: '守りの心得', icon: 'shield', group: 'defense', effect: (lv) => `ライフ減少 -${n(lv * U.m_armor.perLv)}%`, apply: (s, lv) => { s.armor = 1 - (1 - s.armor) * (1 - (U.m_armor.perLv / 100) * lv); } },
-  m_revive: { name: '不屈の魂', icon: 'heart', group: 'defense', effect: (lv) => (lv ? `ライフが0になっても1ランに${lv * U.m_revive.perLv}回 全回復して復活` : 'ライフが0になっても1回だけ全回復して復活する'), apply: (s, lv) => { s.revives += U.m_revive.perLv * lv; } },
-  m_gold: { name: '徴税官', icon: 'coin', group: 'economy', effect: (lv) => `獲得コイン +${n(lv * U.m_gold.perLv)}%`, apply: (s, lv) => { s.goldMul *= 1 + (U.m_gold.perLv / 100) * lv; } },
-  m_xp: { name: '戦術書庫', icon: 'book', group: 'economy', effect: (lv) => `獲得経験値 +${n(lv * U.m_xp.perLv)}%`, apply: (s, lv) => { s.xpMul *= 1 + (U.m_xp.perLv / 100) * lv; } },
-  m_luck: { name: '幸運のお守り', icon: 'clover', group: 'economy', effect: (lv) => `幸運 +${n(lv * U.m_luck.perLv)}（レアカード出現率UP）`, apply: (s, lv) => { s.luck += U.m_luck.perLv * lv; } },
-  m_reroll: { name: '作戦会議', icon: 'reroll', group: 'tactics', effect: (lv) => `リロール ${n(lv * U.m_reroll.perLv)}回/ラン`, apply: (s, lv) => { s.rerolls += U.m_reroll.perLv * lv; } },
-  m_banish: { name: '禁書指定', icon: 'ban', group: 'tactics', effect: (lv) => `除外 ${n(lv * U.m_banish.perLv)}回/ラン（そのカードは二度と出ない）`, apply: (s, lv) => { s.banishes += U.m_banish.perLv * lv; } },
-  m_choice: { name: '参謀', icon: 'cards', group: 'tactics', effect: (lv) => (lv ? `カード選択肢 ${3 + lv * U.m_choice.perLv}枚` : 'カード選択肢を増やす'), apply: (s, lv) => { s.choices += U.m_choice.perLv * lv; } },
-  m_slot: { name: '魔導回路', icon: 'chip', group: 'tactics', effect: (lv) => `スキル枠 ${4 + lv * U.m_slot.perLv}`, apply: (s, lv) => { s.skillSlots += U.m_slot.perLv * lv; } },
-  m_auto: { name: '自動装填手', icon: 'auto', group: 'tactics', effect: (lv) => (lv ? 'ストック満タン時に自動投擲' : 'ストック満タン時に自動で投擲'), apply: (s, lv) => { s.autoThrow = lv > 0; } },
-  m_start: { name: '先行投資', icon: 'star', group: 'tactics', effect: (lv) => `開始時に ${n(lv * U.m_start.perLv)}回 レベルアップ`, apply: () => {} },
-  m_pick: { name: '英雄の選択', icon: 'trophy', group: 'tactics', effect: (lv) => (lv ? 'ゲーム開始時に全スキルから1つ選べる' : 'ゲーム開始時に全スキルから好きなものを1つ選んで始められる'), apply: (s, lv) => { s.startPick = lv > 0; } },
+/** effect text from config/texts.ts with the level's numbers filled in */
+function upgradeEffect(id: string, lv: number): string {
+  const t = UPGRADE_TEXT[id];
+  if (!t) return '';
+  if (lv === 0 && t.before) return t.before;
+  const v = lv * U[id].perLv;
+  return fillText(t.effect, { v: n(v), total: n((TOTAL_BASE[id] ?? 0) + v) });
+}
+
+/** how each upgrade changes the run stats; costs / levels / per-level values live in config/balance.ts, texts in config/texts.ts */
+const APPLY: Record<string, Pick<MetaUpgrade, 'icon' | 'group' | 'apply'>> = {
+  m_atk: { icon: 'sword', group: 'attack', apply: (s, lv) => { s.atk *= 1 + (U.m_atk.perLv / 100) * lv; } },
+  m_reload: { icon: 'timer', group: 'attack', apply: (s, lv) => { s.reloadTime /= 1 + (U.m_reload.perLv / 100) * lv; } },
+  m_stock: { icon: 'bag', group: 'attack', apply: (s, lv) => { s.maxStock += U.m_stock.perLv * lv; } },
+  m_crit: { icon: 'crown', group: 'attack', apply: (s, lv) => { s.sixMul *= 1 + (U.m_crit.perLv / 100) * lv; } },
+  m_size: { icon: 'expand', group: 'attack', apply: (s, lv) => { s.size *= 1 + (U.m_size.perLv / 100) * lv; } },
+  m_multi: { icon: 'multi', group: 'attack', apply: (s, lv) => { s.dicePerThrow += U.m_multi.perLv * lv; } },
+  m_shield: { icon: 'hammer', group: 'attack', apply: (s, lv) => { s.shieldDmg *= 1 + (U.m_shield.perLv / 100) * lv; } },
+  m_hp: { icon: 'heart', group: 'defense', apply: (s, lv) => { s.wallMaxHp *= 1 + (U.m_hp.perLv / 100) * lv; } },
+  m_regen: { icon: 'plus', group: 'defense', apply: (s, lv) => { s.regen += (U.m_regen.perLv / 100) * lv; } },
+  m_armor: { icon: 'shield', group: 'defense', apply: (s, lv) => { s.armor = 1 - (1 - s.armor) * (1 - (U.m_armor.perLv / 100) * lv); } },
+  m_revive: { icon: 'heart', group: 'defense', apply: (s, lv) => { s.revives += U.m_revive.perLv * lv; } },
+  m_gold: { icon: 'coin', group: 'economy', apply: (s, lv) => { s.goldMul *= 1 + (U.m_gold.perLv / 100) * lv; } },
+  m_xp: { icon: 'book', group: 'economy', apply: (s, lv) => { s.xpMul *= 1 + (U.m_xp.perLv / 100) * lv; } },
+  m_luck: { icon: 'clover', group: 'economy', apply: (s, lv) => { s.luck += U.m_luck.perLv * lv; } },
+  m_reroll: { icon: 'reroll', group: 'tactics', apply: (s, lv) => { s.rerolls += U.m_reroll.perLv * lv; } },
+  m_banish: { icon: 'ban', group: 'tactics', apply: (s, lv) => { s.banishes += U.m_banish.perLv * lv; } },
+  m_choice: { icon: 'cards', group: 'tactics', apply: (s, lv) => { s.choices += U.m_choice.perLv * lv; } },
+  m_slot: { icon: 'chip', group: 'tactics', apply: (s, lv) => { s.skillSlots += U.m_slot.perLv * lv; } },
+  m_auto: { icon: 'auto', group: 'tactics', apply: (s, lv) => { s.autoThrow = lv > 0; } },
+  m_start: { icon: 'star', group: 'tactics', apply: () => {} },
+  m_pick: { icon: 'trophy', group: 'tactics', apply: (s, lv) => { s.startPick = lv > 0; } },
 };
 
 export const META_UPGRADES: MetaUpgrade[] = Object.entries(U).map(([id, c]) => ({
   id,
+  name: UPGRADE_TEXT[id]?.name ?? id,
   maxLv: c.maxLv,
   baseCost: c.baseCost,
   growth: c.growth,
+  costs: c.costs,
   reqWave: c.reqWave,
   reqClear: c.reqClear,
-  ...EFFECTS[id],
+  effect: (lv: number) => upgradeEffect(id, lv),
+  ...APPLY[id],
 }));
 
 export const META_MAP: Record<string, MetaUpgrade> = Object.fromEntries(META_UPGRADES.map((m) => [m.id, m]));
 
+/** price of the next level: the explicit list if one is set (and long enough), otherwise baseCost × growth ^ lv */
 export function metaCost(m: MetaUpgrade, lv: number): number {
+  if (m.costs && lv < m.costs.length) return m.costs[lv];
   return Math.round(m.baseCost * Math.pow(m.growth, lv));
 }
 
@@ -99,7 +118,10 @@ export const DICE_TYPES: DiceType[] = [
   },
 ];
 
-for (const d of DICE_TYPES) if (DICE_RESEARCH[d.id]) d.unlock = { ...DICE_RESEARCH[d.id] };
+for (const d of DICE_TYPES) {
+  if (DICE_RESEARCH[d.id]) d.unlock = { ...DICE_RESEARCH[d.id] };
+  if (DICE_TEXT[d.id]) Object.assign(d, DICE_TEXT[d.id]);
+}
 
 export const DICE_MAP: Record<string, DiceType> = Object.fromEntries(DICE_TYPES.map((d) => [d.id, d]));
 

@@ -4,8 +4,12 @@
  * ═════════════════════════════════════════════════════════════════
  *
  * ■ 永久強化（タイトル画面の「強化」タブ）
- *   必要コイン = baseCost × growth ^ (今のレベル)
+ *   必要コインの決め方は2通り（好きな方を使う）：
+ *   ① 式：必要コイン = baseCost × growth ^ (今のレベル)
  *     例) baseCost 12・growth 1.1 → Lv0→1: 12, Lv10→11: 31, Lv50→51: 1,409, Lv100→101: 165,654
+ *   ② 一つずつ指定：costs: [Lv0→1の値段, Lv1→2の値段, ...] を書くと、その値段がそのまま使われる。
+ *      リストが最大レベルより短い場合、足りない分は①の式で計算される。
+ *      例) m_stock: { maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1, costs: [100, 500, 3000] }
  *   maxLv  : 最大レベル
  *   perLv  : 1レベルあたりの効果（下のコメントの単位。攻撃力なら「+5%」）
  *   reqWave: そのウェーブをクリアすると購入可能になる（無ければ最初から）
@@ -22,6 +26,8 @@ export interface UpgradeCfg {
   maxLv: number;
   baseCost: number;
   growth: number;
+  /** 一つずつ指定する値段（あればこちらが優先） */
+  costs?: number[];
   perLv: number;
   reqWave?: number;
   reqClear?: number;
@@ -30,7 +36,7 @@ export interface UpgradeCfg {
 export const UPGRADES: Record<string, UpgradeCfg> = {
   m_atk: { maxLv: 200, baseCost: 12, growth: 1.1, perLv: 5 }, // 投擲訓練：攻撃力 +%
   m_reload: { maxLv: 20, baseCost: 30, growth: 1.2, perLv: 4 }, // 装填機構：装填速度 +%
-  m_stock: { maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1 }, // ダイス袋：最大ストック +
+  m_stock: { maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1, costs: [100, 260, 680] }, // ダイス袋：最大ストック +
   m_crit: { maxLv: 15, baseCost: 50, growth: 1.22, perLv: 10, reqWave: 5 }, // 六の目修行：出目6のダメージ +%
   m_size: { maxLv: 5, baseCost: 60, growth: 1.25, perLv: 4, reqWave: 6 }, // 大型ダイス：ダイスの大きさ +%
   m_multi: { maxLv: 1, baseCost: 3000, growth: 1, perLv: 1, reqWave: 15 }, // 二刀流の極意：1投の個数 +

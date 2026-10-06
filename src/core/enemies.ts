@@ -1,3 +1,4 @@
+import { ENEMY_STATS, THREATS, WAVE } from '../config/enemies';
 export type EnemyKind =
   | 'grunt'
   | 'runner'
@@ -419,6 +420,22 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
 };
 
+// stats, names and descriptions come from config/enemies.ts
+for (const [kind, c] of Object.entries(ENEMY_STATS)) {
+  const def = ENEMIES[kind as EnemyKind];
+  if (!def) continue;
+  const { ai, split, ...rest } = c;
+  Object.assign(def, rest);
+  if (ai && def.ai) {
+    if (ai.summon !== undefined) def.ai.n = ai.summon;
+    if (ai.every !== undefined) def.ai.every = ai.every;
+    if (ai.shootEvery !== undefined) def.ai.shootEvery = ai.shootEvery;
+    if (ai.landAt !== undefined) def.ai.landAt = ai.landAt;
+    if (ai.enrageAt !== undefined) def.ai.enrageAt = ai.enrageAt;
+  }
+  if (split && def.splitInto) Object.assign(def.splitInto, split);
+}
+
 /** W10 / W20 bosses for each stage (W30 is always the demon lord); null = mixed stage (bosses picked at random) */
 export const STAGE_BOSSES: ([EnemyKind, EnemyKind] | null)[] = [
   ['boss_ogre', 'boss_dragon'],
@@ -443,59 +460,54 @@ export const BOSS_WAVES = [10, 20, 30];
 
 export const FINAL_WAVE = 30;
 
+/** the last stage (危険度10) */
+export const MAX_THREAT = 10;
+/** per-threat row of config/enemies.ts (endless and anything past the table use the last row) */
+const TR = (threat: number) => THREATS[Math.max(0, Math.min(THREATS.length - 1, Math.round(threat)))];
+
 /** Enemy HP multiplier by wave (before threat level). */
 export function hpScale(wave: number): number {
   const w = wave - 1;
-  return Math.pow(1.165, w) * (1 + 0.03 * w) * (1 + 0.08 * Math.max(0, wave - 12));
+  return Math.pow(WAVE.hpGrowth, w) * (1 + WAVE.hpLinear * w) * (1 + WAVE.lateHp * Math.max(0, wave - WAVE.lateFrom));
 }
 
 export function dmgScale(wave: number): number {
-  return 1 + 0.07 * (wave - 1);
+  return 1 + WAVE.dmgPerWave * (wave - 1);
 }
 
 export function speedScale(wave: number): number {
-  return 1 + Math.min(0.3, 0.01 * (wave - 1));
+  return 1 + Math.min(0.3, WAVE.speedPerWave * (wave - 1));
 }
 
 export function waveEnemyCount(wave: number): number {
-  return Math.floor(8 + 2.0 * wave + 0.03 * wave * wave);
+  return Math.floor(WAVE.countBase + WAVE.countPerWave * wave + WAVE.countQuad * wave * wave);
 }
 
-/** threat (difficulty after first clear) multipliers */
+/** threat (difficulty after first clear) multipliers — see THREATS in config/enemies.ts */
 export function threatHp(threat: number): number {
-  // 危険度4-5 are eased a little (they used to be a wall before the endless unlock)
-  // 危険度4-5 (wall before the endless unlock) and 8-10 (upgrades get slow there) are eased
-  const ease = ({ 4: 0.9, 5: 0.88, 8: 0.92, 9: 0.78, 10: 0.82 } as Record<number, number>)[threat] ?? 1;
-  return (1 + 1.1 * threat + 0.3 * threat * threat) * ease;
-}
-
-/**
- * From 危険度1 on enemies also get tougher with every wave.
- * The growth eases off for 危険度4-5 and picks up again on the 6-10 stages.
- */
-export function threatGrowth(threat: number): number {
-  const t = Math.min(threat, MAX_THREAT);
-  return Math.min(t, 3) + 0.6 * Math.max(0, Math.min(t, 5) - 3) + 0.8 * Math.max(0, t - 5);
+  return TR(threat).hp;
 }
 export function threatWaveHp(threat: number, wave: number): number {
-  return Math.pow(1 + 0.008 * threatGrowth(threat), wave - 1);
+  return Math.pow(1 + TR(threat).hpPerWave / 100, wave - 1);
 }
 export function threatWaveDmg(threat: number, wave: number): number {
-  return 1 + 0.012 * threatGrowth(threat) * (wave - 1);
+  return 1 + (TR(threat).dmgPerWave / 100) * (wave - 1);
 }
-/** 危険度3+: shield size as a fraction of max HP (10% at 3 → 31% at 10) */
+/** shield size as a fraction of max HP (0 = no shields on this threat) */
 export function shieldFrac(threat: number): number {
-  return threat < 3 ? 0 : 0.1 + 0.03 * (Math.min(threat, MAX_THREAT) - 3);
+  return TR(threat).shield / 100;
 }
-/** the last stage (危険度10) */
-export const MAX_THREAT = 10;
 export function threatGold(threat: number): number {
-  return 1 + 0.35 * threat + 0.04 * threat * threat;
+  return TR(threat).gold;
+}
+/** extra HP of the stage played on this threat */
+export function stageHpMul(threat: number): number {
+  return TR(threat).stageHp;
 }
 
 /** coins per kill multiplier by wave */
 export function goldScale(wave: number): number {
-  return 0.34 * (1 + 0.06 * (wave - 1));
+  return WAVE.goldBase * (1 + WAVE.goldPerWave * (wave - 1));
 }
 
 /** visual scale used by the renderer (also defines the hit volume) */

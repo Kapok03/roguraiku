@@ -20,8 +20,6 @@ export interface StageTheme {
   portal: number;
   /** how much the classic enemies still appear (1 = as usual) */
   baseWeight: number;
-  /** extra enemy HP on this stage (tuned with tools/stages.ts) */
-  hpMul?: number;
   /** mixes the enemies of earlier stages (魔界 / 混沌) */
   mix?: boolean;
 }
@@ -49,27 +47,27 @@ export const THEMES: StageTheme[] = [
   },
   {
     name: '魔界の盤', tileA: '#3d2f55', tileB: '#1c1530', border: '#10002b', accent: '#ff006e', inner: '#2a1f3d',
-    nest: '#ff006e', home: '#c77dff', homeAccent: '#ff006e', bg: 0x07020f, table: 0x8a6fb0, portal: 0xff006e, baseWeight: 0.6, hpMul: 1.3, mix: true,
+    nest: '#ff006e', home: '#c77dff', homeAccent: '#ff006e', bg: 0x07020f, table: 0x8a6fb0, portal: 0xff006e, baseWeight: 0.6, mix: true,
   },
   {
     name: '天空の盤', tileA: '#ffffff', tileB: '#bde0fe', border: '#3a5a8c', accent: '#ffd166', inner: '#e3f2fd',
-    nest: '#5e60ce', home: '#ffe066', homeAccent: '#fcbf49', bg: 0x10223d, table: 0xdcefff, portal: 0xffd166, baseWeight: 0.5, hpMul: 1.2,
+    nest: '#5e60ce', home: '#ffe066', homeAccent: '#fcbf49', bg: 0x10223d, table: 0xdcefff, portal: 0xffd166, baseWeight: 0.5,
   },
   {
     name: '深海の盤', tileA: '#7fc8f8', tileB: '#2a6f97', border: '#0b2545', accent: '#00f5d4', inner: '#5aa9e6',
-    nest: '#012a4a', home: '#72efdd', homeAccent: '#00b4d8', bg: 0x02121f, table: 0x7fb7d6, portal: 0x00f5d4, baseWeight: 0.45, hpMul: 1.4,
+    nest: '#012a4a', home: '#72efdd', homeAccent: '#00b4d8', bg: 0x02121f, table: 0x7fb7d6, portal: 0x00f5d4, baseWeight: 0.45,
   },
   {
     name: '機械の盤', tileA: '#e9dcc9', tileB: '#8d99ae', border: '#5c4033', accent: '#e0a458', inner: '#c9bba8',
-    nest: '#3d405b', home: '#f2cc8f', homeAccent: '#e07a5f', bg: 0x14110e, table: 0xd4b483, portal: 0xffb703, baseWeight: 0.5, hpMul: 1.3,
+    nest: '#3d405b', home: '#f2cc8f', homeAccent: '#e07a5f', bg: 0x14110e, table: 0xd4b483, portal: 0xffb703, baseWeight: 0.5,
   },
   {
     name: '毒沼の盤', tileA: '#b5c99a', tileB: '#587d44', border: '#283618', accent: '#9ef01a', inner: '#8fa676',
-    nest: '#38b000', home: '#ccff33', homeAccent: '#70e000', bg: 0x0a1406, table: 0x8ba870, portal: 0x9ef01a, baseWeight: 0.45, hpMul: 1.45,
+    nest: '#38b000', home: '#ccff33', homeAccent: '#70e000', bg: 0x0a1406, table: 0x8ba870, portal: 0x9ef01a, baseWeight: 0.45,
   },
   {
     name: '混沌の盤', tileA: '#3a3a6a', tileB: '#141428', border: '#05050f', accent: '#f72585', inner: '#24244a',
-    nest: '#7209b7', home: '#4cc9f0', homeAccent: '#f72585', bg: 0x030010, table: 0x5a4fcf, portal: 0xf72585, baseWeight: 0.45, hpMul: 1.25, mix: true,
+    nest: '#7209b7', home: '#4cc9f0', homeAccent: '#f72585', bg: 0x030010, table: 0x5a4fcf, portal: 0xf72585, baseWeight: 0.45, mix: true,
   },
 ];
 
