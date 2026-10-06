@@ -11,7 +11,7 @@
     "sim": "tsx tools/balance.ts",
     "sim:meta": "tsx tools/metaProgression.ts",
     "sim:cards": "tsx tools/cards.ts",
-    "test": "tsx tools/smoke.ts"
+    "test": "tsx tools/smoke.ts && tsx tools/verifySkills.ts"
   },
   "dependencies": {
     "three": "^0.186.1"
