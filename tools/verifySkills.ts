@@ -620,5 +620,130 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check(`ブラックホール: 範囲×${EVOS.blackhole.radiusMul}・圧縮ダメージ×${EVOS.blackhole.dmgMul}`, near(z.r, SK.gravityRadius(5) * EVOS.blackhole.radiusMul) && near(z.burst, (z.burst / EVOS.blackhole.dmgMul) * EVOS.blackhole.dmgMul) && 1e9 - e2.hp > want, `burst-only plain ${(1e9 - e1.hp).toFixed(0)} → bh total ${(1e9 - e2.hp).toFixed(0)} (>${want.toFixed(0)})`);
 }
 
+// ── 呪い / 死の宣告 ──
+{
+  const g = setup({ curse: 3 });
+  const e = dummy(g, 'grunt', 0, -20);
+  g.onDieHit(e);
+  g.damage(e, 100, 'lightning');
+  const d = (g.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
+  check(`呪い Lv3: ${SK.curseTime(3)}秒間 被ダメ+${Math.round(SK.curseVuln(3) * 100)}%`, near(e.curseT, SK.curseTime(3)) && near(d, 100 * (1 + SK.curseVuln(3)) * g.stats.skillDmg), `dmg ${d.toFixed(1)}`);
+  run(g, SK.curseTime(3) + 0.2);
+  check('呪い: 時間が過ぎると解ける', e.curseT <= 0);
+  const g2 = setup({ curse: 5, slayer: 1, evo_doom: 1 });
+  const boss = dummy(g2, 'boss_ogre', 0, -25);
+  g2.onDieHit(boss);
+  check(`死の宣告: ボスへの呪い×${EVOS.doom.bigMul}・時間+${EVOS.doom.extraTime}秒`, near(boss.curseMul, 1 + SK.curseVuln(5) * EVOS.doom.bigMul) && near(boss.curseT, SK.curseTime(5) + EVOS.doom.extraTime));
+}
+// ── 台風 / 大嵐 ──
+for (const st of [false, true]) {
+  const g = setup(st ? { typhoon: 5, farshot: 1, evo_storm: 1 } : { typhoon: 3 });
+  const e = dummy(g, 'grunt', 0, -18);
+  const z0 = e.z;
+  settleAt(g, 0, -17);
+  const z = g.zones.find((q: any) => q.kind === 'typhoon');
+  const lv = st ? 5 : 3;
+  const wantR = SK.typhoonRadius(lv) * (st ? EVOS.storm.radiusMul : 1);
+  run(g, 0.3);
+  check(`台風 Lv${lv}${st ? '+大嵐' : ''}: 半径${wantR.toFixed(1)}m・敵を押し戻して削る・奥へ進む`, near(z.r, wantR) && e.z < z0 - 0.2 && e.hp < 1e9 && z.z < -17, `pushed ${(z0 - e.z).toFixed(2)}m, zone z ${z.z.toFixed(1)}`);
+}
+// ── 誘爆 / 連鎖爆破 ──
+{
+  const g = setup({ chain: 3 });
+  const a = dummy(g, 'grunt', 0, -20, 50);
+  const b = dummy(g, 'grunt', 1, -20);
+  g.damage(a, 1000, 'impact');
+  const want = 50 * SK.chainPct(3) * g.stats.skillDmg;
+  check(`誘爆 Lv3: ダイスで倒すと最大HPの${Math.round(SK.chainPct(3) * 100)}%で爆発`, near(1e9 - b.hp, want), `${(1e9 - b.hp).toFixed(1)} / ${want.toFixed(1)}`);
+  const c = dummy(g, 'grunt', 5, -30, 50);
+  const dd = dummy(g, 'grunt', 5.5, -30);
+  g.damage(c, 1000, 'lightning');
+  check('誘爆: ダイス以外で倒した敵は爆発しない', dd.hp === 1e9);
+  // chain of blasts
+  const h = setup({ chain: 5, amplify: 1, evo_chainblast: 1 });
+  const row = [0, 1, 2, 3, 4, 5].map((i) => {
+    const e = dummy(h, 'grunt', -5 + i * 2, -20, 100);
+    e.hp = 1;
+    return e;
+  });
+  const last = dummy(h, 'grunt', 7, -20);
+  h.damage(row[0], 10, 'impact');
+  check(`連鎖爆破: 誘爆が誘爆を呼ぶ（最大${EVOS.chainblast.maxDepth}連鎖）`, row.slice(1, EVOS.chainblast.maxDepth + 1).every((e: any) => !e.alive), row.map((e: any) => (e.alive ? 'o' : 'x')).join(''));
+  void last;
+}
+// ── 兵士 / ダイス軍団 ──
+for (const army of [false, true]) {
+  const g = setup(army ? { soldier: 5, closeguard: 1, evo_army: 1 } : { soldier: 2 });
+  const e = dummy(g, 'grunt', 1, -20);
+  settleAt(g, 0, -20);
+  const n = g.soldiers.length;
+  run(g, 2);
+  const lv = army ? 5 : 2;
+  check(`兵士 Lv${lv}${army ? '+ダイス軍団' : ''}: ${army ? EVOS.army.perDie : 1}体出て近くの敵を攻撃`, n === (army ? EVOS.army.perDie : 1) && e.hp < 1e9, `soldiers ${n}, dmg ${(1e9 - e.hp).toFixed(0)}`);
+  run(g, SK.soldierTime(lv) * (army ? EVOS.army.timeMul : 1));
+  check('  時間が来ると消える', g.soldiers.length === 0);
+}
+// ── 流星群 / 天変地異 ──
+for (const cat of [false, true]) {
+  const g = setup(cat ? { meteor: 5, six: 1, evo_cataclysm: 1 } : { meteor: 1 });
+  g.infiniteStock = true;
+  const lv = cat ? 5 : 1;
+  const e = dummy(g, 'tank', 0, -25);
+  let falls = 0;
+  for (let i = 0; i < SK.meteorEvery(lv); i++) {
+    g.throwVolley(6, -40);
+    for (const x of g.drainEvents()) if (x.t === 'meteorfall') falls++;
+  }
+  run(g, 2);
+  const want = SK.meteorCount(lv) * (cat ? EVOS.cataclysm.countMul : 1);
+  check(`流星群 Lv${lv}${cat ? '+天変地異' : ''}: ${SK.meteorEvery(lv)}投ごとに${want}個`, falls === want && e.hp < 1e9, `meteors ${falls}`);
+}
+// ── 会心 / 逆境 / 対空 / 鎧通し / ハイエナ ──
+{
+  const g = setup({ crit: 5 });
+  let crits = 0;
+  const e = dummy(g, 'grunt', 0, -20);
+  for (let i = 0; i < 1000; i++) g.damage(e, 1, 'impact');
+  for (const x of g.drainEvents()) if (x.t === 'crit') crits++;
+  check('会心 Lv5: 50%で会心', near(crits / 1000, 0.5, 0.12), `${(crits / 10).toFixed(1)}%`);
+  const ad = setup({ adversity: 2 });
+  const e2 = dummy(ad, 'grunt', 0, -20);
+  ad.damage(e2, 100, 'impact');
+  ad.wallHp = ad.stats.wallMaxHp * 0.2;
+  ad.damage(e2, 100, 'impact');
+  const hs = ad.drainEvents().filter((x: GameEvent) => x.t === 'hit').map((x: any) => x.dmg);
+  check('逆境 Lv2: ライフ30%以下で +60%', near(hs[0], 100) && near(hs[1], 160), hs.join(' / '));
+  const aa = setup({ antiair: 2 });
+  const bat = dummy(aa, 'bat', 0, -20);
+  aa.damage(bat, 100, 'impact');
+  check('対空 Lv2: 飛行の敵へ +40%', near((aa.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg, 140));
+  const ap = setup({ armorpierce: 2 });
+  const gar = dummy(ap, 'gargoyle', 0, -20);
+  ap.damage(gar, 100, 'impact');
+  check('鎧通し Lv2: 装甲50%を半分無視 → 75ダメージ', near(1e9 - gar.hp, 75), `${(1e9 - gar.hp).toFixed(1)}`);
+  const hy = setup({ hyena: 1 });
+  check('ハイエナ: 精鋭の出現率+50%・宝箱の選択肢+1', near(hy.stats.eliteChanceMul, 1.5) && hy.stats.chestExtra === 1);
+  hy.pendingChests = 1;
+  hy.openOffer();
+  check('  宝箱の枚数', hy.offer.cards.length === hy.stats.choices + 1, `${hy.offer.cards.length}`);
+}
+// ── 宝箱の目利き ──
+{
+  const sv = snapshot(30);
+  sv.upgrades.m_chest = 3;
+  sv.upgrades.m_start = 0;
+  const g: any = new Game(makeRunConfig(sv, 1));
+  for (let i = 0; i < 4; i++) g.debugCard('lightning', 1);
+  g.debugCard('reload', 1);
+  while (g.phase === 'choice' && g.offer) g.choose(g.offer.cards[0]);
+  check('宝箱の目利き Lv3: 進化がスキルLv4から宝箱に出る', !g.eligible(CARD_MAP.evo_thunder) && ((g.pendingChests = 1), g.eligible(CARD_MAP.evo_thunder)));
+  g.pendingChests = 0;
+  const plain: any = new Game(makeRunConfig({ ...sv, upgrades: { ...sv.upgrades, m_chest: 0 } }, 1));
+  for (let i = 0; i < 4; i++) plain.debugCard('lightning', 1);
+  plain.debugCard('reload', 1);
+  plain.pendingChests = 1;
+  check('  （目利きなしではLv5が必要）', !plain.eligible(CARD_MAP.evo_thunder));
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
 if (fails) process.exit(1);

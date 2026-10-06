@@ -9,11 +9,17 @@ export type SkillId =
   | 'gravity'
   | 'bounce'
   | 'turret'
-  | 'thorns';
+  | 'thorns'
+  | 'curse'
+  | 'typhoon'
+  | 'chain'
+  | 'soldier'
+  | 'meteor';
 
 export type EvoId =
   | 'evo_thunder' | 'evo_meteor' | 'evo_zero' | 'evo_mitosis' | 'evo_jackpot' | 'evo_blackhole'
-  | 'evo_fortress' | 'evo_inferno' | 'evo_plague' | 'evo_pinball' | 'evo_megalaser';
+  | 'evo_fortress' | 'evo_inferno' | 'evo_plague' | 'evo_pinball' | 'evo_megalaser'
+  | 'evo_doom' | 'evo_storm' | 'evo_chainblast' | 'evo_army' | 'evo_cataclysm';
 
 /** All numbers the simulation needs during a run. Built from meta + dice type + cards. */
 export interface RunStats {
@@ -58,6 +64,20 @@ export interface RunStats {
   nearDmg: number;
   /** damage multiplier for skill effects (lightning, explosions, fire, poison, …) */
   skillDmg: number;
+  /** 会心: chance for a die hit to deal critMul× damage */
+  critChance: number;
+  critMul: number;
+  /** 逆境: damage multiplier while life is low */
+  adversityMul: number;
+  /** 対空: damage multiplier against flying enemies */
+  antiAirMul: number;
+  /** 鎧通し: share of enemy armor ignored (0..1) */
+  armorPierce: number;
+  /** ハイエナ: elite appearance multiplier and extra chest choices */
+  eliteChanceMul: number;
+  chestExtra: number;
+  /** 宝箱の目利き level (title upgrade) */
+  chestEye: number;
   /** max healing per second from vampirism (fraction of max life) */
   vampCap: number;
   /** giant dice: exactly one die per throw, multi-throw never offered */
@@ -102,6 +122,14 @@ export function baseStats(): RunStats {
     farDmg: 1,
     nearDmg: 1,
     skillDmg: 1,
+    critChance: 0,
+    critMul: 2,
+    adversityMul: 1,
+    antiAirMul: 1,
+    armorPierce: 0,
+    eliteChanceMul: 1,
+    chestExtra: 0,
+    chestEye: 0,
     vampCap: 0,
     singleDie: false,
     startPick: false,

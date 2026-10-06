@@ -60,6 +60,7 @@ const APPLY: Record<string, Pick<MetaUpgrade, 'icon' | 'group' | 'apply'>> = {
   m_auto: { icon: 'auto', group: 'tactics', apply: (s, lv) => { s.autoThrow = lv > 0; } },
   m_start: { icon: 'star', group: 'tactics', apply: () => {} },
   m_pick: { icon: 'trophy', group: 'tactics', apply: (s, lv) => { s.startPick = lv > 0; } },
+  m_chest: { icon: 'chest', group: 'tactics', apply: (s, lv) => { s.chestEye = lv; } },
 };
 
 export const META_UPGRADES: MetaUpgrade[] = Object.entries(U).map(([id, c]) => ({

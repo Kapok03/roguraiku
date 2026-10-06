@@ -94,6 +94,42 @@ export const SKILLS = {
     dpsMul: [1.4, 2.3, 3, 3.8, 4.5], // 毎秒ダメージ = 攻撃力 × これ
     range: [4, 5, 6, 7, 8], // 自陣から何mまで
   },
+  /** 呪いダイス：当たった敵は一定時間、全ての被ダメージUP */
+  curse: {
+    vuln: [0.12, 0.16, 0.2, 0.25, 0.3], // 被ダメージ増加（0.2 = +20%）
+    time: [3, 3.5, 4, 4.5, 5], // 呪いの秒数
+  },
+  /** 台風ダイス：止まった場所から敵の方へ台風が進み、押し戻しながら削る */
+  typhoon: {
+    radius: [1.6, 1.8, 2, 2.2, 2.5], // 台風の半径(m)
+    dpsMul: [0.8, 1.1, 1.4, 1.7, 2.1], // 毎秒ダメージ = 出目ダメージ × これ
+    time: [1.2, 1.4, 1.6, 1.8, 2.1], // 続く秒数
+    speed: 7, // 台風が進む速さ(m/秒)
+    push: 5, // 敵を押し戻す速さ(m/秒)
+    bossPush: 0.2, // ボスの押し戻されやすさ（1 = 普通の敵と同じ）
+    bigPush: 0.5, // 重い敵・精鋭の押し戻されやすさ
+  },
+  /** 誘爆ダイス：ダイスで倒した敵が爆発 */
+  chain: {
+    hpPct: [0.15, 0.2, 0.25, 0.3, 0.4], // 爆発ダメージ = 倒した敵の最大HP × これ
+    radius: [2, 2.2, 2.4, 2.6, 3], // 爆発の半径(m)
+  },
+  /** 兵士ダイス：止まったダイスが兵士になって近くの敵を攻撃 */
+  soldier: {
+    mul: [0.6, 0.8, 1, 1.2, 1.5], // 1撃のダメージ = 攻撃力 × これ
+    time: [4, 5, 6, 7, 8], // 兵士がいる秒数
+    interval: 0.7, // 攻撃の間隔(秒)
+    range: 3.5, // 攻撃が届く距離(m)
+    maxSoldiers: 6, // 同時にいられる最大数
+  },
+  /** 流星群：何回か投げるごとに隕石が降る */
+  meteor: {
+    every: [6, 5, 5, 4, 3], // 何投ごとに降るか
+    count: [3, 3, 4, 4, 5], // 隕石の数
+    mul: [2, 2.5, 3, 3.5, 4], // 1個のダメージ = 攻撃力 × これ
+    radius: 1.8, // 爆発の半径(m)
+    fallTime: 0.7, // 落ちてくるまでの秒数
+  },
 };
 
 export const EVOS = {
@@ -119,6 +155,16 @@ export const EVOS = {
   pinball: { extraHops: 4, extraRange: 3 },
   /** メガレーザー（レーザー + 大きなポーチ） */
   megalaser: { intervalMul: 0.5, widthMul: 2, dmgMul: 1.5 },
+  /** 死の宣告（呪い + 巨人殺し）：ボス・精鋭への呪いの効果が倍 */
+  doom: { bigMul: 2, extraTime: 2 },
+  /** 大嵐（台風 + 遠当て） */
+  storm: { radiusMul: 1.5, timeMul: 1.5, pushMul: 1.5, dmgMul: 1.5 },
+  /** 連鎖爆破（誘爆 + 魔力増幅）：誘爆がさらに誘爆を呼ぶ */
+  chainblast: { maxDepth: 4, extraRadius: 1 },
+  /** ダイス軍団（兵士 + 水際の守り） */
+  army: { perDie: 2, timeMul: 1.5, dmgMul: 1.3, maxSoldiers: 12 },
+  /** 天変地異（流星群 + 会心の六） */
+  cataclysm: { countMul: 2, extraRadius: 1 },
 };
 
 export const STATS = {
@@ -145,6 +191,11 @@ export const STATS = {
   closeguard: { dmgPct: 15, withinM: 12 }, // 水際の守り：自陣から withinM m 以内の敵へのダメージ +%
   amplify: { dmgPct: 5 }, // 魔力増幅：スキルの効果ダメージ +%（雷撃・爆発・炎・毒・衝撃波・重力・レーザー・トゲ・分裂・跳弾）
   glass: { atkPct: 70, lifeLossPct: 40 }, // ガラスの大砲：攻撃力 +% / 最大ライフ -%
+  crit: { chancePct: 10, mul: 2 }, // 会心：ダイスの攻撃が chancePct% の確率で mul 倍
+  adversity: { lifeBelowPct: 30, dmgPct: 30 }, // 逆境：ライフが lifeBelowPct% 以下の時 与ダメージ +%
+  antiair: { dmgPct: 20 }, // 対空：飛行の敵へのダメージ +%
+  armorpierce: { ignorePct: 25 }, // 鎧通し：敵の装甲（ダメージ軽減）を % 無視
+  hyena: { eliteChancePct: 50, chestChoices: 1 }, // ハイエナ：精鋭の出現率 +% / 宝箱の選択肢 +
 };
 
 /** カードのレア度と最大レベル（maxLv を上げる時はスキルの配列も増やす） */
@@ -171,6 +222,11 @@ export const CARD_SETTINGS: Record<string, { rarity: 'common' | 'rare' | 'epic' 
   farshot: { rarity: 'common', maxLv: 5 }, // 遠当て
   closeguard: { rarity: 'common', maxLv: 5 }, // 水際の守り
   amplify: { rarity: 'rare', maxLv: 5 }, // 魔力増幅
+  crit: { rarity: 'rare', maxLv: 5 }, // 会心
+  adversity: { rarity: 'rare', maxLv: 3 }, // 逆境
+  antiair: { rarity: 'common', maxLv: 5 }, // 対空
+  armorpierce: { rarity: 'rare', maxLv: 4 }, // 鎧通し
+  hyena: { rarity: 'epic', maxLv: 2 }, // ハイエナ
   glass: { rarity: 'epic', maxLv: 1 }, // ガラスの大砲
   lightning: { rarity: 'rare', maxLv: 5 }, // 雷撃ダイス
   frost: { rarity: 'rare', maxLv: 5 }, // 氷結ダイス
@@ -183,4 +239,9 @@ export const CARD_SETTINGS: Record<string, { rarity: 'common' | 'rare' | 'epic' 
   bounce: { rarity: 'epic', maxLv: 5 }, // 跳弾
   turret: { rarity: 'epic', maxLv: 5 }, // レーザー砲台
   gravity: { rarity: 'epic', maxLv: 5 }, // 重力ダイス
+  curse: { rarity: 'rare', maxLv: 5 }, // 呪いダイス
+  typhoon: { rarity: 'epic', maxLv: 5 }, // 台風ダイス
+  chain: { rarity: 'rare', maxLv: 5 }, // 誘爆ダイス
+  soldier: { rarity: 'epic', maxLv: 5 }, // 兵士ダイス
+  meteor: { rarity: 'epic', maxLv: 5 }, // 流星群
 };

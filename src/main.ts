@@ -551,6 +551,8 @@ class App {
     }
   }
 
+  /** debug panel folded away */
+  private dbgCollapsed = false;
   /** debug: the whole simulation is stopped (no steps, no throws, no clock) */
   private gameStopped = false;
 
@@ -575,8 +577,9 @@ class App {
     this.syncInfoPanel();
     if (!this.save.debug || !this.game) return;
     const p = document.createElement('div');
-    p.className = 'debug-panel';
+    p.className = `debug-panel ${this.dbgCollapsed ? 'collapsed' : ''}`;
     p.innerHTML = `
+      <button data-dbg="collapse" class="dbg-toggle">${this.dbgCollapsed ? '▼ デバッグ' : '▲ たたむ'}</button>
       <button data-dbg="god" class="${this.game.invincible ? 'on' : ''}">無敵 ${this.game.invincible ? 'ON' : 'OFF'}</button>
       <button data-dbg="freeze" class="${this.game.freezeEnemies ? 'on' : ''}">敵の停止 ${this.game.freezeEnemies ? 'ON' : 'OFF'}</button>
       <button data-dbg="gamestop" class="${this.gameStopped ? 'on' : ''}">ゲームの停止 ${this.gameStopped ? 'ON' : 'OFF'}</button>
@@ -606,6 +609,12 @@ class App {
         this.screen(html, 'dim');
       };
       switch (b.dataset.dbg) {
+        case 'collapse':
+          // fold the panel away so it doesn't cover the board
+          this.dbgCollapsed = !this.dbgCollapsed;
+          p.classList.toggle('collapsed', this.dbgCollapsed);
+          b.textContent = this.dbgCollapsed ? '▼ デバッグ' : '▲ たたむ';
+          break;
         case 'info':
           this.infoOn = !this.infoOn;
           b.textContent = `情報表示 ${this.infoOn ? 'ON' : 'OFF'}`;
@@ -1084,6 +1093,12 @@ class App {
         break;
       case 'explosion':
         audio.play('explosion', e.big ? 1.3 : 0.8);
+        break;
+      case 'meteorhit':
+        audio.play('explosion', 0.9);
+        break;
+      case 'chainboom':
+        audio.play('explosion', 0.5);
         break;
       case 'shock':
         audio.play('explosion', 0.6);

@@ -937,3 +937,9 @@ button {
 /* filter chips and section titles stay readable over the 3D board */
 .chip-btn { background: #3a2517; border-color: rgba(255, 228, 180, 0.3); color: #e3cfb2; }
 .tabs-body .section-title { text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
+
+/* debug panel: compact, foldable so it doesn't cover the board */
+.debug-panel { max-width: 132px; gap: 4px; }
+.debug-panel button { font-size: 10px; padding: 5px 7px; line-height: 1.25; white-space: normal; }
+.debug-panel .dbg-toggle { background: rgba(2, 44, 34, 0.92); color: #6ef3c5; text-align: center; }
+.debug-panel.collapsed button:not(.dbg-toggle) { display: none; }

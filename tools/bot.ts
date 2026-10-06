@@ -110,7 +110,7 @@ export class Bot {
     if (c.kind === 'skill') {
       const base: Record<string, number> = {
         lightning: 10, frost: 7, thorns: 6, explosion: 10, fire: 9, split: 9, combo: g.stats.dicePerThrow > 1 ? 10 : 0,
-        poison: 8, bounce: 9, turret: 10, gravity: 9,
+        poison: 8, bounce: 9, turret: 10, gravity: 9, curse: 9, typhoon: 9, chain: 8, soldier: 9, meteor: 9,
       };
       return (base[id] ?? 8) + lv * 1.5;
     }
@@ -139,6 +139,11 @@ export class Bot {
       case 'farshot': return 5;
       case 'closeguard': return 5;
       case 'amplify': return 4 + Object.keys(g.stats.skills).length;
+      case 'crit': return 7;
+      case 'adversity': return hpRatio < 0.5 ? 6 : 3;
+      case 'antiair': return 4;
+      case 'armorpierce': return 4;
+      case 'hyena': return 3;
     }
     return 5;
   }

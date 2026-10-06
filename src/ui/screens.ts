@@ -417,7 +417,7 @@ export function pauseHtml(g: Game): string {
 
 export const SRC_LABEL: Record<string, string> = {
   impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
-  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー',
+  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星',
 };
 
 export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: number): string {

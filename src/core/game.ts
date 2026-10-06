@@ -6,6 +6,7 @@ import {
 import { THEMES, themeIndex } from './themes';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, type CardDef } from './cards';
 import { EVOS, SKILLS, STATS } from '../config/cards';
+import { UPGRADES } from '../config/balance';
 import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
 import type { RunStats } from './stats';
@@ -18,7 +19,11 @@ export const THROW_ORIGIN = { x: 0, y: 1.4, z: 1.6 };
 export const MIN_THROW_Z = -46;
 export const MAX_THROW_Z = -0.8;
 /** damage sources that count as skill effects (魔力増幅) */
-const SKILL_SOURCES = new Set<DamageSource>(['lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop']);
+const SKILL_SOURCES = new Set<DamageSource>([
+  'lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop', 'typhoon', 'chain', 'soldier', 'meteor',
+]);
+/** damage dealt by the thrown dice themselves (会心 can trigger, 誘爆 starts from these) */
+const DIE_SOURCES = new Set<DamageSource>(['impact', 'roll', 'hop', 'mini']);
 
 /** above this many live dice, 無限分裂's second generation resolves instantly (performance) */
 const MAX_DICE = 40;
@@ -68,6 +73,11 @@ export interface Enemy {
   maxBarrier: number;
   /** killed by the boss-down sweep: no splitting / reviving */
   swept?: boolean;
+  /** 呪い: seconds left and the damage multiplier while cursed */
+  curseT: number;
+  curseMul: number;
+  /** what dealt the last hit (誘爆 checks it) */
+  lastSrc?: DamageSource;
 }
 
 export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
@@ -113,7 +123,7 @@ export interface Die {
 
 export interface Zone {
   id: number;
-  kind: 'fire' | 'gravity';
+  kind: 'fire' | 'gravity' | 'typhoon';
   x: number;
   z: number;
   r: number;
@@ -121,6 +131,31 @@ export interface Zone {
   dur: number;
   dps: number;
   burst: number;
+  /** 台風: how fast it travels toward the enemy side and pushes enemies back (m/s) */
+  speed?: number;
+  push?: number;
+}
+
+/** 兵士ダイス: a little soldier standing where a die stopped */
+export interface Soldier {
+  id: number;
+  x: number;
+  z: number;
+  t: number;
+  dur: number;
+  atkT: number;
+  dmg: number;
+}
+
+/** 流星群: a meteor on its way down */
+export interface Meteor {
+  id: number;
+  x: number;
+  z: number;
+  t: number;
+  fall: number;
+  r: number;
+  dmg: number;
 }
 
 export interface Projectile {
@@ -139,7 +174,7 @@ export interface Projectile {
 
 export type DamageSource =
   | 'impact' | 'roll' | 'hop' | 'mini' | 'lightning' | 'explosion' | 'fire' | 'poison'
-  | 'thorns' | 'shock' | 'gravity' | 'turret';
+  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor';
 
 export type GameEvent =
   | { t: 'throw'; n: number; tx: number; tz: number; turret?: number }
@@ -168,6 +203,11 @@ export type GameEvent =
   | { t: 'block'; id: number; x: number; y: number; z: number }
   | { t: 'shieldbreak'; id: number; x: number; y: number; z: number }
   | { t: 'sweep'; x: number; z: number }
+  | { t: 'crit'; x: number; y: number; z: number }
+  | { t: 'chainboom'; x: number; z: number; r: number }
+  | { t: 'soldierhit'; id: number; x: number; z: number; tx: number; tz: number }
+  | { t: 'meteorfall'; id: number }
+  | { t: 'meteorhit'; x: number; z: number; r: number }
   | { t: 'blink'; id: number; x: number; z0: number; z1: number }
   | { t: 'selfdestruct'; x: number; z: number; dmg: number }
   | { t: 'laser'; x1: number; z1: number; x2: number; z2: number; w: number }
@@ -262,6 +302,12 @@ export class Game {
   dice: Die[] = [];
   zones: Zone[] = [];
   projectiles: Projectile[] = [];
+  soldiers: Soldier[] = [];
+  meteors: Meteor[] = [];
+  /** throws so far (流星群 counts them) */
+  throws = 0;
+  /** 誘爆 chain depth while explosions set each other off */
+  private chainDepth = 0;
   events: GameEvent[] = [];
 
   private nextId = 1;
@@ -407,7 +453,7 @@ export class Game {
     }
     if (boss) q.push({ t: 1.5, kind: boss, x: 0 });
     // elites: tough, glowing, drop a treasure chest
-    else if (w >= ELITE.fromWave && this.rng.chance(ELITE.chance + w * ELITE.chancePerWave)) {
+    else if (w >= ELITE.fromWave && this.rng.chance((ELITE.chance + w * ELITE.chancePerWave) * this.stats.eliteChanceMul)) {
       const kinds = pool.filter((d) => d.kind !== 'archer').map((d) => d.kind);
       q.push({ t: this.rng.range(dur * 0.3, dur * 0.8), kind: this.rng.pick(kinds), x: this.rng.range(-5, 5), elite: true });
     }
@@ -474,6 +520,8 @@ export class Game {
       calmT: 0,
       barrier: 0,
       maxBarrier: 0,
+      curseT: 0,
+      curseMul: 1,
     };
     this.setBarrier(e);
     if (def.boss) this.bossAlive = true;
@@ -517,6 +565,8 @@ export class Game {
     [tx, tz] = this.clampTarget(tx, tz);
     this.launch(THROW_ORIGIN.x, THROW_ORIGIN.y, THROW_ORIGIN.z, tx, tz, this.stats.dicePerThrow, false);
     this.emit({ t: 'throw', n: this.stats.dicePerThrow, tx, tz });
+    this.throws++;
+    this.meteorShower();
     return true;
   }
 
@@ -615,7 +665,15 @@ export class Game {
       this.emit({ t: 'block', id: e.id, x: e.x, y: e.y, z: e.z });
       return;
     }
-    if (e.def.armor && !dot) amount *= 1 - e.def.armor;
+    if (e.def.armor && !dot) amount *= 1 - e.def.armor * (1 - this.stats.armorPierce);
+    const s = this.stats;
+    if (e.flying) amount *= s.antiAirMul;
+    if (s.adversityMul > 1 && this.wallHp <= s.wallMaxHp * (STATS.adversity.lifeBelowPct / 100)) amount *= s.adversityMul;
+    if (e.curseT > 0) amount *= e.curseMul;
+    if (s.critChance > 0 && DIE_SOURCES.has(src) && this.rng.chance(s.critChance)) {
+      amount *= s.critMul;
+      if (show) this.emit({ t: 'crit', x: e.x, y: e.y, z: e.z });
+    }
     if (e.elite && !e.def.boss) amount *= this.stats.bossDmg;
     // range cards: by distance from home; skill-effect card: everything a skill deals
     const dist = WALL_Z - e.z;
@@ -645,11 +703,19 @@ export class Game {
       this.healWall(heal);
     }
     if (show) this.emit({ t: 'hit', id: e.id, x: e.x, y: e.y, z: e.z, dmg: amount, big: amount > this.stats.atk * 10, src });
+    e.lastSrc = src;
     if (e.hp <= 0) this.kill(e);
   }
 
   private onDieHit(e: Enemy) {
     const s = this.stats;
+    const cl = s.skills.curse ?? 0;
+    if (cl) {
+      // 死の宣告: bosses and elites take the curse twice as hard
+      const big = s.evos.evo_doom && (e.def.boss || e.elite);
+      e.curseMul = 1 + SK.curseVuln(cl) * (big ? EVOS.doom.bigMul : 1);
+      e.curseT = SK.curseTime(cl) + (s.evos.evo_doom ? EVOS.doom.extraTime : 0);
+    }
     const fl = s.skills.frost ?? 0;
     if (fl) {
       e.slow = Math.max(e.slow, SK.frostSlow(fl));
@@ -686,6 +752,7 @@ export class Game {
     this.gold += gold;
     this.gainXp(xp);
     this.emit({ t: 'kill', id: e.id, x: e.x, y: e.y, z: e.z, kind: e.kind, gold, xp, color: e.def.color, boss: !!e.def.boss });
+    this.chainExplode(e);
     const split = e.def.splitInto;
     if (split && !e.swept) {
       for (let i = 0; i < split.n; i++) {
@@ -770,6 +837,20 @@ export class Game {
       }
     }
     return n;
+  }
+
+  /** 誘爆: an enemy killed by a die blows up (連鎖爆破: and the blasts set off more blasts) */
+  private chainExplode(e: Enemy) {
+    const lv = this.stats.skills.chain ?? 0;
+    if (!lv || e.swept || !e.lastSrc) return;
+    const chained = e.lastSrc === 'chain';
+    if (!DIE_SOURCES.has(e.lastSrc) && !(chained && this.stats.evos.evo_chainblast)) return;
+    if (chained && this.chainDepth >= EVOS.chainblast.maxDepth) return;
+    const r = SK.chainRadius(lv) + (this.stats.evos.evo_chainblast ? EVOS.chainblast.extraRadius : 0);
+    this.chainDepth++;
+    this.emit({ t: 'chainboom', x: e.x, z: e.z, r });
+    this.aoe(e.x, e.z, r, e.maxHp * SK.chainPct(lv), 'chain');
+    this.chainDepth--;
   }
 
   private chainLightning(x: number, z: number, base: number) {
@@ -937,6 +1018,30 @@ export class Game {
     }
     this.chainLightning(d.x, d.z, base);
     if (s.skills.fire) this.addFire(d.x, d.z, s.skills.fire);
+    const tl = s.skills.typhoon ?? 0;
+    if (tl) {
+      const st = s.evos.evo_storm;
+      this.zones.push({
+        id: this.nextId++, kind: 'typhoon', x: d.x, z: d.z, t: 0,
+        r: SK.typhoonRadius(tl) * (st ? EVOS.storm.radiusMul : 1),
+        dur: SK.typhoonTime(tl) * (st ? EVOS.storm.timeMul : 1),
+        dps: base * SK.typhoonDps(tl) * (st ? EVOS.storm.dmgMul : 1), burst: 0,
+        speed: SKILLS.typhoon.speed, push: SKILLS.typhoon.push * (st ? EVOS.storm.pushMul : 1),
+      });
+    }
+    const sol = s.skills.soldier ?? 0;
+    if (sol) {
+      const army = s.evos.evo_army;
+      const cap = army ? EVOS.army.maxSoldiers : SKILLS.soldier.maxSoldiers;
+      for (let i = 0; i < (army ? EVOS.army.perDie : 1); i++) {
+        if (this.soldiers.length >= cap) this.soldiers.shift(); // the oldest one leaves
+        this.soldiers.push({
+          id: this.nextId++, x: Math.max(-FIELD_HALF_W + 0.5, Math.min(FIELD_HALF_W - 0.5, d.x + (i ? 0.9 : 0))), z: d.z, t: 0,
+          dur: SK.soldierTime(sol) * (army ? EVOS.army.timeMul : 1), atkT: 0.2 + i * 0.3,
+          dmg: s.atk * SK.soldierMul(sol) * (army ? EVOS.army.dmgMul : 1),
+        });
+      }
+    }
     const gl = s.skills.gravity ?? 0;
     if (gl) {
       const bh = !!s.evos.evo_blackhole;
@@ -1067,6 +1172,7 @@ export class Game {
         if (e.slowT <= 0) e.slow = 0;
       }
       if (e.freezeT > 0) e.freezeT -= dt;
+      if (e.curseT > 0) e.curseT -= dt;
       e.calmT += dt;
       if (e.def.regen && e.calmT > 2 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.def.regen * dt);
       if (e.poison > 0) {
@@ -1246,6 +1352,18 @@ export class Game {
           if (!e.alive || e.flying) continue;
           if (Math.hypot(e.x - z.x, e.z - z.z) <= z.r + e.radius * 0.5) burn.set(e, Math.max(burn.get(e) ?? 0, z.dps));
         }
+      } else if (z.kind === 'typhoon') {
+        // 台風: rolls toward the enemy side, shoving everything it touches back and grinding it down
+        z.z = Math.max(SPAWN_Z + 2, z.z - (z.speed ?? 0) * dt);
+        for (const e of this.enemies) {
+          if (!e.alive) continue;
+          if (Math.hypot(e.x - z.x, e.z - z.z) > z.r + e.radius) continue;
+          this.damage(e, z.dps * dt, 'typhoon', false);
+          if (!e.alive) continue;
+          const give = e.def.boss ? SKILLS.typhoon.bossPush : e.def.heavy || e.elite ? SKILLS.typhoon.bigPush : 1;
+          e.z = Math.max(SPAWN_Z + 2, e.z - (z.push ?? 0) * give * dt);
+          if (e.state === 'wall') e.state = 'walk';
+        }
       } else if (z.kind === 'gravity') {
         for (const e of this.enemies) {
           if (!e.alive) continue;
@@ -1268,6 +1386,53 @@ export class Game {
     for (const [e, dps] of burn) this.damage(e, dps * dt, 'fire', false);
     this.zones = this.zones.filter((z) => z.t < z.dur);
     this.enemies = this.enemies.filter((e) => e.alive);
+  }
+
+  /** 兵士ダイス: soldiers strike the nearest ground enemy in reach */
+  private updateSoldiers(dt: number) {
+    for (const so of this.soldiers) {
+      so.t += dt;
+      so.atkT -= dt;
+      if (so.atkT > 0) continue;
+      const [e] = this.nearestEnemies(so.x, so.z, SKILLS.soldier.range, 1, new Set(), true);
+      if (!e) continue;
+      so.atkT = SKILLS.soldier.interval;
+      this.emit({ t: 'soldierhit', id: so.id, x: so.x, z: so.z, tx: e.x, tz: e.z });
+      this.damage(e, so.dmg, 'soldier');
+    }
+    this.soldiers = this.soldiers.filter((so) => so.t < so.dur);
+  }
+
+  /** 流星群: every few throws, meteors are called down onto enemies */
+  private meteorShower() {
+    const lv = this.stats.skills.meteor ?? 0;
+    if (!lv || this.throws % SK.meteorEvery(lv) !== 0) return;
+    const cat = this.stats.evos.evo_cataclysm;
+    const count = SK.meteorCount(lv) * (cat ? EVOS.cataclysm.countMul : 1);
+    const r = SKILLS.meteor.radius + (cat ? EVOS.cataclysm.extraRadius : 0);
+    const targets = this.enemies.filter((e) => e.alive);
+    for (let i = 0; i < count; i++) {
+      const e = targets.length ? targets[this.rng.int(0, targets.length - 1)] : null;
+      const x = e ? e.x + this.rng.range(-0.6, 0.6) : this.rng.range(-FIELD_HALF_W + 1, FIELD_HALF_W - 1);
+      const z = e ? Math.min(MAX_THROW_Z, e.z + e.speed * SKILLS.meteor.fallTime * 0.8) : this.rng.range(-35, -10);
+      const m: Meteor = {
+        id: this.nextId++, x, z, t: -i * 0.12, fall: SKILLS.meteor.fallTime, r,
+        dmg: this.stats.atk * SK.meteorMul(lv),
+      };
+      this.meteors.push(m);
+      this.emit({ t: 'meteorfall', id: m.id });
+    }
+  }
+
+  private updateMeteors(dt: number) {
+    for (const m of this.meteors) {
+      m.t += dt;
+      if (m.t >= m.fall) {
+        this.emit({ t: 'meteorhit', x: m.x, z: m.z, r: m.r });
+        this.aoe(m.x, m.z, m.r, m.dmg, 'meteor');
+      }
+    }
+    this.meteors = this.meteors.filter((m) => m.t < m.fall);
   }
 
   private updateProjectiles(dt: number) {
@@ -1382,6 +1547,8 @@ export class Game {
     this.updateDice(dt);
     this.updateEnemies(dt);
     this.updateZones(dt);
+    this.updateSoldiers(dt);
+    this.updateMeteors(dt);
     this.updateProjectiles(dt);
 
     if (this.invincible) this.wallHp = this.stats.wallMaxHp;
@@ -1487,6 +1654,11 @@ export class Game {
   }
 
   // ───────────────────────────── cards ─────────────────────────────
+  /** a card some owned skill needs to evolve */
+  private isEvoPartner(id: string): boolean {
+    return CARDS.some((c) => c.kind === 'evo' && c.evo!.partner === id && (this.owned[c.evo!.skill] ?? 0) > 0 && !this.owned[c.id]);
+  }
+
   private eligible(c: CardDef): boolean {
     const lv = this.owned[c.id] ?? 0;
     if (c.kind === 'util') return false;
@@ -1497,13 +1669,15 @@ export class Game {
     if (c.kind === 'skill' && lv === 0 && this.skillCount >= this.stats.skillSlots) return false;
     if (c.kind === 'evo') {
       const ev = c.evo!;
-      if ((this.owned[ev.skill] ?? 0) < 5 || (this.owned[ev.partner] ?? 0) < 1) return false;
+      // 宝箱の目利き Lv3: a chest already offers the evolution at skill Lv4
+      const need = this.pendingChests > 0 && this.stats.chestEye >= 3 ? 4 : 5;
+      if ((this.owned[ev.skill] ?? 0) < need || (this.owned[ev.partner] ?? 0) < 1) return false;
     }
     return true;
   }
 
   private rollOffer(chest: boolean, exclude: Set<string> = new Set()): string[] {
-    const n = this.stats.choices;
+    const n = this.stats.choices + (chest ? this.stats.chestExtra : 0);
     const pool = CARDS.filter((c) => this.eligible(c) && !exclude.has(c.id));
     const picks: string[] = [];
     if (chest) {
@@ -1517,6 +1691,9 @@ export class Game {
         (p) => {
           let w = RARITY_WEIGHT[p.rarity] * (1 + RARITY_LUCK[p.rarity] * luck);
           if (chest) w *= ({ common: 0.1, rare: 1.5, epic: 3, legendary: 4 } as const)[p.rarity];
+          // 宝箱の目利き: chests lean toward your own skills and the partners their evolutions need
+          if (chest && this.stats.chestEye > 0 && (((this.owned[p.id] ?? 0) > 0 && p.kind === 'skill') || this.isEvoPartner(p.id)))
+            w *= 1 + (UPGRADES.m_chest.perLv / 100) * this.stats.chestEye;
           if (p.kind === 'skill' && (this.owned[p.id] ?? 0) > 0) w *= 1.7;
           return w;
         },

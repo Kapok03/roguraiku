@@ -40,6 +40,11 @@ export const CARD_TEXT: Record<string, { name: string; desc: string; [part: stri
   farshot: { name: '遠当て', desc: '自陣から{range}mより遠くの敵へのダメージ +{dmg}%（合計 +{total}%）' },
   closeguard: { name: '水際の守り', desc: '自陣から{range}m以内の敵へのダメージ +{dmg}%（合計 +{total}%）' },
   amplify: { name: '魔力増幅', desc: '雷撃・爆発・炎・毒などスキルの効果ダメージ +{dmg}%（合計 +{total}%）' },
+  crit: { name: '会心', desc: 'ダイスの攻撃が{chance}%の確率で会心（ダメージ×{mul}）' },
+  adversity: { name: '逆境', desc: 'ライフが{life}%以下の時、与えるダメージ +{dmg}%' },
+  antiair: { name: '対空', desc: '飛行の敵へのダメージ +{dmg}%（合計 +{total}%）' },
+  armorpierce: { name: '鎧通し', desc: '敵の装甲（ダメージ軽減）を{ignore}%無視する' },
+  hyena: { name: 'ハイエナ', desc: '精鋭（宝箱持ち）の出現率 +{elite}%、宝箱の選択肢 +{choices}' },
   glass: { name: 'ガラスの大砲', desc: '攻撃力 +{atk}%、ただし最大ライフ -{life}%' },
   lightning: { name: '雷撃ダイス', desc: '止まったダイスから雷が {targets}体 に連鎖（{mul}ダメージ）' },
   frost: { name: '氷結ダイス', desc: '当たった敵を {slow} 減速、減速中は被ダメージ +{vuln}{freeze}', freeze: '、{chance}で凍結' },
@@ -52,6 +57,11 @@ export const CARD_TEXT: Record<string, { name: string; desc: string; [part: stri
   bounce: { name: '跳弾', desc: '着弾後、{range}m以内の別の敵へ {hops}回 跳ねて追撃（{mul}ダメージ）' },
   turret: { name: 'レーザー砲台', desc: '{interval}秒ごとに砲台がレーザーを発射。直線上の敵を全て貫通（攻撃力×{mul}、ウェーブごとに威力+{growth}%）、当たった敵は{slowTime}秒間 {slow}%減速' },
   gravity: { name: '重力ダイス', desc: '止まった地点に半径{radius}mの敵を引き寄せ圧縮（ボス・大型の敵は吸い込みにくい）' },
+  curse: { name: '呪いダイス', desc: '当たった敵を{time}秒間呪い、全ての被ダメージ +{vuln}（雷撃・毒・レーザーと好相性）' },
+  typhoon: { name: '台風ダイス', desc: '止まった場所から敵の方へ台風が進む（半径{radius}m・{time}秒）。敵を押し戻しながら毎秒{dps}ダメージ' },
+  chain: { name: '誘爆ダイス', desc: 'ダイスで倒した敵が爆発し、周り（半径{radius}m）に最大HPの{pct}のダメージ' },
+  soldier: { name: '兵士ダイス', desc: '止まったダイスが{time}秒間兵士になり、近くの敵を攻撃（攻撃力×{mul}・最大{max}体）' },
+  meteor: { name: '流星群', desc: '{every}回投げるごとに隕石が{count}個、敵に降り注ぐ（攻撃力×{mul}）' },
   evo_thunder: { name: '雷神の裁き', desc: '【進化】雷撃の連鎖数+{targets}・射程+{range}m、着弾時にも落雷' },
   evo_meteor: { name: 'メテオダイス', desc: '【進化】爆発の範囲+{radius}m・威力×{mul}、跡地が燃える' },
   evo_zero: { name: '絶対零度', desc: '【進化】当たった敵を必ず凍結、凍結中の敵は被ダメージ×{mul}' },
@@ -63,6 +73,11 @@ export const CARD_TEXT: Record<string, { name: string; desc: string; [part: stri
   evo_plague: { name: '疫病', desc: '【進化】毒の最大スタック+{stacks}・威力×{mul}、倒すと周囲{count}体に必ず感染' },
   evo_pinball: { name: 'ピンボール', desc: '【進化】跳ねる回数+{hops}・跳ねる距離+{range}m、跳ねても威力が落ちない' },
   evo_megalaser: { name: 'メガレーザー', desc: '【進化】レーザーの発射間隔×{interval}・太さ×{width}・威力×{mul}' },
+  evo_doom: { name: '死の宣告', desc: '【進化】ボス・精鋭への呪いの効果×{mul}、呪いの時間+{time}秒' },
+  evo_storm: { name: '大嵐', desc: '【進化】台風の大きさ×{radius}・時間×{time}・押し戻し×{push}・威力×{mul}' },
+  evo_chainblast: { name: '連鎖爆破', desc: '【進化】誘爆で倒した敵もさらに誘爆する（最大{depth}連鎖）、爆発の範囲+{radius}m' },
+  evo_army: { name: 'ダイス軍団', desc: '【進化】1個のダイスから兵士が{per}体、いる時間×{time}・威力×{mul}（最大{max}体）' },
+  evo_cataclysm: { name: '天変地異', desc: '【進化】隕石の数×{count}・爆発の範囲+{radius}m' },
   u_heal: { name: 'ポーション', desc: 'ライフを最大ライフの40%回復' },
   u_gold: { name: '金貨袋', desc: 'コインを獲得（ウェーブに応じて増加）' },
 };
@@ -94,6 +109,7 @@ export const UPGRADE_TEXT: Record<string, { name: string; effect: string; before
   m_auto: { name: '自動装填手', effect: 'ストック満タン時に自動投擲', before: 'ストック満タン時に自動で投擲' },
   m_start: { name: '先行投資', effect: '開始時に {v}回 レベルアップ' },
   m_pick: { name: '英雄の選択', effect: 'ゲーム開始時に全スキルから1つ選べる', before: 'ゲーム開始時に全スキルから好きなものを1つ選んで始められる' },
+  m_chest: { name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）、Lv3で進化に必要なスキルがLv4に', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる' },
 };
 
 /** ダイス（キャラクター）の名前と説明 */

@@ -77,11 +77,23 @@ export const SK = {
   laserSlowDur: K.turret.slowTime,
   thornsMul: (lv: number) => at(K.thorns.dpsMul, lv),
   thornsRange: (lv: number) => at(K.thorns.range, lv),
+  curseVuln: (lv: number) => at(K.curse.vuln, lv),
+  curseTime: (lv: number) => at(K.curse.time, lv),
+  typhoonRadius: (lv: number) => at(K.typhoon.radius, lv),
+  typhoonDps: (lv: number) => at(K.typhoon.dpsMul, lv),
+  typhoonTime: (lv: number) => at(K.typhoon.time, lv),
+  chainPct: (lv: number) => at(K.chain.hpPct, lv),
+  chainRadius: (lv: number) => at(K.chain.radius, lv),
+  soldierMul: (lv: number) => at(K.soldier.mul, lv),
+  soldierTime: (lv: number) => at(K.soldier.time, lv),
+  meteorEvery: (lv: number) => at(K.meteor.every, lv),
+  meteorCount: (lv: number) => at(K.meteor.count, lv),
+  meteorMul: (lv: number) => at(K.meteor.mul, lv),
 };
 
 
 /** skills whose damage 魔力増幅 boosts */
-export const SKILL_DAMAGE_CARDS = ['lightning', 'explosion', 'fire', 'poison', 'combo', 'gravity', 'turret', 'thorns', 'split', 'bounce'];
+export const SKILL_DAMAGE_CARDS = ['lightning', 'explosion', 'fire', 'poison', 'combo', 'gravity', 'turret', 'thorns', 'split', 'bounce', 'typhoon', 'chain', 'soldier', 'meteor'];
 
 /** enemy shields appear from this threat level on */
 export const SHIELD_THREAT = 3;
@@ -223,6 +235,33 @@ export const CARDS: CardDef[] = ([
     requires: (o) => SKILL_DAMAGE_CARDS.some((id) => (o[id] ?? 0) > 0),
   },
   {
+    id: 'crit', name: '会心', icon: 'crit', rarity: 'rare', kind: 'stat', maxLv: 5,
+    vars: (lv) => ({ chance: lv * ST.crit.chancePct, mul: ST.crit.mul }),
+    apply: (s, lv) => { s.critChance = Math.min(1, (ST.crit.chancePct / 100) * lv); s.critMul = ST.crit.mul; },
+    tags: ['gamble'],
+  },
+  {
+    id: 'adversity', name: '逆境', icon: 'heart', rarity: 'rare', kind: 'stat', maxLv: 3,
+    vars: (lv) => ({ life: ST.adversity.lifeBelowPct, dmg: lv * ST.adversity.dmgPct }),
+    apply: (s, lv) => { s.adversityMul = 1 + (ST.adversity.dmgPct / 100) * lv; },
+    tags: ['gamble'],
+  },
+  {
+    id: 'antiair', name: '対空', icon: 'plane', rarity: 'common', kind: 'stat', maxLv: 5,
+    vars: (lv) => ({ dmg: ST.antiair.dmgPct, total: lv * ST.antiair.dmgPct }),
+    apply: (s, lv) => { s.antiAirMul *= 1 + (ST.antiair.dmgPct / 100) * lv; },
+  },
+  {
+    id: 'armorpierce', name: '鎧通し', icon: 'pierce', rarity: 'rare', kind: 'stat', maxLv: 4,
+    vars: (lv) => ({ ignore: Math.min(100, lv * ST.armorpierce.ignorePct) }),
+    apply: (s, lv) => { s.armorPierce = Math.min(1, (ST.armorpierce.ignorePct / 100) * lv); },
+  },
+  {
+    id: 'hyena', name: 'ハイエナ', icon: 'paw', rarity: 'epic', kind: 'stat', maxLv: 2,
+    vars: (lv) => ({ elite: lv * ST.hyena.eliteChancePct, choices: ST.hyena.chestChoices }),
+    apply: (s, lv) => { s.eliteChanceMul *= 1 + (ST.hyena.eliteChancePct / 100) * lv; s.chestExtra += ST.hyena.chestChoices; },
+  },
+  {
     id: 'glass', name: 'ガラスの大砲', icon: 'glass', rarity: 'epic', kind: 'stat', maxLv: 1,
     vars: (lv, sub) => ({ atk: ST.glass.atkPct, life: ST.glass.lifeLossPct }),
     apply: (s) => { s.atk *= 1 + ST.glass.atkPct / 100; },
@@ -295,6 +334,35 @@ export const CARDS: CardDef[] = ([
     apply: skill('gravity'),
     tags: ['element'],
   },
+  {
+    id: 'curse', name: '呪いダイス', icon: 'eye', rarity: 'rare', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ vuln: pct(SK.curseVuln(lv)), time: SK.curseTime(lv) }),
+    apply: skill('curse'),
+    tags: ['element'],
+  },
+  {
+    id: 'typhoon', name: '台風ダイス', icon: 'tornado', rarity: 'epic', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ radius: SK.typhoonRadius(lv).toFixed(1), dps: pct(SK.typhoonDps(lv)), time: SK.typhoonTime(lv) }),
+    apply: skill('typhoon'),
+    tags: ['element'],
+  },
+  {
+    id: 'chain', name: '誘爆ダイス', icon: 'boom', rarity: 'rare', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ pct: pct(SK.chainPct(lv)), radius: SK.chainRadius(lv).toFixed(1) }),
+    apply: skill('chain'),
+    tags: ['element'],
+  },
+  {
+    id: 'soldier', name: '兵士ダイス', icon: 'pawn', rarity: 'epic', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ time: SK.soldierTime(lv), mul: SK.soldierMul(lv).toFixed(1), max: SKILLS.soldier.maxSoldiers }),
+    apply: skill('soldier'),
+  },
+  {
+    id: 'meteor', name: '流星群', icon: 'comet', rarity: 'epic', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ every: SK.meteorEvery(lv), count: SK.meteorCount(lv), mul: SK.meteorMul(lv).toFixed(1) }),
+    apply: skill('meteor'),
+    tags: ['element'],
+  },
 
   // ───────────── EVOLUTIONS ─────────────
   {
@@ -362,6 +430,36 @@ export const CARDS: CardDef[] = ([
     apply: evo('evo_megalaser'),
     evo: { skill: 'turret', partner: 'stock' },
   },
+  {
+    id: 'evo_doom', name: '死の宣告', icon: 'eye', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ mul: EVOS.doom.bigMul, time: EVOS.doom.extraTime }),
+    apply: evo('evo_doom'),
+    evo: { skill: 'curse', partner: 'slayer' },
+  },
+  {
+    id: 'evo_storm', name: '大嵐', icon: 'tornado', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ radius: EVOS.storm.radiusMul, time: EVOS.storm.timeMul, push: EVOS.storm.pushMul, mul: EVOS.storm.dmgMul }),
+    apply: evo('evo_storm'),
+    evo: { skill: 'typhoon', partner: 'farshot' },
+  },
+  {
+    id: 'evo_chainblast', name: '連鎖爆破', icon: 'boom', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ depth: EVOS.chainblast.maxDepth, radius: EVOS.chainblast.extraRadius }),
+    apply: evo('evo_chainblast'),
+    evo: { skill: 'chain', partner: 'amplify' },
+  },
+  {
+    id: 'evo_army', name: 'ダイス軍団', icon: 'pawn', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ per: EVOS.army.perDie, time: EVOS.army.timeMul, mul: EVOS.army.dmgMul, max: EVOS.army.maxSoldiers }),
+    apply: evo('evo_army'),
+    evo: { skill: 'soldier', partner: 'closeguard' },
+  },
+  {
+    id: 'evo_cataclysm', name: '天変地異', icon: 'comet', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ count: EVOS.cataclysm.countMul, radius: EVOS.cataclysm.extraRadius }),
+    apply: evo('evo_cataclysm'),
+    evo: { skill: 'meteor', partner: 'six' },
+  },
 
 
   // ───────────── UTIL (fallback, always available) ─────────────
@@ -401,6 +499,10 @@ const SYNERGY_PAIRS: [string, string][] = [
   ['lightning', 'multi'], ['turret', 'reload'], ['bounce', 'explosion'], ['bounce', 'lightning'],
   ['glass', 'wall'], ['glass', 'vampire'], ['snake', 'multi'], ['six', 'glass'], ['wall', 'regen'],
   ['slayer', 'pierce'], ['fire', 'moat'], ['poison', 'multi'],
+  ['curse', 'lightning'], ['curse', 'poison'], ['curse', 'turret'], ['typhoon', 'gravity'], ['typhoon', 'farshot'],
+  ['chain', 'explosion'], ['chain', 'split'], ['soldier', 'split'], ['soldier', 'closeguard'], ['meteor', 'amplify'],
+  ['meteor', 'explosion'], ['crit', 'six'], ['crit', 'multi'], ['adversity', 'glass'], ['antiair', 'lightning'],
+  ['armorpierce', 'power'], ['hyena', 'slayer'],
 ];
 
 export const SYNERGY: Record<string, Set<string>> = {};

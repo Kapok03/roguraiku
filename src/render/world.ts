@@ -74,6 +74,8 @@ export class World {
   private enemyViews = new Map<number, EnemyView>();
   private dieViews = new Map<number, DieView>();
   private zoneViews = new Map<number, THREE.Object3D>();
+  private soldierViews = new Map<number, THREE.Object3D>();
+  private meteorViews = new Map<number, THREE.Object3D>();
   private projViews = new Map<number, THREE.Object3D>();
   private dieGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.14);
   private dieMats: THREE.MeshStandardMaterial[] = [];
@@ -118,6 +120,7 @@ export class World {
   private glowTex = radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
   private freezeColor = new THREE.Color(0x4cc9f0);
   private poisonColor = new THREE.Color(0x70e000);
+  private curseColor = new THREE.Color(0x9d4edd);
   private flashColor = new THREE.Color(0xffffff);
   private eliteColor = new THREE.Color(0xffb703);
 
@@ -492,6 +495,10 @@ export class World {
     for (const v of this.dieViews.values()) this.scene.remove(v.mesh);
     for (const v of this.zoneViews.values()) this.scene.remove(v);
     for (const v of this.projViews.values()) this.scene.remove(v);
+    for (const v of this.soldierViews.values()) this.scene.remove(v);
+    for (const v of this.meteorViews.values()) this.scene.remove(v);
+    this.soldierViews.clear();
+    this.meteorViews.clear();
     this.enemyViews.clear();
     this.dieViews.clear();
     this.zoneViews.clear();
@@ -637,6 +644,51 @@ export class World {
       }
     }
 
+    // 兵士ダイス
+    const sseen = new Set<number>();
+    for (const so of g.soldiers) {
+      sseen.add(so.id);
+      let o = this.soldierViews.get(so.id);
+      if (!o) {
+        o = this.createSoldier();
+        o.position.set(so.x, 0, so.z);
+        this.soldierViews.set(so.id, o);
+        this.particles.spawn(so.x, 0.6, so.z, 0xfff3b0, 8, 2, 0.15, 0.4, 3, 2);
+      }
+      const left = so.dur - so.t;
+      const s = Math.min(1, so.t * 6) * (left < 0.4 ? left / 0.4 : 1);
+      o.scale.setScalar(0.9 * s);
+      const arm = o.userData.arm as THREE.Object3D;
+      arm.rotation.x = Math.max(0, so.atkT) > 0.5 ? -1.2 : Math.sin(this.time * 4 + so.id) * 0.15;
+    }
+    for (const [id, o] of this.soldierViews) {
+      if (!sseen.has(id)) {
+        this.scene.remove(o);
+        this.soldierViews.delete(id);
+      }
+    }
+
+    // 流星群
+    const mseen = new Set<number>();
+    for (const m of g.meteors) {
+      mseen.add(m.id);
+      let o = this.meteorViews.get(m.id);
+      if (!o) {
+        o = this.createMeteor();
+        this.meteorViews.set(m.id, o);
+      }
+      const k = Math.max(0, m.t / m.fall);
+      o.visible = m.t >= 0;
+      o.position.set(m.x + (1 - k) * 6, 22 * (1 - k) + 0.5, m.z - (1 - k) * 10);
+      if (m.t >= 0 && Math.random() < 0.8) this.particles.spawn(o.position.x, o.position.y, o.position.z, Math.random() < 0.5 ? 0xff9e00 : 0xffd166, 1, 1, 0.3, 0.35, 0, 1);
+    }
+    for (const [id, o] of this.meteorViews) {
+      if (!mseen.has(id)) {
+        this.scene.remove(o);
+        this.meteorViews.delete(id);
+      }
+    }
+
     // projectiles
     const pseen = new Set<number>();
     for (const p of g.projectiles) {
@@ -751,6 +803,9 @@ export class World {
     } else if (e.slow > 0) {
       em = this.freezeColor;
       amt = 0.3;
+    } else if (e.curseT > 0) {
+      em = this.curseColor;
+      amt = 0.35 + Math.sin(t * 6) * 0.12;
     } else if (e.poison > 0) {
       em = this.poisonColor;
       amt = 0.25 + Math.sin(t * 8) * 0.12;
@@ -832,6 +887,23 @@ export class World {
       disc.rotation.x = -Math.PI / 2;
       disc.position.y = 0.05;
       g.add(disc);
+    } else if (z.kind === 'typhoon') {
+      // a spinning funnel of wind
+      const disc = new THREE.Mesh(
+        new THREE.CircleGeometry(1, 32),
+        new THREE.MeshBasicMaterial({ map: this.spiralTex, color: 0xbde0fe, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      disc.userData.ownMat = true;
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.y = 0.08;
+      g.add(disc);
+      const funnel = new THREE.Mesh(
+        new THREE.ConeGeometry(1, 1, 18, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xcaf0f8, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      funnel.userData.ownMat = true;
+      funnel.rotation.x = Math.PI; // wide at the top
+      g.add(funnel);
     } else {
       const disc = new THREE.Mesh(
         new THREE.CircleGeometry(1, 32),
@@ -865,6 +937,22 @@ export class World {
         const rr = Math.random() * z.r * 0.8;
         this.particles.spawn(z.x + Math.cos(a) * rr, 0.2, z.z + Math.sin(a) * rr, Math.random() < 0.5 ? 0xff9e00 : 0xff4800, 1, 0.3, 0.22, 0.6, -3, 1);
       }
+    } else if (z.kind === 'typhoon') {
+      o.position.set(z.x, 0, z.z);
+      const fade = k > 0.8 ? (1 - k) / 0.2 : Math.min(1, z.t * 5);
+      disc.scale.setScalar(z.r);
+      disc.rotation.z = -this.time * 10;
+      mat.opacity = 0.9 * fade;
+      const funnel = o.children[1] as THREE.Mesh;
+      const h = z.r * 2.2;
+      funnel.scale.set(z.r * 0.9, h, z.r * 0.9);
+      funnel.position.y = h / 2;
+      funnel.rotation.y = this.time * 12;
+      (funnel.material as THREE.MeshBasicMaterial).opacity = 0.35 * fade;
+      if (Math.random() < (this.quality === 'high' ? 0.7 : 0.3)) {
+        const a = Math.random() * Math.PI * 2;
+        this.particles.spawn(z.x + Math.cos(a) * z.r * 0.7, Math.random() * h, z.z + Math.sin(a) * z.r * 0.7, 0xe0fbfc, 1, 2, 0.16, 0.4, 3, 1);
+      }
     } else {
       disc.scale.setScalar(z.r * (1 - k * 0.5));
       disc.rotation.z = this.time * 6;
@@ -872,6 +960,43 @@ export class World {
       const core = o.children[1];
       core.scale.setScalar(0.5 + k * 0.8);
     }
+  }
+
+/** 兵士ダイス: a little gold pawn with a sword */
+  private createSoldier(): THREE.Object3D {
+    const g = new THREE.Group();
+    const gold = new THREE.MeshLambertMaterial({ color: 0xffd166, flatShading: true });
+    const white = new THREE.MeshLambertMaterial({ color: 0xf8f9fa, flatShading: true });
+    const part = (geo: THREE.BufferGeometry, m: THREE.Material, p: [number, number, number], sc: [number, number, number], parent: THREE.Object3D = g) => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(...p);
+      mesh.scale.set(...sc);
+      mesh.castShadow = true;
+      parent.add(mesh);
+      return mesh;
+    };
+    part(sharedGeo.cyl, gold, [0, 0.1, 0], [0.7, 0.2, 0.7]);
+    part(sharedGeo.cone, white, [0, 0.6, 0], [0.55, 0.9, 0.55]);
+    part(sharedGeo.sphereSmooth, white, [0, 1.15, 0], [0.4, 0.4, 0.4]);
+    part(sharedGeo.cone, gold, [0, 1.42, 0], [0.32, 0.25, 0.32]);
+    const arm = new THREE.Group();
+    arm.position.set(0.28, 0.75, 0);
+    g.add(arm);
+    part(sharedGeo.box, new THREE.MeshLambertMaterial({ color: 0xdee2e6 }), [0, 0.35, 0.1], [0.07, 0.7, 0.07], arm);
+    g.userData.arm = arm;
+    this.scene.add(g);
+    return g;
+  }
+
+  /** 流星群: a glowing rock */
+  private createMeteor(): THREE.Object3D {
+    const m = new THREE.Mesh(sharedGeo.sphere, new THREE.MeshBasicMaterial({ color: 0xffb703 }));
+    m.scale.setScalar(0.9);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff6d00, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(4);
+    m.add(glow);
+    this.scene.add(m);
+    return m;
   }
 
   private createProjectile(p: Projectile): THREE.Object3D {
@@ -942,6 +1067,22 @@ export class World {
       case 'explosion':
         this.explosionFx(e.x, e.z, e.r, e.big);
         this.addShake(e.big ? 0.35 : 0.15);
+        break;
+      case 'chainboom':
+        // 誘爆: a quick red-orange pop
+        this.ring(e.x, e.z, e.r, 0xff5400, 0.3, 0.45);
+        this.particles.spawn(e.x, 0.6, e.z, 0xff7b00, 10, 6, 0.18, 0.45, 5, 2);
+        this.addShake(0.08);
+        break;
+      case 'meteorhit':
+        this.explosionFx(e.x, e.z, e.r, false);
+        this.addShake(0.2);
+        break;
+      case 'crit':
+        this.texts.add('会心!', e.x, e.y + 2.8, e.z, 'direct', 0.6, 1.6, 0.8);
+        break;
+      case 'soldierhit':
+        this.particles.spawn(e.tx, 0.9, e.tz, 0xfff3b0, 5, 3, 0.12, 0.25, 4, 2);
         break;
       case 'shock':
         if (e.mini) {

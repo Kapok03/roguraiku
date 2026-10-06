@@ -55,6 +55,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   m_auto: { maxLv: 1, baseCost: 800, growth: 1, perLv: 1, reqWave: 3 }, // 自動装填手：（ON/OFF）
   m_start: { maxLv: 3, baseCost: 1000, growth: 2.2, perLv: 1, reqWave: 6, costs: [1000, 30_000, 200_000] }, // 先行投資：開始時レベルアップ +
   m_pick: { maxLv: 1, baseCost: 5_000_000, growth: 1, perLv: 1, reqClear: 10 }, // 英雄の選択：（ON/OFF）
+  m_chest: { maxLv: 3, baseCost: 20_000, growth: 3, perLv: 50, reqWave: 10 }, // 宝箱の目利き：宝箱でスキル・進化素材が出やすい +%（Lv3で進化に必要なスキルがLv4に）
 };
 
 /** 研究：カード（レベルアップの選択肢に出るようになる） */
@@ -71,6 +72,11 @@ export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
   farshot: { cost: 400, reqWave: 4 }, // 遠当て
   closeguard: { cost: 300, reqWave: 4 }, // 水際の守り
   amplify: { cost: 550, reqWave: 7 }, // 魔力増幅
+  crit: { cost: 1200, reqWave: 6 }, // 会心
+  adversity: { cost: 900, reqWave: 5 }, // 逆境
+  antiair: { cost: 700, reqWave: 9 }, // 対空
+  armorpierce: { cost: 1500, reqWave: 8 }, // 鎧通し
+  hyena: { cost: 2500, reqWave: 10 }, // ハイエナ
   explosion: { cost: 180, reqWave: 2 }, // 爆裂ダイス
   fire: { cost: 550, reqWave: 4 }, // 火炎ダイス
   split: { cost: 600, reqWave: 5 }, // 分裂ダイス
@@ -79,6 +85,11 @@ export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
   bounce: { cost: 1800, reqWave: 8 }, // 跳弾
   turret: { cost: 1100, reqWave: 9 }, // レーザー砲台
   gravity: { cost: 2300, reqWave: 11 }, // 重力ダイス
+  curse: { cost: 2000, reqWave: 10 }, // 呪いダイス
+  typhoon: { cost: 2600, reqWave: 11 }, // 台風ダイス
+  chain: { cost: 1800, reqWave: 9 }, // 誘爆ダイス
+  soldier: { cost: 2800, reqWave: 12 }, // 兵士ダイス
+  meteor: { cost: 3200, reqWave: 13 }, // 流星群
   evo_thunder: { cost: 4500, reqWave: 10 }, // 雷神の裁き
   evo_meteor: { cost: 4500, reqWave: 10 }, // メテオダイス
   evo_zero: { cost: 6000, reqWave: 12 }, // 絶対零度
@@ -90,6 +101,11 @@ export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
   evo_plague: { cost: 4600, reqWave: 13 }, // 疫病
   evo_pinball: { cost: 12800, reqWave: 14 }, // ピンボール
   evo_megalaser: { cost: 6200, reqWave: 15 }, // メガレーザー
+  evo_doom: { cost: 6000, reqWave: 15 }, // 死の宣告
+  evo_storm: { cost: 6500, reqWave: 16 }, // 大嵐
+  evo_chainblast: { cost: 6000, reqWave: 15 }, // 連鎖爆破
+  evo_army: { cost: 7000, reqWave: 17 }, // ダイス軍団
+  evo_cataclysm: { cost: 7500, reqWave: 18 }, // 天変地異
 };
 
 /** 研究：ダイス */
