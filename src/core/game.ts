@@ -172,6 +172,28 @@ export interface RunConfig {
   themeOverride?: number;
   /** endless mode: waves never stop, bosses every 10 waves */
   endless?: boolean;
+  /** continue an interrupted run from the start of a saved wave */
+  resume?: RunCheckpoint;
+}
+
+/** everything needed to pick a run back up at the start of a wave (saved every wave) */
+export interface RunCheckpoint {
+  wave: number;
+  owned: Record<string, number>;
+  banished: string[];
+  level: number;
+  xp: number;
+  gold: number;
+  kills: number;
+  bossKills: number;
+  wallHp: number;
+  rerollsLeft: number;
+  banishesLeft: number;
+  pendingLevelUps: number;
+  pendingChests: number;
+  combos: { pair: number; triple: number };
+  dmgBySource: Partial<Record<DamageSource, number>>;
+  time: number;
 }
 
 export interface Offer {
@@ -237,8 +259,50 @@ export class Game {
     this.rerollsLeft = this.stats.rerolls;
     this.banishesLeft = this.stats.banishes;
     this.pendingLevelUps = cfg.startLevelUps ?? 0;
-    this.startWave(1);
-    if (this.pendingLevelUps > 0) this.openOffer();
+    const r = cfg.resume;
+    if (r) {
+      this.owned = { ...r.owned };
+      this.banished = new Set(r.banished);
+      this.stats = computeStats(cfg.base, this.owned);
+      this.wallHp = Math.max(1, Math.min(this.stats.wallMaxHp, r.wallHp));
+      this.stock = this.stats.maxStock;
+      this.level = r.level;
+      this.xp = r.xp;
+      this.gold = r.gold;
+      this.kills = r.kills;
+      this.bossKills = r.bossKills;
+      this.rerollsLeft = r.rerollsLeft;
+      this.banishesLeft = r.banishesLeft;
+      this.pendingLevelUps = r.pendingLevelUps;
+      this.pendingChests = r.pendingChests;
+      this.combos = { ...r.combos };
+      this.dmgBySource = { ...r.dmgBySource };
+      this.time = r.time;
+    }
+    this.startWave(r ? r.wave : 1);
+    if (this.pendingLevelUps > 0 || this.pendingChests > 0) this.openOffer();
+  }
+
+  /** snapshot for continuing after a reload (taken when a wave starts) */
+  checkpoint(): RunCheckpoint {
+    return {
+      wave: this.wave,
+      owned: { ...this.owned },
+      banished: [...this.banished],
+      level: this.level,
+      xp: this.xp,
+      gold: this.gold,
+      kills: this.kills,
+      bossKills: this.bossKills,
+      wallHp: this.wallHp,
+      rerollsLeft: this.rerollsLeft,
+      banishesLeft: this.banishesLeft,
+      pendingLevelUps: this.pendingLevelUps,
+      pendingChests: this.pendingChests,
+      combos: { ...this.combos },
+      dmgBySource: { ...this.dmgBySource },
+      time: this.time,
+    };
   }
 
   // ───────────────────────────── helpers ─────────────────────────────

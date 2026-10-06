@@ -3,7 +3,7 @@ import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
 import { ENEMIES, FINAL_WAVE, type EnemyKind } from './core/enemies';
 import { Game, type GameEvent, type Phase } from './core/game';
-import { DICE_MAP, DICE_TYPES, type SaveData } from './core/meta';
+import { DICE_MAP, DICE_TYPES, type SaveData, type SavedRun } from './core/meta';
 import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
@@ -28,6 +28,8 @@ class App {
   timeScale = 1;
   private last = performance.now();
   private runTime = 0;
+  /** dice type of the current run (kept for the continue checkpoint) */
+  private runDice = 'd_basic';
   private banishMode = false;
   private settingsReturn: Mode = 'hub';
   private throwsThisRun = 0;
@@ -58,7 +60,8 @@ class App {
     this.setupHold();
     this.setupBuyRepeat();
     this.showHub();
-    this.creditPending();
+    if (this.save.run) this.offerContinue();
+    else this.creditPending();
     document.getElementById('loading')?.remove();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -256,10 +259,13 @@ class App {
         cb?.();
         break;
       }
-      case 'modal-cancel':
+      case 'modal-cancel': {
         audio.play('click');
+        const cb = this.modalCancel;
         this.closeModal();
+        cb?.();
         break;
+      }
       case 'secret':
         this.secretTap();
         break;
@@ -359,6 +365,26 @@ class App {
     this.persist();
   }
 
+  /** the page was reloaded / closed during a run → ask whether to continue from the start of that wave */
+  private offerContinue() {
+    const r = this.save.run!;
+    const mode = r.endless ? 'エンドレス' : r.threat === 0 ? '通常' : `危険度 ${r.threat}`;
+    const mm = Math.floor(r.runTime / 60);
+    this.confirm(
+      '前回のゲームが途中です',
+      `<b>${themeOf(r.threat).name}</b>（${mode}）<br>ウェーブ <b>${r.cp.wave}</b> ・ Lv ${r.cp.level} ・ プレイ時間 ${mm}分<br><br>` +
+        `ウェーブ${r.cp.wave}の最初から続けますか？<br><small style="color:var(--muted)">やめる場合、それまでのコインは持ち帰れます。</small>`,
+      '続きから',
+      () => this.startRun(r),
+      false,
+      { label: 'やめる', onCancel: () => {
+        this.save.run = null;
+        this.persist();
+        this.creditPending();
+      } },
+    );
+  }
+
   /** the app was closed during a run last time → hand over that run's loot */
   private creditPending() {
     const p = this.save.pending;
@@ -376,6 +402,7 @@ class App {
 
   // ───────────────────────────── in-game dialogs ─────────────────────────────
   private modalOk: (() => void) | null = null;
+  private modalCancel: (() => void) | null = null;
 
   private openModal(html: string) {
     this.closeModal();
@@ -388,18 +415,20 @@ class App {
   private closeModal() {
     this.screens.querySelector('.modal-layer')?.remove();
     this.modalOk = null;
+    this.modalCancel = null;
   }
 
   /** in-game replacement for window.confirm */
-  private confirm(title: string, body: string, ok: string, onOk: () => void, danger = false) {
+  private confirm(title: string, body: string, ok: string, onOk: () => void, danger = false, cancel?: { label: string; onCancel: () => void }) {
     this.openModal(`
       <h2>${title}</h2>
       <p class="modal-text">${body}</p>
       <div class="modal-actions">
-        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
+        <button class="btn-main ghost" data-act="modal-cancel">${cancel?.label ?? 'キャンセル'}</button>
         <button class="btn-main ${danger ? 'danger' : 'gold'}" data-act="modal-ok">${ok}</button>
       </div>`);
     this.modalOk = onOk;
+    this.modalCancel = cancel?.onCancel ?? null;
   }
 
   // secret: tap the play-time row 5 times quickly → code entry
@@ -528,11 +557,23 @@ class App {
   }
 
   // ───────────────────────────── run flow ─────────────────────────────
-  startRun() {
+  startRun(resume?: SavedRun) {
     audio.init();
     audio.startBgm();
-    this.game = new Game(makeRunConfig(this.save));
-    const dice = DICE_MAP[this.save.selectedDice] ?? DICE_TYPES[0];
+    let cfg = makeRunConfig(this.save);
+    if (resume) {
+      // same dice / stage / mode as the interrupted run, picked up at the start of its wave
+      const prevDice = this.save.selectedDice;
+      this.save.selectedDice = resume.dice;
+      cfg = makeRunConfig(this.save);
+      this.save.selectedDice = prevDice;
+      cfg.threat = resume.threat;
+      cfg.endless = resume.endless;
+      cfg.resume = resume.cp;
+    }
+    this.game = new Game(cfg);
+    this.runDice = resume?.dice ?? this.save.selectedDice;
+    const dice = DICE_MAP[this.runDice] ?? DICE_TYPES[0];
     this.world.setDiceLook({ color: dice.color, pip: dice.pip, values: this.game.stats.faces });
     this.world.setTheme(themeIndex(this.game.threat));
     this.world.reset();
@@ -546,7 +587,8 @@ class App {
     this.hud.setTutorial(!this.save.seenTutorial);
     this.setupDebugPanel();
     this.screens.innerHTML = '';
-    this.runTime = 0;
+    this.runTime = resume?.runTime ?? 0;
+    if (resume) this.hud.setTutorial(false);
     this.acc = 0;
     this.throwsThisRun = 0;
     this.mode = 'run';
@@ -766,6 +808,7 @@ class App {
     if (!g) return;
     this.cancelDrag();
     this.save.pending = null;
+    this.save.run = null;
     const rew = applyRunResult(this.save, g, this.runTime);
     this.persist();
     this.mode = 'result';
@@ -915,6 +958,7 @@ class App {
           this.hud.bannerShow(`WAVE ${e.wave}`, e.wave === 1 ? `${themeOf(g.threat).name} — 魔物の群れが来るぞ！` : waveHint(e.wave, g.threat));
         }
         this.save.pending = { gold: g.gold, wave: g.wave - 1, kills: g.kills };
+        this.save.run = { threat: g.threat, endless: !!g.cfg.endless, dice: this.runDice, runTime: this.runTime, cp: g.checkpoint() };
         this.persist();
         break;
       }

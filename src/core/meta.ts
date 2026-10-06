@@ -1,3 +1,4 @@
+import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
 import { CARDS, CARD_MAP } from './cards';
 
@@ -207,6 +208,17 @@ export interface SaveData {
   debug?: boolean;
   /** snapshot of an unfinished run (credited on next launch if the app was closed mid-run) */
   pending?: { gold: number; wave: number; kills: number } | null;
+  /** unfinished run, saved at the start of every wave (offered to continue on next launch) */
+  run?: SavedRun | null;
+}
+
+export interface SavedRun {
+  threat: number;
+  endless: boolean;
+  dice: string;
+  /** play time so far (seconds) */
+  runTime: number;
+  cp: RunCheckpoint;
 }
 
 export function newSave(): SaveData {
