@@ -382,19 +382,19 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ai: { summon: ['jelly'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'water' },
   },
   boss_golem: {
-    kind: 'boss_golem', name: '機械ゴーレム', modelH: 5.0, hp: 290, speed: 0.85, dps: 22, radius: 1.7, gold: 60, xp: 30,
+    kind: 'boss_golem', name: '機械ゴーレム', modelH: 5.0, hp: 250, speed: 0.85, dps: 22, radius: 1.7, gold: 60, xp: 30,
     fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.25, color: 0xb08968,
     desc: '装甲でダメージを軽減する歯車仕掛けの巨人。ボム兵を送り出す。',
     ai: { summon: ['bomber'], n: 2, every: 7 },
   },
   boss_mecha: {
-    kind: 'boss_mecha', name: '機甲竜', modelH: 2.5, hp: 420, speed: 1.1, dps: 22, radius: 1.8, gold: 150, xp: 60,
-    fromWave: 999, weight: 0, flying: true, boss: true, armor: 0.2, color: 0x6c757d,
+    kind: 'boss_mecha', name: '機甲竜', modelH: 2.5, hp: 380, speed: 1.1, dps: 22, radius: 1.8, gold: 150, xp: 60,
+    fromWave: 999, weight: 0, flying: true, boss: true, armor: 0.1, color: 0x6c757d,
     desc: '鋼鉄の竜。砲弾を撃ちゼンマイ兵を降下させる。HP60%で着地する。',
     ai: { summon: ['clockwork'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'fireball', landAt: 0.6 },
   },
   boss_hydra: {
-    kind: 'boss_hydra', name: 'ヒドラ', modelH: 3.6, hp: 320, speed: 0.95, dps: 20, radius: 1.7, gold: 60, xp: 30,
+    kind: 'boss_hydra', name: 'ヒドラ', modelH: 3.6, hp: 240, speed: 0.95, dps: 20, radius: 1.7, gold: 60, xp: 30,
     fromWave: 999, weight: 0, heavy: true, revive: true, boss: true, regen: 0.012, color: 0x386641,
     desc: '再生する多頭の蛇。毒ガエルを呼び、一度だけ蘇る。',
     ai: { summon: ['frog'], n: 3, every: 6 },
