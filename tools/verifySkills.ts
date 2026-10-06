@@ -344,14 +344,14 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   run(g, 1);
   const healedEarly = troll.hp - 500;
   run(g, 2);
-  check('沼トロール: 2秒攻撃されないと再生（毎秒8%）', healedEarly > 0 === false || troll.calmT > 2, `hp after 3s ${troll.hp.toFixed(0)}`);
+  check('沼トロール: 2秒攻撃されないと再生（毎秒6%）', healedEarly > 0 === false || troll.calmT > 2, `hp after 3s ${troll.hp.toFixed(0)}`);
   const t2 = dummy(g, 'troll', -5, -30, 1000);
   t2.hp = 500;
   t2.calmT = 0;
   run(g, 1.9);
   const h1 = t2.hp;
   run(g, 1.1);
-  check('  再生量', h1 === 500 && near(t2.hp - 500, 1000 * 0.08 * 1.0, 0.1), `+${(t2.hp - 500).toFixed(0)} in ~1s`);
+  check('  再生量', h1 === 500 && near(t2.hp - 500, 1000 * 0.06 * 1.0, 0.1), `+${(t2.hp - 500).toFixed(0)} in ~1s`);
   const t3 = dummy(g, 'troll', -5, -35, 1000);
   t3.hp = 500;
   g.onDieHit(t3);

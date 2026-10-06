@@ -61,11 +61,11 @@ export const THEMES: StageTheme[] = [
   },
   {
     name: '機械の盤', tileA: '#e9dcc9', tileB: '#8d99ae', border: '#5c4033', accent: '#e0a458', inner: '#c9bba8',
-    nest: '#3d405b', home: '#f2cc8f', homeAccent: '#e07a5f', bg: 0x14110e, table: 0xd4b483, portal: 0xffb703, baseWeight: 0.5, hpMul: 1.35,
+    nest: '#3d405b', home: '#f2cc8f', homeAccent: '#e07a5f', bg: 0x14110e, table: 0xd4b483, portal: 0xffb703, baseWeight: 0.5, hpMul: 1.3,
   },
   {
     name: '毒沼の盤', tileA: '#b5c99a', tileB: '#587d44', border: '#283618', accent: '#9ef01a', inner: '#8fa676',
-    nest: '#38b000', home: '#ccff33', homeAccent: '#70e000', bg: 0x0a1406, table: 0x8ba870, portal: 0x9ef01a, baseWeight: 0.45, hpMul: 1.5,
+    nest: '#38b000', home: '#ccff33', homeAccent: '#70e000', bg: 0x0a1406, table: 0x8ba870, portal: 0x9ef01a, baseWeight: 0.45, hpMul: 1.45,
   },
   {
     name: '混沌の盤', tileA: '#3a3a6a', tileB: '#141428', border: '#05050f', accent: '#f72585', inner: '#24244a',

@@ -329,7 +329,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   troll: {
     kind: 'troll', name: '沼トロール', modelH: 2.4, hp: 50, speed: 1.2, dps: 11, radius: 0.85, gold: 4, xp: 4,
-    fromWave: 4, weight: 3, themes: [9, 10], heavy: true, regen: 0.08, color: 0x6a994e,
+    fromWave: 4, weight: 3, themes: [9, 10], heavy: true, regen: 0.06, color: 0x6a994e,
     desc: '2秒間攻撃されないと傷がみるみる再生する。炎や毒で再生を止めろ。',
   },
   frog: {
