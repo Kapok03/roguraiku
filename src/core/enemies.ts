@@ -482,6 +482,10 @@ export function threatWaveHp(threat: number, wave: number): number {
 export function threatWaveDmg(threat: number, wave: number): number {
   return 1 + 0.012 * threatGrowth(threat) * (wave - 1);
 }
+/** 危険度3+: shield size as a fraction of max HP (10% at 3 → 31% at 10) */
+export function shieldFrac(threat: number): number {
+  return threat < 3 ? 0 : 0.1 + 0.03 * (Math.min(threat, MAX_THREAT) - 3);
+}
 /** the last stage (危険度10) */
 export const MAX_THREAT = 10;
 export function threatGold(threat: number): number {

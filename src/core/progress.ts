@@ -50,7 +50,8 @@ export function clearReward(threat: number): number {
 export function applyRunResult(save: SaveData, g: Game, playSeconds: number): RunReward {
   const threat = g.threat;
   const cleared = g.phase === 'victory';
-  const reached = cleared ? FINAL_WAVE : g.wave;
+  // waves fully survived: clearing W10 counts as 10 (dying in W11 doesn't count W11 as reached)
+  const reached = cleared ? FINAL_WAVE : g.wavesCleared;
   const endless = !!g.cfg.endless;
   const runGold = Math.floor(g.gold);
   let milestoneGold = 0;
@@ -114,8 +115,16 @@ export function canBuyUpgrade(save: SaveData, id: string): boolean {
   const m = META_MAP[id];
   const lv = save.upgrades[id] ?? 0;
   if (!m || lv >= m.maxLv) return false;
-  if (!waveReqMet(save, m.reqWave)) return false;
+  if (metaLocked(save, m.id)) return false;
   return affordable(save, metaCost(m, lv));
+}
+
+/** an upgrade still behind its wave / threat-clear requirement (debug mode ignores both) */
+export function metaLocked(save: SaveData, id: string): boolean {
+  const m = META_MAP[id];
+  if (!m || save.debug) return false;
+  if (!waveReqMet(save, m.reqWave)) return true;
+  return m.reqClear !== undefined && save.maxThreatCleared < m.reqClear;
 }
 
 export function buyUpgrade(save: SaveData, id: string): boolean {

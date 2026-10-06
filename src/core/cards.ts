@@ -16,7 +16,7 @@ export interface CardDef {
   /** undefined → available from the beginning */
   unlock?: { cost: number; reqWave: number };
   /** extra condition for appearing in offers */
-  requires?: (owned: Record<string, number>, s: RunStats) => boolean;
+  requires?: (owned: Record<string, number>, s: RunStats, threat: number) => boolean;
   evo?: { skill: SkillId; partner: string };
   tags?: string[];
 }
@@ -49,9 +49,16 @@ export const SK = {
   turretInterval: (lv: number) => 4.2 - 0.5 * lv,
   laserMul: (lv: number) => 2.5 + 0.8 * lv,
   laserWidth: 0.55,
+  /** laser damage grows with the wave so it keeps up with enemy HP */
+  laserWaveGrowth: 0.05,
+  laserSlow: 0.3,
+  laserSlowDur: 2,
   thornsMul: (lv: number) => 1.5 + 1.5 * lv,
   thornsRange: (lv: number) => 7 + lv,
 };
+
+/** enemy shields appear from this threat level on */
+export const SHIELD_THREAT = 3;
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const skill = (id: SkillId) => (s: RunStats, lv: number) => {
@@ -65,58 +72,58 @@ export const CARDS: CardDef[] = [
   // ───────────── STAT CARDS ─────────────
   {
     id: 'power', name: '研がれた角', icon: 'sword', rarity: 'common', kind: 'stat', maxLv: 8,
-    desc: () => '攻撃力 +25%',
+    desc: (lv) => `攻撃力 +25%（合計 +${lv * 25}%）`,
     apply: (s, lv) => { s.atk *= 1 + 0.25 * lv; },
   },
   {
     id: 'reload', name: '早撃ち', icon: 'timer', rarity: 'common', kind: 'stat', maxLv: 6,
-    desc: () => 'ダイス装填速度 +15%',
+    desc: (lv) => `ダイス装填速度 +15%（合計 +${lv * 15}%）`,
     apply: (s, lv) => { s.reloadTime /= 1 + 0.15 * lv; },
   },
   {
     id: 'stock', name: '大きなポーチ', icon: 'bag', rarity: 'common', kind: 'stat', maxLv: 4,
-    desc: () => 'ダイスの最大ストック +1、装填速度 +5%',
+    desc: (lv) => `ダイスの最大ストック +1、装填速度 +5%（合計 ストック+${lv}・装填+${lv * 5}%）`,
     apply: (s, lv) => { s.maxStock += lv; s.reloadTime /= 1 + 0.05 * lv; },
   },
   {
     id: 'size', name: '巨大化', icon: 'expand', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => 'ダイスの大きさ +20%・ダメージ +10%',
+    desc: (lv) => `ダイスの大きさ +20%・ダメージ +10%（合計 +${lv * 20}%・+${lv * 10}%）`,
     apply: (s, lv) => { s.size *= 1 + 0.2 * lv; s.atk *= 1 + 0.1 * lv; },
     tags: ['bowling'],
   },
   {
     id: 'pierce', name: '重量級', icon: 'weight', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => '貫通 +1、転がる距離 +25%、転がりダメージ +15%（重い敵には残り貫通ぶん大ダメージ）',
+    desc: (lv) => `貫通 +1、転がる距離 +25%、転がりダメージ +15%（合計 貫通+${lv}・距離+${lv * 25}%・+${lv * 15}%）。重い敵には残り貫通ぶん大ダメージ`,
     apply: (s, lv) => { s.pierce += lv; s.rollDist *= 1 + 0.25 * lv; s.rollMul *= 1 + 0.15 * lv; },
     tags: ['bowling'],
   },
   {
     id: 'wall', name: 'ライフアップ', icon: 'heart', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => '最大ライフ +40%（取得時に回復）',
+    desc: (lv) => `最大ライフ +40%（合計 +${lv * 40}%、取得時に回復）`,
     apply: (s, lv) => { s.wallMaxHp *= 1 + 0.4 * lv; },
     tags: ['fort'],
   },
   {
     id: 'regen', name: 'リジェネ', icon: 'plus', rarity: 'common', kind: 'stat', maxLv: 5,
-    desc: () => 'ライフが毎秒 最大ライフの0.8% 回復',
+    desc: (lv) => `ライフが毎秒 最大ライフの${(lv * 0.8).toFixed(1)}% 回復`,
     apply: (s, lv) => { s.regen += 0.008 * lv; },
     tags: ['fort'],
   },
   {
     id: 'armor', name: 'お守り', icon: 'shield', rarity: 'common', kind: 'stat', maxLv: 4,
-    desc: () => '自陣に入られた時のライフ減少 -10%',
+    desc: (lv) => `自陣に入られた時のライフ減少 -10%（合計 -${Math.round((1 - Math.pow(0.9, lv)) * 100)}%）`,
     apply: (s, lv) => { s.armor = 1 - Math.pow(0.9, lv); },
     unlock: { cost: 120, reqWave: 3 },
     tags: ['fort'],
   },
   {
     id: 'xp', name: '学習', icon: 'book', rarity: 'common', kind: 'stat', maxLv: 3,
-    desc: () => '獲得経験値 +20%',
+    desc: (lv) => `獲得経験値 +20%（合計 +${lv * 20}%）`,
     apply: (s, lv) => { s.xpMul *= 1 + 0.2 * lv; },
   },
   {
     id: 'greed', name: '強欲', icon: 'coin', rarity: 'common', kind: 'stat', maxLv: 3,
-    desc: () => '獲得コイン +30%',
+    desc: (lv) => `獲得コイン +30%（合計 +${lv * 30}%）`,
     apply: (s, lv) => { s.goldMul *= 1 + 0.3 * lv; },
     unlock: { cost: 150, reqWave: 4 },
   },
@@ -128,8 +135,9 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'multi', name: 'マルチスロー', icon: 'multi', rarity: 'epic', kind: 'stat', maxLv: 2,
-    desc: () => '1回の投擲でダイス +1個',
+    desc: (lv) => `1回の投擲でダイス +1個（合計 +${lv}個）`,
     apply: (s, lv) => { s.dicePerThrow += lv; },
+    requires: (_o, s) => !s.singleDie,
     tags: ['combo'],
   },
   {
@@ -149,29 +157,35 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'moat', name: 'ぬかるみマス', icon: 'waves', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: () => '自陣から8マス(m)以内の敵の移動速度 -25%',
+    desc: (lv) => `自陣から8マス(m)以内の敵の移動速度 -${Math.min(75, lv * 25)}%`,
     apply: (s, lv) => { s.moatSlow = Math.min(0.75, 0.25 * lv); },
     unlock: { cost: 300, reqWave: 7 },
     tags: ['fort'],
   },
   {
     id: 'luck', name: '四つ葉', icon: 'clover', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: () => 'レアカードが出やすくなる、コイン +10%',
+    desc: (lv) => `レアカードが出やすくなる（幸運+${lv * 2}）、コイン +${lv * 10}%`,
     apply: (s, lv) => { s.luck += 2 * lv; s.goldMul *= 1 + 0.1 * lv; },
     unlock: { cost: 400, reqWave: 9 },
   },
   {
-    id: 'slayer', name: '巨人殺し', icon: 'skull', rarity: 'rare', kind: 'stat', maxLv: 3,
-    desc: () => 'ボスへのダメージ +40%',
-    apply: (s, lv) => { s.bossDmg *= 1 + 0.4 * lv; },
+    id: 'slayer', name: '巨人殺し', icon: 'skull', rarity: 'rare', kind: 'stat', maxLv: 4,
+    desc: (lv) => `ボス・精鋭へのダメージ +25%（合計 +${lv * 25}%）`,
+    apply: (s, lv) => { s.bossDmg *= 1 + 0.25 * lv; },
     unlock: { cost: 600, reqWave: 10 },
   },
   {
     id: 'vampire', name: '吸血の刻印', icon: 'drop', rarity: 'epic', kind: 'stat', maxLv: 2,
-    desc: () => '与えたダメージの1.5%ぶんライフを回復',
-    apply: (s, lv) => { s.vampire += 0.015 * lv; },
+    desc: (lv) => `与えたダメージの1.5%ぶんライフを回復（毎秒 最大ライフの${1 + lv}%まで）`,
+    apply: (s, lv) => { s.vampire += 0.015 * lv; s.vampCap = 0.01 + 0.01 * lv; },
     unlock: { cost: 900, reqWave: 12 },
     tags: ['fort'],
+  },
+  {
+    id: 'shieldbreak', name: 'シールド砕き', icon: 'hammer', rarity: 'common', kind: 'stat', maxLv: 5,
+    desc: (lv) => `敵のシールドへのダメージ +15%（合計 +${lv * 15}%）`,
+    apply: (s, lv) => { s.shieldDmg *= 1 + 0.15 * lv; },
+    requires: (_o, _s, threat) => threat >= SHIELD_THREAT,
   },
   {
     id: 'glass', name: 'ガラスの大砲', icon: 'glass', rarity: 'epic', kind: 'stat', maxLv: 1,
@@ -244,13 +258,13 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'turret', name: 'レーザー砲台', icon: 'turret', rarity: 'epic', kind: 'skill', maxLv: 5,
-    desc: (lv) => `${SK.turretInterval(lv).toFixed(1)}秒ごとに砲台がレーザーを発射。直線上の敵を全て貫通（攻撃力×${SK.laserMul(lv).toFixed(1)}）`,
+    desc: (lv) => `${SK.turretInterval(lv).toFixed(1)}秒ごとに砲台がレーザーを発射。直線上の敵を全て貫通（攻撃力×${SK.laserMul(lv).toFixed(1)}、ウェーブごとに威力+${Math.round(SK.laserWaveGrowth * 100)}%）、当たった敵は${SK.laserSlowDur}秒間 ${Math.round(SK.laserSlow * 100)}%減速`,
     apply: skill('turret'),
     unlock: { cost: 700, reqWave: 9 },
   },
   {
     id: 'gravity', name: '重力ダイス', icon: 'orbit', rarity: 'epic', kind: 'skill', maxLv: 5,
-    desc: (lv) => `止まった地点に半径${SK.gravityRadius(lv).toFixed(1)}mの敵を引き寄せ圧縮`,
+    desc: (lv) => `止まった地点に半径${SK.gravityRadius(lv).toFixed(1)}mの敵を引き寄せ圧縮（ボス・大型の敵は吸い込みにくい）`,
     apply: skill('gravity'),
     unlock: { cost: 1000, reqWave: 11 },
     tags: ['element'],
@@ -287,16 +301,16 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'evo_jackpot', name: 'ジャックポット', icon: 'pair', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】ペアが3つ揃い扱いに。揃うたびにコイン獲得',
+    desc: () => '【進化】ペアが3つ揃い扱いに。揃った衝撃波が敵に当たるとコイン獲得',
     apply: evo('evo_jackpot'),
     evo: { skill: 'combo', partner: 'loaded' },
     unlock: { cost: 3000, reqWave: 16 },
   },
   {
     id: 'evo_blackhole', name: 'ブラックホール', icon: 'orbit', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】重力の範囲×1.6、吸い込んだ敵に継続ダメージ',
+    desc: () => '【進化】重力の範囲×1.6、吸い込んだ敵に継続ダメージ（ボス・大型の敵は吸い込みにくい）',
     apply: evo('evo_blackhole'),
-    evo: { skill: 'gravity', partner: 'size' },
+    evo: { skill: 'gravity', partner: 'glass' },
     unlock: { cost: 3500, reqWave: 18 },
   },  {
     id: 'evo_fortress', name: '茨の要塞', icon: 'spikes', rarity: 'legendary', kind: 'evo', maxLv: 1,
@@ -307,7 +321,7 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'evo_inferno', name: '煉獄', icon: 'flame', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】炎の範囲×1.5・持続×2・威力×1.5',
+    desc: () => '【進化】炎の範囲×1.5・持続×2・威力×1.5、さらに炎が左右に燃え広がる',
     apply: evo('evo_inferno'),
     evo: { skill: 'fire', partner: 'moat' },
     unlock: { cost: 2200, reqWave: 12 },

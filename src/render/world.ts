@@ -89,6 +89,10 @@ export class World {
   private themeIdx = 0;
   private boardSideMat!: THREE.MeshLambertMaterial;
   private thornZone!: THREE.Mesh;
+  private thornEdge!: THREE.Mesh;
+  private moat!: THREE.Group;
+  private moatEdge!: THREE.Mesh;
+  private moatMat!: THREE.MeshBasicMaterial;
 
   private aimGroup = new THREE.Group();
   private aimRings: THREE.Mesh[] = [];
@@ -320,10 +324,46 @@ export class World {
     for (let i = 0; i < 70; i++) {
       const sp = new THREE.Mesh(sharedGeo.cone, spikeMat);
       sp.scale.set(0.25, 0.6 + Math.random() * 0.5, 0.25);
-      sp.position.set(-FIELD_HALF_W + Math.random() * FIELD_HALF_W * 2, 0.3, -0.6 - Math.random() * 1.6);
+      // spread over the whole trap; z is placed every frame from the current range
+      sp.userData.t = Math.random();
+      sp.position.set(-FIELD_HALF_W + 0.3 + Math.random() * (FIELD_HALF_W * 2 - 0.6), 0.3, -1);
       sp.rotation.set((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6);
       this.thorns.add(sp);
     }
+    // a bright line marks where the trap ends
+    this.thornEdge = new THREE.Mesh(
+      new THREE.PlaneGeometry(FIELD_HALF_W * 2, 0.18),
+      new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: 0.85, depthWrite: false }),
+    );
+    this.thornEdge.rotation.x = -Math.PI / 2;
+    this.thornEdge.position.y = 0.04;
+    this.thorns.add(this.thornEdge);
+    // ぬかるみマス: a muddy band in front of home, as deep as the slow reaches
+    this.moat = new THREE.Group();
+    this.moatMat = new THREE.MeshBasicMaterial({ color: 0x7f5539, transparent: true, opacity: 0.3, depthWrite: false });
+    const mud = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_HALF_W * 2, 1), this.moatMat);
+    mud.rotation.x = -Math.PI / 2;
+    mud.position.set(0, 0.025, -0.5);
+    mud.scale.y = 1;
+    mud.userData.mud = true;
+    this.moat.add(mud);
+    const puddleMat = new THREE.MeshBasicMaterial({ color: 0x5e3b26, transparent: true, opacity: 0.45, depthWrite: false });
+    for (let i = 0; i < 18; i++) {
+      const p = new THREE.Mesh(new THREE.CircleGeometry(0.5, 14), puddleMat);
+      p.rotation.x = -Math.PI / 2;
+      p.scale.set(0.6 + Math.random() * 1.2, 0.4 + Math.random() * 0.6, 1);
+      p.position.set(-FIELD_HALF_W + 0.6 + Math.random() * (FIELD_HALF_W * 2 - 1.2), 0.028, -0.5 - Math.random() * 7);
+      this.moat.add(p);
+    }
+    this.moatEdge = new THREE.Mesh(
+      new THREE.PlaneGeometry(FIELD_HALF_W * 2, 0.16),
+      new THREE.MeshBasicMaterial({ color: 0xc68b59, transparent: true, opacity: 0.9, depthWrite: false }),
+    );
+    this.moatEdge.rotation.x = -Math.PI / 2;
+    this.moatEdge.position.set(0, 0.035, -8);
+    this.moat.add(this.moatEdge);
+    this.moat.visible = false;
+    this.scene.add(this.moat);
     this.thornZone = new THREE.Mesh(
       new THREE.PlaneGeometry(FIELD_HALF_W * 2, 1),
       new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: 0.12, depthWrite: false }),
@@ -508,7 +548,7 @@ export class World {
     }
     cam.updateMatrixWorld();
     this.hpBars.begin();
-    if (game) for (const b of this.barQueue) this.hpBars.bar(b[0], b[1], b[2], b[3], b[4], b[5], this.width, this.height);
+    if (game) for (const b of this.barQueue) this.hpBars.bar(b[0], b[1], b[2], b[3], b[4], b[5], this.width, this.height, b[6]);
     this.hpBars.end();
     this.barQueue.length = 0;
     this.texts.update(dt, this.width, this.height);
@@ -524,6 +564,17 @@ export class World {
       const r = SK.thornsRange(tl) + (g.stats.evos.evo_fortress ? 4 : 0);
       this.thornZone.scale.set(1, r, 1);
       this.thornZone.position.z = -r / 2;
+      this.thornEdge.position.z = -r;
+      for (const c of this.thorns.children) if (c.userData.t !== undefined) c.position.z = -0.4 - (c.userData.t as number) * (r - 0.6);
+    }
+    // ぬかるみマス covers the last 8m; deeper colour with more levels
+    const moat = g.stats.moatSlow;
+    this.moat.visible = moat > 0;
+    if (moat > 0) {
+      const mud = this.moat.children[0];
+      mud.scale.y = 8;
+      mud.position.z = -4;
+      this.moatMat.opacity = 0.18 + moat * 0.35;
     }
 
     // enemies
@@ -712,12 +763,12 @@ export class World {
     if (e.poison > 0 && Math.random() < 0.05) this.particles.spawn(e.x, 1, e.z, 0x70e000, 1, 0.5, 0.15, 0.6, -1, 1);
 
     // hp bar (queued; drawn in screen space after the camera is placed for this frame)
-    if (!e.def.boss && (e.hp < e.maxHp || e.elite)) {
-      this.barQueue.push([root.position.x, m.height * root.userData.baseScale + 0.3 + root.position.y, root.position.z, Math.max(0.9, e.radius * 2.2), e.hp / e.maxHp, e.elite]);
+    if (!e.def.boss && (e.hp < e.maxHp || e.elite || (e.maxBarrier > 0 && e.barrier < e.maxBarrier))) {
+      this.barQueue.push([root.position.x, m.height * root.userData.baseScale + 0.3 + root.position.y, root.position.z, Math.max(0.9, e.radius * 2.2), e.hp / e.maxHp, e.elite, e.maxBarrier > 0 ? e.barrier / e.maxBarrier : -1]);
     }
   }
 
-  private barQueue: [number, number, number, number, number, boolean][] = [];
+  private barQueue: [number, number, number, number, number, boolean, number][] = [];
 
   private createDieView(d: Die): DieView {
     const mesh = new THREE.Mesh(this.dieGeo, this.dieMats);
@@ -802,6 +853,8 @@ export class World {
     const disc = o.children[0] as THREE.Mesh;
     const mat = disc.material as THREE.MeshBasicMaterial;
     if (z.kind === 'fire') {
+      o.visible = z.t >= 0; // spreading flames (煉獄) appear a moment later
+      if (z.t < 0) return;
       const grow = Math.min(1, z.t * 6);
       disc.scale.setScalar(z.r * grow * (1 + Math.sin(this.time * 20 + z.id) * 0.04));
       mat.opacity = k > 0.75 ? (1 - k) / 0.25 : 1;
@@ -889,9 +942,25 @@ export class World {
         this.addShake(e.big ? 0.35 : 0.15);
         break;
       case 'shock':
+        if (e.mini) {
+          // 無限分裂 pops: kept cheap (many per throw)
+          if (Math.random() < 0.5) this.ring(e.x, e.z, e.r, 0xff70a6, 0.25, 0.35);
+          this.particles.spawn(e.x, 0.3, e.z, 0xff70a6, 3, 4, 0.14, 0.3, 6, 1);
+          break;
+        }
         this.ring(e.x, e.z, e.r, 0xff70a6, 0.4, 0.5);
         this.particles.spawn(e.x, 0.3, e.z, 0xff70a6, 14, 7, 0.18, 0.5, 6, 2);
         this.addShake(0.2);
+        break;
+      case 'shieldbreak':
+        this.particles.spawn(e.x, e.y + 1, e.z, 0x8ecae6, 10, 4, 0.16, 0.45, 5, 2);
+        this.texts.add('シールド破壊', e.x, e.y + 2.4, e.z, 'combo', 0.7, 1.1, 0.7);
+        break;
+      case 'sweep':
+        // the boss falls and takes the whole board with it
+        this.ring(e.x, e.z, 22, 0xffd166, 0.9, 0.9);
+        this.ring(e.x, e.z, 12, 0xffffff, 0.6, 0.7);
+        this.addShake(0.6);
         break;
       case 'laser': {
         // glowing beam from the turret to the far end

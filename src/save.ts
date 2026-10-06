@@ -1,4 +1,4 @@
-import { newSave, type SaveData } from './core/meta';
+import { DICE_MAP, newSave, type SaveData } from './core/meta';
 
 const KEY = 'dice_bastion_save_v1';
 
@@ -8,6 +8,8 @@ export function loadSave(): SaveData {
     const raw = localStorage.getItem(KEY);
     if (!raw) return base;
     const data = JSON.parse(raw) as Partial<SaveData>;
+    // dice types that were retired fall back to the basic dice
+    if (data.selectedDice && !DICE_MAP[data.selectedDice]) data.selectedDice = 'd_basic';
     return {
       ...base,
       ...data,

@@ -5,7 +5,7 @@
  */
 import { Game } from '../src/core/game';
 import { META_UPGRADES, metaCost, newSave, researchList, type SaveData } from '../src/core/meta';
-import { applyRunResult, buyResearch, buyUpgrade, canResearch, makeRunConfig, upgradeCost } from '../src/core/progress';
+import { applyRunResult, buyResearch, buyUpgrade, canResearch, makeRunConfig, metaLocked, upgradeCost } from '../src/core/progress';
 import { PROFILES, playRun } from './bot';
 
 const prof = PROFILES[process.argv[2] ?? 'normal'];
@@ -16,7 +16,7 @@ const quiet = process.env.QUIET === '1';
 const WEIGHT: Record<string, number> = {
   m_atk: 1.0, m_hp: 0.8, m_reload: 0.9, m_regen: 0.45, m_gold: 0.7, m_xp: 0.5, m_armor: 0.5, m_crit: 0.4,
   m_size: 0.4, m_luck: 0.25, m_stock: 0.6, m_reroll: 0.35, m_banish: 0.2, m_choice: 0.8, m_slot: 0.7,
-  m_auto: 1.2, m_start: 0.5, m_multi: 1.0,
+  m_auto: 1.2, m_start: 0.5, m_multi: 1.0, m_shield: 0.6, m_pick: 0.4,
 };
 
 function spend(save: SaveData): string[] {
@@ -25,7 +25,7 @@ function spend(save: SaveData): string[] {
     let best: { id: string; kind: 'up' | 'res'; score: number; cost: number } | null = null;
     for (const m of META_UPGRADES) {
       const lv = save.upgrades[m.id] ?? 0;
-      if (lv >= m.maxLv || (m.reqWave && save.bestWave < m.reqWave)) continue;
+      if (lv >= m.maxLv || metaLocked(save, m.id)) continue;
       const cost = metaCost(m, lv);
       const score = cost / (WEIGHT[m.id] ?? 0.3);
       if (!best || score < best.score) best = { id: m.id, kind: 'up', score, cost };

@@ -3,7 +3,7 @@
  *   npx tsx tools/verifySkills.ts
  */
 import { Game, type GameEvent } from '../src/core/game';
-import { SK } from '../src/core/cards';
+import { CARD_MAP, SK } from '../src/core/cards';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
 
@@ -198,6 +198,7 @@ for (const [lv, jp] of [[1, false], [5, false], [5, true]] as const) {
   const g = setup(jp ? { multi: 1, combo: lv, loaded: 1, evo_jackpot: 1 } : { multi: 1, combo: lv });
   g.stats.minFace = 6; // force all sixes
   g.stats.dicePerThrow = 2;
+  dummy(g, 'tank', 0, -21);
   g.throwVolley(0, -20);
   const pairMul = g.dice[0].mul;
   const kind = g.dice[0].combo;
@@ -209,6 +210,18 @@ for (const [lv, jp] of [[1, false], [5, false], [5, true]] as const) {
     if (e.t === 'shock') shock++;
   });
   check(`ゾロ目 Lv${lv}${jp ? '+ジャックポット' : ''}: ペア${jp ? '→3つ揃い扱い' : ''} ×${want.toFixed(2)}`, near(pairMul, want) && kind === (jp ? 3 : 2) && (!jp || (gold > 0 && shock === 1)), `mul ${pairMul}, kind ${kind}, gold ${gold.toFixed(0)}, shock ${shock}`);
+  if (jp) {
+    // no enemy in reach → no coins
+    const g0 = setup({ multi: 1, combo: lv, loaded: 1, evo_jackpot: 1 });
+    g0.stats.minFace = 6;
+    g0.stats.dicePerThrow = 2;
+    g0.throwVolley(0, -20);
+    let gold0 = 0;
+    run(g0, 1, (e) => {
+      if (e.t === 'gold') gold0 += e.amount;
+    });
+    check('ジャックポット: 敵に当たらなければコインなし', gold0 === 0, `gold ${gold0}`);
+  }
   if (!jp) {
     const g3 = setup({ multi: 2, combo: lv });
     g3.stats.minFace = 6;
@@ -265,7 +278,7 @@ for (const [lv, pb] of [[1, false], [5, false], [5, true]] as const) {
 
 // ── 重力 / ブラックホール ──
 for (const [lv, bh] of [[1, false], [5, true]] as const) {
-  const g = setup(bh ? { gravity: lv, size: 1, evo_blackhole: 1 } : { gravity: lv });
+  const g = setup(bh ? { gravity: lv, glass: 1, evo_blackhole: 1 } : { gravity: lv });
   const r = SK.gravityRadius(lv) * (bh ? 1.6 : 1);
   const inE = dummy(g, 'grunt', 0, -20 - (r - 0.3));
   const outE = dummy(g, 'grunt', 0, -20 + r + 1.5);
@@ -307,11 +320,26 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const sl = setup({ slayer: 1 });
   const boss = dummy(sl, 'boss_ogre', 0, -20);
   sl.damage(boss, 100, 'impact');
-  check('巨人殺し: ボスへ+40%', near((sl.drainEvents().find((e: GameEvent) => e.t === 'hit') as any).dmg, 140));
+  check('巨人殺し: ボスへ+25%', near((sl.drainEvents().find((e: GameEvent) => e.t === 'hit') as any).dmg, 125));
+  const el = dummy(sl, 'grunt', 3, -20);
+  el.elite = true;
+  sl.damage(el, 100, 'impact');
+  check('巨人殺し: 精鋭にも+25%', near((sl.drainEvents().find((e: GameEvent) => e.t === 'hit') as any).dmg, 125));
+  const sl4 = setup({ slayer: 4 });
+  const b4 = dummy(sl4, 'boss_ogre', 0, -20);
+  sl4.damage(b4, 100, 'impact');
+  check('巨人殺し Lv4: +100%', near((sl4.drainEvents().find((e: GameEvent) => e.t === 'hit') as any).dmg, 200));
   const v = setup({ vampire: 1 });
+  run(v, 1.2);
   v.wallHp = 1;
-  v.damage(dummy(v, 'grunt', 0, -20), 1000, 'impact');
-  check('吸血の刻印: 1.5%回復', near(v.wallHp, 1 + 15));
+  v.damage(dummy(v, 'grunt', 0, -20), 100, 'impact');
+  check('吸血の刻印: 1.5%回復', near(v.wallHp, 1 + 1.5));
+  const v2 = setup({ vampire: 1 });
+  run(v2, 1.2);
+  v2.wallHp = 1;
+  for (let i = 0; i < 20; i++) v2.damage(dummy(v2, 'grunt', 0, -20 - i), 1e6, 'impact');
+  const cap = v2.stats.wallMaxHp * 0.02;
+  check('吸血の刻印 Lv1: 回復は毎秒 最大ライフの2%まで', near(v2.wallHp - 1, cap, 0.05), `healed ${(v2.wallHp - 1).toFixed(1)} / cap ${cap.toFixed(1)}`);
   const six = setup({ six: 2 });
   check('会心の六 Lv2: 出目6 ×2.2', near(six.dieDamage({ value: 6, face: 6, mul: 1, mini: 0 }), six.stats.atk * 6 * 2.2));
   const sn = setup({ snake: 1 });
@@ -380,6 +408,111 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
     if (e.t === 'kill') sd += 10;
   });
   check('ボム兵: 自陣で自爆して大ダメージ・消える', sd === 1 && !bomb.alive && near(dmg, bomb.dps * (1 - b.stats.armor)) && true, `dmg ${dmg.toFixed(1)}, burst ${bomb.dps.toFixed(1)}`);
+}
+
+// ── laser: grows with the wave, slows what it touches ──
+{
+  const g = setup({ turret: 3 });
+  const e = dummy(g, 'grunt', 0, -20);
+  g.fireLaser(6.2, 0.6, 0, -20, 3);
+  const d1 = (g.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
+  g.wave = 21;
+  g.fireLaser(6.2, 0.6, 0, -20, 3);
+  const d21 = (g.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
+  check(`レーザー: ウェーブごとに+${Math.round(SK.laserWaveGrowth * 100)}%（W21で×${(1 + SK.laserWaveGrowth * 20).toFixed(1)}）`, near(d21 / d1, 1 + SK.laserWaveGrowth * 20), `${d1.toFixed(1)} → ${d21.toFixed(1)}`);
+  check(`レーザー: 当たった敵は${SK.laserSlowDur}秒 ${Math.round(SK.laserSlow * 100)}%減速`, near(e.slow, SK.laserSlow) && near(e.slowT, SK.laserSlowDur));
+  const die = 4 * g.stats.atk;
+  console.log(`   参考: W21 Lv3 レーザー ${d21.toFixed(0)} = サイコロ平均(出目4) ${die.toFixed(0)} の ${(d21 / die).toFixed(1)}倍`);
+}
+// ── boss down → board swept ──
+{
+  const g = setup();
+  const boss = dummy(g, 'boss_ogre', 0, -25, 10);
+  const others = [dummy(g, 'grunt', -3, -20), dummy(g, 'mummy', 3, -20), dummy(g, 'slime', 0, -15)];
+  g.damage(boss, 1000, 'impact');
+  check('ボス撃破: 盤上の敵が全滅（分裂・復活なし）', others.every((o: any) => !o.alive) && g.enemies.filter((x: any) => x.alive).length === 0);
+}
+// ── black hole: big enemies resist ──
+{
+  const g = setup({ gravity: 5, glass: 1, evo_blackhole: 1 });
+  const r = SK.gravityRadius(5) * 1.6;
+  const small = dummy(g, 'grunt', 0, -20 - (r - 1));
+  const heavy = dummy(g, 'tank', 3, -20 - (r - 1));
+  const boss = dummy(g, 'boss_ogre', -3, -20 - (r - 1));
+  const d0 = [small, heavy, boss].map((e: any) => Math.hypot(e.x, e.z + 20));
+  settleAt(g, 0, -20);
+  run(g, 0.5);
+  const moved = [small, heavy, boss].map((e: any, i: number) => d0[i] - Math.hypot(e.x, e.z + 20));
+  check('ブラックホール: 大型・ボスは吸い込まれにくい', moved[0] > moved[1] && moved[1] > moved[2] && moved[2] > 0, moved.map((m) => m.toFixed(2)).join(' > '));
+}
+// ── 煉獄: flames spread sideways ──
+{
+  const g = setup({ fire: 5, moat: 1, evo_inferno: 1 });
+  settleAt(g, 0, -20);
+  const fires = g.zones.filter((z: any) => z.kind === 'fire');
+  check('煉獄: 炎が左右に燃え広がる', fires.length === 3 && fires.some((z: any) => z.x < -1) && fires.some((z: any) => z.x > 1), `zones ${fires.length}`);
+}
+// ── 無限分裂 stays light ──
+{
+  const g = setup({ split: 5, multi: 2, evo_mitosis: 1 });
+  g.infiniteStock = true;
+  let peak = 0;
+  for (let k = 0; k < 6; k++) g.throwVolley(-4 + k * 1.6, -20);
+  for (let i = 0; i < 300; i++) {
+    g.step(1 / 60);
+    peak = Math.max(peak, g.dice.length);
+    g.drainEvents();
+  }
+  check('無限分裂: ダイスの数に上限（軽量化）', peak <= 40 + 20, `peak dice ${peak}`);
+}
+// ── shields (危険度3+) ──
+{
+  const mk = (threat: number, cards: Record<string, number> = {}) => {
+    const sv = snapshot(30);
+    sv.maxThreatCleared = 9;
+    sv.selectedThreat = threat;
+    sv.upgrades.m_start = 0;
+    const g: any = new Game(makeRunConfig(sv, 1));
+    for (const [k, v] of Object.entries(cards)) for (let i = 0; i < v; i++) g.debugCard(k, 1);
+    while (g.phase === 'choice' && g.offer) g.choose(g.offer.cards[0]);
+    g.spawnQueue = [];
+    g.enemies = [];
+    return g;
+  };
+  const g2 = mk(2);
+  check('シールド: 危険度2以下はなし', g2.spawnEnemy('grunt', 0, -20).maxBarrier === 0);
+  const g3 = mk(3);
+  const e3 = g3.spawnEnemy('grunt', 0, -20);
+  check('シールド: 危険度3で最大HPの10%', near(e3.maxBarrier, e3.maxHp * 0.1));
+  const g10 = mk(10);
+  const e10 = g10.spawnEnemy('grunt', 0, -20);
+  check('シールド: 危険度10で31%', near(e10.maxBarrier, e10.maxHp * 0.31));
+  const hp0 = e10.hp;
+  g10.damage(e10, e10.maxBarrier * 0.5, 'impact');
+  check('シールド: 先にシールドが削れる', e10.hp === hp0 && near(e10.barrier, e10.maxBarrier * 0.5));
+  const gb = mk(10, { shieldbreak: 2 });
+  const eb = gb.spawnEnemy('grunt', 0, -20);
+  gb.damage(eb, eb.maxBarrier / 1.3 * 0.5, 'impact');
+  check('シールド砕き Lv2: シールドへ+30%', near(eb.barrier, eb.maxBarrier * 0.5));
+  const sv = snapshot(30);
+  sv.upgrades.m_shield = 4;
+  const gm: any = new Game(makeRunConfig(sv, 1));
+  check('盾砕きの技 Lv4: シールドへ+20%', near(gm.stats.shieldDmg, 1.2));
+  const card = CARD_MAP.shieldbreak;
+  check('シールド砕き: 危険度3以上でだけ出る', !g2.eligible(card) && g3.eligible(card));
+}
+// ── giant dice ──
+{
+  const sv = snapshot(30);
+  sv.upgrades.m_multi = 1;
+  sv.research.d_giant = true;
+  sv.selectedDice = 'd_giant';
+  const g: any = new Game(makeRunConfig(sv, 1));
+  const base: any = new Game(makeRunConfig({ ...sv, selectedDice: 'd_basic' }, 1));
+  g.debugCard('multi', 2);
+  check('巨大サイコロ: 1投1個（二刀流・マルチスローも無効）', g.stats.dicePerThrow === 1);
+  check('巨大サイコロ: 大きさ×3・貫通無限・攻撃+50%・装填30%遅い',
+    near(g.stats.size, base.stats.size * 3) && g.stats.pierce >= 999 && near(g.stats.atk, base.stats.atk * 1.5) && near(g.stats.reloadTime, base.stats.reloadTime / 0.7));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

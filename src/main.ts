@@ -9,7 +9,7 @@ import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
 import { themeIndex, themeOf } from './core/themes';
-import { codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -142,11 +142,20 @@ class App {
 
   private onClick(e: Event) {
     const el = (e.target as HTMLElement).closest(
-      '[data-act],[data-tab],[data-buy],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset]',
+      '[data-act],[data-tab],[data-buy],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
     ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
     const d = el.dataset;
+    if (d.filter) {
+      const [group, key] = d.filter.split(':') as ['research' | 'enemy', string];
+      uiFilter[group] = key;
+      audio.play('click');
+      if (this.mode === 'hub') this.refreshHub();
+      else if (this.screens.querySelector('[data-act=close-codex]')) this.rerender(codexPageHtml(this.save));
+      else if (this.dbgMetaTab) this.rerender(debugMetaHtml(this.save, this.dbgMetaTab));
+      return;
+    }
     if (d.tab) {
       this.tab = d.tab as HubTab;
       audio.play('click');
@@ -973,7 +982,7 @@ class App {
           this.world.celebrate(4);
           audio.play('victory');
           this.lordDownAt = performance.now();
-        } else this.hud.bannerShow('BOSS 撃破！', '宝箱を獲得', false);
+        } else this.hud.bannerShow('BOSS 撃破！', '宝箱を獲得 ・ 盤上の敵も一掃した', false);
         break;
       case 'elite':
         this.hud.bannerShow('精鋭出現！', '倒すと宝箱を落とす', false);

@@ -51,6 +51,14 @@ export interface RunStats {
   vampire: number;
   /** multiplier for rolling hits */
   rollMul: number;
+  /** damage multiplier against enemy shields (危険度3+) */
+  shieldDmg: number;
+  /** max healing per second from vampirism (fraction of max life) */
+  vampCap: number;
+  /** giant dice: exactly one die per throw, multi-throw never offered */
+  singleDie: boolean;
+  /** pick any skill when the run starts (meta, unlocked after 危険度10) */
+  startPick: boolean;
 }
 
 export function baseStats(): RunStats {
@@ -83,5 +91,9 @@ export function baseStats(): RunStats {
     bossDmg: 1,
     vampire: 0,
     rollMul: 1,
+    shieldDmg: 1,
+    vampCap: 0,
+    singleDie: false,
+    startPick: false,
   };
 }

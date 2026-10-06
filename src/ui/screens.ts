@@ -4,7 +4,7 @@ import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
-import { affordable, endlessActive, endlessUnlocked, maxSelectableThreat, waveReqMet, type RunReward } from '../core/progress';
+import { affordable, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, waveReqMet, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
@@ -18,6 +18,26 @@ const KIND_TAG: Record<string, string> = {
   evo: '<span class="tag tag-evo">進化</span>',
   util: '',
 };
+
+/** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
+export const uiFilter = { research: 'all', enemy: 'all' };
+
+function filterChips(group: 'research' | 'enemy', items: [string, string][]): string {
+  const cur = uiFilter[group];
+  return `<div class="filter-row">${items.map(([k, label]) => `<button class="chip-btn ${cur === k ? 'active' : ''}" data-filter="${group}:${k}">${label}</button>`).join('')}</div>`;
+}
+
+const ENEMY_FILTERS: [string, string][] = [['all', 'すべて'], ['ground', '地上'], ['flying', '飛行'], ['ranged', '遠距離'], ['special', '特殊能力'], ['boss', 'ボス']];
+function enemyMatches(e: EnemyDef, f: string): boolean {
+  switch (f) {
+    case 'ground': return !e.boss && !e.flying;
+    case 'flying': return !e.boss && !!e.flying;
+    case 'ranged': return !e.boss && e.rangedStopZ !== undefined;
+    case 'special': return !e.boss && !!(e.armor || e.shield || e.regen || e.blink || e.kamikaze || e.revive || e.splitInto || e.heavy);
+    case 'boss': return !!e.boss;
+    default: return true;
+  }
+}
 
 export function threatLabel(t: number): string {
   return t === 0 ? '通常' : `危険度 ${t}`;
@@ -93,7 +113,7 @@ function playTab(save: SaveData): string {
   <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
   <div class="card-panel play-panel">
     <div class="best">
-      <div>${endless ? 'エンドレス最高' : '最高到達'}<b>${endless ? `W${save.bestEndless ?? 0}` : best >= FINAL_WAVE && save.maxThreatCleared >= t ? 'CLEAR' : `W${best}`}</b></div>
+      <div>${endless ? 'エンドレス最高' : '最高クリア'}<b>${endless ? `W${save.bestEndless ?? 0}` : best >= FINAL_WAVE && save.maxThreatCleared >= t ? 'CLEAR' : `W${best}`}</b></div>
       <div>プレイ回数<b>${save.runs}</b></div>
       <div>総撃破<b>${fmt(save.totalKills)}</b></div>
     </div>
@@ -113,7 +133,7 @@ function playTab(save: SaveData): string {
     </div>
     <div class="sel-desc">${dice.desc}<br>${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
   </div>
-  ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}到達</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
+  ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}クリア</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
     <b style="color:var(--text)">遊び方</b><br>
     ・狙いたい場所を<b style="color:var(--text)">タップ</b>するとサイコロを投擲。出目×攻撃力のダメージ！<br>
@@ -146,7 +166,8 @@ export function upgradeTab(save: SaveData): string {
         .map((m) => {
           const lv = save.upgrades[m.id] ?? 0;
           const max = lv >= m.maxLv;
-          const locked = !waveReqMet(save, m.reqWave);
+          const locked = metaLocked(save, m.id);
+          const lockTxt = !waveReqMet(save, m.reqWave) ? `ウェーブ${m.reqWave}クリアで解放` : `危険度${m.reqClear}クリアで解放`;
           const cost = metaCost(m, lv);
           const eff = max ? m.effect(lv) : lv === 0 ? `<b>${m.effect(1)}</b>` : `${m.effect(lv)} → <b>${m.effect(lv + 1)}</b>`;
           return `
@@ -154,7 +175,7 @@ export function upgradeTab(save: SaveData): string {
             <div class="up-ico">${icon(locked ? 'lock' : m.icon, 22)}</div>
             <div class="up-info">
               <div class="up-name">${m.name}<em>Lv ${lv}/${m.maxLv}</em></div>
-              <div class="up-eff">${locked ? `<span class="req">ウェーブ${m.reqWave}到達で解放</span>` : eff}</div>
+              <div class="up-eff">${locked ? `<span class="req">${lockTxt}</span>` : eff}</div>
               ${lvBar(lv, m.maxLv)}
             </div>
             ${save.debug && lv > 0 ? `<button class="btn-sub dbg-step" data-unbuy="${m.id}" aria-label="1レベル戻す">−</button>` : ''}
@@ -168,7 +189,13 @@ export function upgradeTab(save: SaveData): string {
 }
 
 export function researchTab(save: SaveData): string {
-  const items = researchList();
+  const f = uiFilter.research;
+  const items = researchList().filter((r) => {
+    if (f === 'all') return true;
+    if (f === 'dice') return r.kind === 'dice';
+    const c = CARD_MAP[r.id];
+    return !!c && c.kind === f;
+  });
   const open = items.filter((r) => !save.research[r.id]);
   const done = items.filter((r) => save.research[r.id]);
   const row = (r: (typeof items)[number], owned: boolean) => {
@@ -181,7 +208,7 @@ export function researchTab(save: SaveData): string {
         <div class="up-ico ${rar}">${icon(locked && !owned ? 'lock' : r.icon, 22)}</div>
         <div class="up-info">
           <div class="up-name">${r.name}${tag}</div>
-          <div class="up-eff">${locked && !owned ? `<span class="req">ウェーブ${r.reqWave}到達で研究可能</span><br>` : ''}${r.desc}</div>
+          <div class="up-eff">${locked && !owned ? `<span class="req">ウェーブ${r.reqWave}クリアで研究可能</span><br>` : ''}${r.desc}</div>
         </div>
         ${owned && save.debug ? `<button class="btn-sub dbg-step" data-unresearch="${r.id}" aria-label="研究を取り消す">−</button>` : ''}
         ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || !affordable(save, r.cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
@@ -189,6 +216,7 @@ export function researchTab(save: SaveData): string {
   };
   return `
     <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('info', 14)} 研究すると、そのカードがレベルアップの選択肢に<b style="color:var(--text)">出現するようになります</b>。新しいダイスも研究で解放。（${done.length}/${items.length}）</div>
+    ${filterChips('research', [['all', 'すべて'], ['skill', 'スキル'], ['stat', '強化'], ['evo', '進化'], ['dice', 'ダイス']])}
     <div class="section-title">未研究</div>
     ${open.map((r) => row(r, false)).join('') || '<div class="up-eff" style="text-align:center;padding:20px">すべて研究済み！</div>'}
     ${done.length ? `<div class="section-title">研究済み</div>${done.map((r) => row(r, true)).join('')}` : ''}`;
@@ -205,10 +233,15 @@ function codexTab(save: SaveData): string {
     ['進化（スキルLv5＋対応カードで宝箱に出現）', CARDS.filter((c) => c.kind === 'evo')],
   ];
   const evoInfo = CARDS.filter((c) => c.kind === 'evo')
-    .map((c) => `<div style="font-size:11px;color:var(--muted);margin:2px 4px">${c.name} ＝ ${CARD_MAP[c.evo!.skill].name} Lv5 ＋ ${CARD_MAP[c.evo!.partner].name}</div>`)
+    .map((c) => `<div class="evo-recipe">${icon(c.icon, 16)}<b>${c.name}</b><span>＝ ${CARD_MAP[c.evo!.skill].name} Lv5 ＋ ${CARD_MAP[c.evo!.partner].name}</span></div>`)
     .join('');
+  const dice = DICE_TYPES.map((d) => {
+    const ok = !d.unlock || !!save.research[d.id];
+    const col = d.color.toString(16).padStart(6, '0');
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${d.desc}${ok ? '' : '（研究で解放）'}</p></div></div>`;
+  }).join('');
   const enemies = Object.values(ENEMIES)
-    .filter((e) => e.desc)
+    .filter((e) => e.desc && enemyMatches(e, uiFilter.enemy))
     .map((e) => {
       const own = e.themes?.filter((t) => !THEMES[t].mix) ?? [];
       const stages = (own.length ? own : e.themes ?? []).map((t) => THEMES[t].name).join('・');
@@ -218,8 +251,9 @@ function codexTab(save: SaveData): string {
     })
     .join('');
   return `${groups.map(([t, cs]) => `<div class="section-title">${t}</div><div class="codex-grid">${cs.map(card).join('')}</div>`).join('')}
-    <div class="section-title">進化レシピ</div>${evoInfo}
-    <div class="section-title">敵</div><div class="codex-grid">${enemies}</div>`;
+    <div class="section-title">進化レシピ</div><div class="evo-recipes">${evoInfo}</div>
+    <div class="section-title">ダイス</div><div class="codex-grid">${dice}</div>
+    <div class="section-title">敵</div>${filterChips('enemy', ENEMY_FILTERS)}<div class="codex-grid">${enemies || '<div class="up-eff">該当なし</div>'}</div>`;
 }
 
 /** For researched evolutions: which skill level + partner card the offered card leads to. */
@@ -285,6 +319,21 @@ export function codexPageHtml(save: SaveData): string {
 }
 
 // ───────────────────────────── level up ─────────────────────────────
+/** the card text at the next level, with every number that changes shown as "old→new" */
+function descDiff(prev: string, next: string): string {
+  if (prev === next) return next;
+  const re = /(\d+(?:\.\d+)?)/;
+  const a = prev.split(re);
+  const b = next.split(re);
+  // same sentence, only numbers moved → highlight them
+  if (a.length === b.length && a.every((x, i) => i % 2 === 1 || x === b[i])) {
+    return b.map((x, i) => (i % 2 === 1 && x !== a[i] ? `<span class="d-old">${a[i]}</span>→<b class="d-new">${x}</b>` : x)).join('');
+  }
+  // the text grew (a new effect unlocked at this level)
+  if (next.startsWith(prev)) return `${prev}<b class="d-new">${next.slice(prev.length)}</b>`;
+  return `${next}<span class="d-was">（前Lv：${prev}）</span>`;
+}
+
 export function levelUpHtml(g: Game, banishMode: boolean): string {
   const offer = g.offer!;
   const cards = offer.cards
@@ -301,7 +350,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
         <div class="up-ico r-${c.rarity}">${icon(c.icon, 28)}</div>
         <div style="min-width:0">
           <div class="lname">${c.name}<span class="tags">${KIND_TAG[c.kind]}${lvTxt}${hintTxt}</span></div>
-          <div class="ldesc">${c.desc(lv)}</div>
+          <div class="ldesc">${lv >= 2 ? descDiff(c.desc(lv - 1), c.desc(lv)) : c.desc(lv)}</div>
           ${evoReqHtml(c, g)}
         </div>
       </button>`;
@@ -311,17 +360,17 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
   const slotsUsed = g.skillCount;
   return `
   <div class="wrap lv-wrap">
-    <div class="lv-title ${offer.chest ? 'chest' : ''}">
-      <h2>${offer.chest ? '宝箱！' : 'LEVEL UP!'}</h2>
-      <p>${offer.chest ? '撃破報酬：強力なカードを1枚（進化の可能性あり）' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
+    <div class="lv-title ${offer.chest || offer.start ? 'chest' : ''}">
+      <h2>${offer.start ? '英雄の選択' : offer.chest ? '宝箱！' : 'LEVEL UP!'}</h2>
+      <p>${offer.start ? '好きなスキルを1つ選んでゲームを始めよう' : offer.chest ? '撃破報酬：強力なカードを1枚（進化の可能性あり）' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
     </div>
     <div class="cards-wrap"><div class="cards">${cards}</div></div>
     <div class="swipe-hint">◀ 左右にスライドで全部見られます ▶</div>
     <div class="hold-hint">${banishMode ? '除外するカードを長押し' : 'カードを長押しで決定'}</div>
     <div class="lv-actions">
       <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}非表示</button>
-      <button class="btn-sub" data-act="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
-      <button class="btn-sub ${banishMode ? 'active' : ''}" data-act="banish" ${g.banishesLeft <= 0 ? 'disabled' : ''}>${icon('ban', 16)}除外 (${g.banishesLeft})</button>
+      ${offer.start ? '' : `<button class="btn-sub" data-act="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
+      <button class="btn-sub ${banishMode ? 'active' : ''}" data-act="banish" ${g.banishesLeft <= 0 ? 'disabled' : ''}>${icon('ban', 16)}除外 (${g.banishesLeft})</button>`}
     </div>
     <div class="build-row">${skillPips(g)}</div>
     <div class="stat-line">
@@ -346,6 +395,7 @@ export function pauseHtml(g: Game): string {
         <div><small>撃破</small><b>${g.kills}</b></div>
       </div>
       <div class="section-title">現在のビルド</div>
+      ${g.banished.size ? `<div class="banned-row">${icon('ban', 14)} 除外したカード：${[...g.banished].map((id) => `<span>${CARD_MAP[id]?.name ?? id}</span>`).join('')}</div>` : ''}
       <div class="codex-grid pause-build">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${c.desc(g.owned[c.id])}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
       <button class="btn-main gold" data-act="resume">${icon('play', 18)}再開</button>
       <button class="btn-main ghost" data-act="pause-codex">${icon('book', 18)}図鑑（カード・敵・進化）</button>
@@ -357,7 +407,7 @@ export function pauseHtml(g: Game): string {
 
 const SRC_LABEL: Record<string, string> = {
   impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
-  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: '砲台',
+  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー',
 };
 
 export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: number): string {
@@ -365,8 +415,7 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
   const total = Object.values(g.dmgBySource).reduce((a, b) => a + (b ?? 0), 0) || 1;
   const dmg = Object.entries(g.dmgBySource)
     .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
-    .slice(0, 6)
-    .map(([k, v]) => `<div class="dmg-row"><span>${SRC_LABEL[k] ?? k}</span><div class="bar"><i style="width:${((v ?? 0) / total) * 100}%"></i></div><em>${Math.round(((v ?? 0) / total) * 100)}%</em></div>`)
+    .map(([k, v]) => `<div class="dmg-row"><span>${SRC_LABEL[k] ?? k}</span><div class="bar"><i style="width:${((v ?? 0) / total) * 100}%"></i></div><em><b>${fmt(v ?? 0)}</b> ${Math.round(((v ?? 0) / total) * 100)}%</em></div>`)
     .join('');
   const canResearch = researchList().filter((r) => !save.research[r.id] && save.bestWave >= r.reqWave);
   const affordable = canResearch.filter((r) => r.cost <= save.coins);
@@ -386,7 +435,7 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
     <div class="card-panel">
       <div class="reward-list">
         <div><span>戦利品</span><b>${fmt(rew.runGold)}</b></div>
-        ${rew.milestoneGold ? `<div><span>初到達ボーナス（W${rew.milestones.join(', W')}）</span><b>${fmt(rew.milestoneGold)}</b></div>` : ''}
+        ${rew.milestoneGold ? `<div><span>初クリアボーナス（W${rew.milestones.join(', W')}）</span><b>${fmt(rew.milestoneGold)}</b></div>` : ''}
         ${rew.clearGold ? `<div><span>${rew.newThreat ? '初クリア報酬' : 'クリア報酬'}</span><b>${fmt(rew.clearGold)}</b></div>` : ''}
       </div>
       <div class="reward-total">${icon('coin', 26)}<span id="reward-count">0</span></div>

@@ -232,7 +232,7 @@ export class HpBars {
   }
 
   /** world position of the bar's center, enemy width in meters, hp ratio */
-  bar(x: number, y: number, z: number, widthM: number, ratio: number, elite: boolean, w: number, h: number) {
+  bar(x: number, y: number, z: number, widthM: number, ratio: number, elite: boolean, w: number, h: number, shield = -1) {
     this.v.set(x, y, z).project(this.camera);
     if (this.v.z > 1) return;
     const dist = this.camera.position.distanceTo(new THREE.Vector3(x, y, z));
@@ -242,7 +242,7 @@ export class HpBars {
     if (!el) {
       el = document.createElement('div');
       el.className = 'hpb';
-      el.innerHTML = '<i></i>';
+      el.innerHTML = '<i></i><b></b>';
       this.root.appendChild(el);
       this.pool.push(el);
     }
@@ -256,6 +256,9 @@ export class HpBars {
     const fill = el.firstChild as HTMLElement;
     fill.style.width = `${(Math.max(0, ratio) * 100).toFixed(1)}%`;
     fill.style.background = ratio > 0.6 ? '#4ade80' : ratio > 0.3 ? '#facc15' : '#ef4444';
+    // shield (危険度3+): a blue strip over the HP
+    const sh = el.lastChild as HTMLElement;
+    sh.style.width = shield > 0 ? `${(shield * 100).toFixed(1)}%` : '0';
   }
 
   end() {

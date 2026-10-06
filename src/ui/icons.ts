@@ -6,6 +6,8 @@ const P: Record<string, string> = {
   expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
   weight: '<path d="M6 8h12l2 13H4z"/><circle cx="12" cy="5" r="2.5"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  hammer: '<path d="m15 12-8.4 8.4a2 2 0 0 1-2.8-2.8L12.2 9"/><path d="M17.6 15.2 22 10.8"/><path d="m20.9 11.9-6.8-6.8a2 2 0 0 0-1.4-.6H9.4l2.3 2.3a2 2 0 0 1 .6 1.4V12l2.9 2.9a2 2 0 0 0 1.4.6h1.6"/>',
+  shieldx: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 9 6 6M15 9l-6 6"/>',
   wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L22 13.6 13.6 22 4 12.4a4 4 0 0 1 5-5l2 2 3.7-3.1z"/>',
   brick: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9.3h18M3 14.6h18M9 4v5.3M15 9.3v5.3M9 14.6V20"/>',
   book: '<path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>',

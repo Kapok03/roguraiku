@@ -1,10 +1,10 @@
 import { Rng } from './rng';
 import {
-  ENEMIES, STAGE_BOSSES, mixedBossPool, type MissileKind, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatWaveDmg, threatWaveHp, threatGold,
+  ENEMIES, STAGE_BOSSES, mixedBossPool, shieldFrac, type MissileKind, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatWaveDmg, threatWaveHp, threatGold,
   type BossAI, type EnemyDef, type EnemyKind,
 } from './enemies';
 import { THEMES, themeIndex } from './themes';
-import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SK, type CardDef } from './cards';
+import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, type CardDef } from './cards';
 import { computeStats } from './meta';
 import type { RunStats } from './stats';
 
@@ -15,6 +15,8 @@ export const WALL_Z = 0;
 export const THROW_ORIGIN = { x: 0, y: 1.4, z: 1.6 };
 export const MIN_THROW_Z = -46;
 export const MAX_THROW_Z = -0.8;
+/** above this many live dice, 無限分裂's second generation resolves instantly (performance) */
+const MAX_DICE = 40;
 
 export interface Enemy {
   id: number;
@@ -56,6 +58,11 @@ export interface Enemy {
   shield: number;
   /** seconds since last hurt (regeneration starts after 2s) */
   calmT: number;
+  /** shield points (危険度3+) soaked up before HP */
+  barrier: number;
+  maxBarrier: number;
+  /** killed by the boss-down sweep: no splitting / reviving */
+  swept?: boolean;
 }
 
 export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
@@ -137,7 +144,7 @@ export type GameEvent =
   | { t: 'kill'; id: number; x: number; y: number; z: number; kind: EnemyKind; gold: number; xp: number; color: number; boss: boolean }
   | { t: 'lightning'; pts: [number, number, number][] }
   | { t: 'explosion'; x: number; z: number; r: number; big: boolean }
-  | { t: 'shock'; x: number; z: number; r: number }
+  | { t: 'shock'; x: number; z: number; r: number; mini?: boolean }
   | { t: 'combo'; x: number; z: number; kind: 2 | 3; face: number }
   | { t: 'direct'; id: number; x: number; y: number; z: number }
   | { t: 'zone'; id: number }
@@ -154,6 +161,8 @@ export type GameEvent =
   | { t: 'elite'; id: number }
   | { t: 'revive'; id: number; x: number; z: number }
   | { t: 'block'; id: number; x: number; y: number; z: number }
+  | { t: 'shieldbreak'; id: number; x: number; y: number; z: number }
+  | { t: 'sweep'; x: number; z: number }
   | { t: 'blink'; id: number; x: number; z0: number; z1: number }
   | { t: 'selfdestruct'; x: number; z: number; dmg: number }
   | { t: 'laser'; x1: number; z1: number; x2: number; z2: number; w: number }
@@ -199,6 +208,8 @@ export interface RunCheckpoint {
 export interface Offer {
   cards: string[];
   chest: boolean;
+  /** 英雄の選択: pick any skill before the run starts */
+  start?: boolean;
 }
 
 export type Phase = 'playing' | 'choice' | 'over' | 'victory';
@@ -248,6 +259,12 @@ export class Game {
 
   private nextId = 1;
   private volleyId = 1;
+  /** vampirism healing still allowed this second */
+  private vampLeft = 0;
+  /** last wave fully survived (what "reached" means for unlocks and records) */
+  get wavesCleared(): number {
+    return this.phase === 'victory' ? this.wave : Math.max(0, this.wave - 1);
+  }
 
   constructor(cfg: RunConfig) {
     this.cfg = cfg;
@@ -280,7 +297,18 @@ export class Game {
       this.time = r.time;
     }
     this.startWave(r ? r.wave : 1);
-    if (this.pendingLevelUps > 0 || this.pendingChests > 0) this.openOffer();
+    const pick = !r && this.stats.startPick ? this.startPickCards() : [];
+    if (pick.length) {
+      this.offer = { cards: pick, chest: false, start: true };
+      this.phase = 'choice';
+    } else if (this.pendingLevelUps > 0 || this.pendingChests > 0) this.openOffer();
+  }
+
+  /** every skill this save can use (英雄の選択) */
+  private startPickCards(): string[] {
+    return CARDS.filter(
+      (c) => c.kind === 'skill' && !this.owned[c.id] && this.cfg.unlocked.has(c.id) && (!c.requires || c.requires(this.owned, this.stats, this.threat)),
+    ).map((c) => c.id);
   }
 
   /** snapshot for continuing after a reload (taken when a wave starts) */
@@ -434,15 +462,26 @@ export class Game {
       fragment: false,
       shield: def.shield ?? 0,
       calmT: 0,
+      barrier: 0,
+      maxBarrier: 0,
     };
+    this.setBarrier(e);
     if (def.boss) this.bossAlive = true;
     this.enemies.push(e);
     return e;
   }
 
+  /** 危険度3+: every enemy carries a shield worth part of its HP */
+  private setBarrier(e: Enemy) {
+    const t = this.threat;
+    if (t < SHIELD_THREAT) return;
+    e.maxBarrier = e.barrier = e.maxHp * shieldFrac(t);
+  }
+
   private makeElite(e: Enemy) {
     e.elite = true;
     e.maxHp = e.hp = e.hp * 7;
+    this.setBarrier(e);
     e.radius *= 1.3;
     e.speed *= 0.85;
     e.dps *= 2;
@@ -567,14 +606,29 @@ export class Game {
       return;
     }
     if (e.def.armor && !dot) amount *= 1 - e.def.armor;
+    if (e.elite && !e.def.boss) amount *= this.stats.bossDmg;
     if (e.freezeT > 0 && this.stats.evos.evo_zero) amount *= 1.5;
     if (e.slowT > 0 && this.stats.skills.frost) amount *= 1 + 0.06 * this.stats.skills.frost;
     if (e.def.boss) amount *= this.stats.bossDmg;
-    const dealt = Math.min(e.hp, amount);
-    e.hp -= amount;
+    // shields soak damage first (シールド砕き / 盾砕きの技 hit them harder)
+    let toHp = amount;
+    if (e.barrier > 0) {
+      const vsShield = amount * this.stats.shieldDmg;
+      const absorbed = Math.min(e.barrier, vsShield);
+      e.barrier -= absorbed;
+      toHp = (vsShield - absorbed) / this.stats.shieldDmg;
+      if (e.barrier <= 0) this.emit({ t: 'shieldbreak', id: e.id, x: e.x, y: e.y, z: e.z });
+    }
+    const dealt = Math.min(e.hp, toHp) + (amount - toHp);
+    e.hp -= toHp;
     e.hitT = 0.12;
     this.dmgBySource[src] = (this.dmgBySource[src] ?? 0) + dealt;
-    if (this.stats.vampire > 0) this.healWall(dealt * this.stats.vampire);
+    if (this.stats.vampire > 0 && this.vampLeft > 0) {
+      // vampirism is capped per second so it can't outscale late waves
+      const heal = Math.min(this.vampLeft, dealt * this.stats.vampire);
+      this.vampLeft -= heal;
+      this.healWall(heal);
+    }
     if (show) this.emit({ t: 'hit', id: e.id, x: e.x, y: e.y, z: e.z, dmg: amount, big: amount > this.stats.atk * 10, src });
     if (e.hp <= 0) this.kill(e);
   }
@@ -600,7 +654,7 @@ export class Game {
     if (!e.alive) return;
     e.alive = false;
     // revivers get back up once
-    if (e.def.revive && !e.revived) {
+    if (e.def.revive && !e.revived && !e.swept) {
       e.revived = true;
       e.alive = true;
       e.hp = e.maxHp * 0.5;
@@ -618,11 +672,12 @@ export class Game {
     this.gainXp(xp);
     this.emit({ t: 'kill', id: e.id, x: e.x, y: e.y, z: e.z, kind: e.kind, gold, xp, color: e.def.color, boss: !!e.def.boss });
     const split = e.def.splitInto;
-    if (split) {
+    if (split && !e.swept) {
       for (let i = 0; i < split.n; i++) {
         const off = (i - (split.n - 1) / 2) * 1.4;
         const c = this.spawnEnemy(split.kind, e.x + off, e.z + this.rng.range(-0.3, 0.3), true);
         c.maxHp = c.hp = e.maxHp * split.hpFrac;
+        this.setBarrier(c);
         c.fragment = true;
       }
     }
@@ -643,6 +698,17 @@ export class Game {
       this.pendingChests++;
       this.bossAlive = this.enemies.some((o) => o.alive && o.def.boss);
       this.emit({ t: 'bosskill', kind: e.kind });
+      // the wave's boss is down → everything left on the board falls with it
+      if (!this.bossAlive) {
+        this.emit({ t: 'sweep', x: e.x, z: e.z });
+        for (const o of this.enemies) {
+          if (!o.alive) continue;
+          o.swept = true;
+          this.kill(o);
+        }
+        this.projectiles = [];
+        this.spawnQueue = this.spawnQueue.filter((q) => q.t < 0);
+      }
     }
   }
 
@@ -672,14 +738,17 @@ export class Game {
     return list.slice(0, n).map((p) => p[1]);
   }
 
-  private aoe(x: number, z: number, r: number, amount: number, src: DamageSource, onHit?: (e: Enemy) => void) {
+  private aoe(x: number, z: number, r: number, amount: number, src: DamageSource, onHit?: (e: Enemy) => void): number {
+    let n = 0;
     for (const e of this.enemies) {
       if (!e.alive) continue;
       if (Math.hypot(e.x - x, e.z - z) <= r + e.radius) {
         this.damage(e, amount, src);
         onHit?.(e);
+        n++;
       }
     }
+    return n;
   }
 
   private chainLightning(x: number, z: number, base: number) {
@@ -737,10 +806,20 @@ export class Game {
 
   private addFire(x: number, z: number, lv: number) {
     const inf = this.stats.evos.evo_inferno;
-    this.zones.push({
-      id: this.nextId++, kind: 'fire', x, z, r: SK.fireRadius(lv) * (inf ? 1.5 : 1), t: 0, dur: SK.fireDur * (inf ? 2 : 1),
-      dps: this.stats.atk * SK.fireDpsMul(lv) * (inf ? 1.5 : 1), burst: 0,
-    });
+    const r = SK.fireRadius(lv) * (inf ? 1.5 : 1);
+    const zone = (zx: number, zr: number, delay: number) =>
+      this.zones.push({
+        id: this.nextId++, kind: 'fire', x: zx, z, r: zr, t: -delay, dur: SK.fireDur * (inf ? 2 : 1),
+        dps: this.stats.atk * SK.fireDpsMul(lv) * (inf ? 1.5 : 1), burst: 0,
+      });
+    zone(x, r, 0);
+    // 煉獄: the flames spread out to both sides
+    if (inf) {
+      for (const side of [-1, 1]) {
+        const zx = x + side * r * 1.3;
+        if (Math.abs(zx) < FIELD_HALF_W) zone(zx, r * 0.75, 0.35);
+      }
+    }
   }
 
   /** レーザー砲台: a beam from the turret through the target to the far end, hitting everything on the line */
@@ -756,7 +835,7 @@ export class Game {
     const ex = ox + dx * reach;
     const ez = oz + dz * reach;
     const width = SK.laserWidth * (mega ? 2 : 1);
-    const dmg = s.atk * SK.laserMul(lv) * (mega ? 1.5 : 1);
+    const dmg = s.atk * SK.laserMul(lv) * (mega ? 1.5 : 1) * (1 + SK.laserWaveGrowth * (this.wave - 1));
     for (const e of [...this.enemies]) {
       if (!e.alive) continue;
       const px = e.x - ox;
@@ -764,7 +843,11 @@ export class Game {
       const along = px * dx + pz * dz;
       if (along < 0) continue;
       const off = Math.abs(px * dz - pz * dx);
-      if (off <= width + e.radius) this.damage(e, dmg, 'turret');
+      if (off <= width + e.radius) {
+        this.damage(e, dmg, 'turret');
+        e.slow = Math.max(e.slow, SK.laserSlow);
+        e.slowT = Math.max(e.slowT, SK.laserSlowDur);
+      }
     }
     this.emit({ t: 'laser', x1: ox, z1: oz, x2: ex, z2: ez, w: width });
   }
@@ -779,9 +862,9 @@ export class Game {
     if (d.combo === 3 && !d.mini) {
       const first = this.dice.find((o) => o.volley === d.volley && o.face === d.face && o.combo === 3);
       if (first === d) {
-        this.aoe(d.x, d.z, 3.2, this.dieDamage(d), 'shock');
+        const hits = this.aoe(d.x, d.z, 3.2, this.dieDamage(d), 'shock');
         this.emit({ t: 'shock', x: d.x, z: d.z, r: 3.2 });
-        if (this.stats.evos.evo_jackpot) {
+        if (this.stats.evos.evo_jackpot && hits > 0) {
           const g = (3 + this.wave) * this.stats.goldMul;
           this.gold += g;
           this.emit({ t: 'gold', amount: g });
@@ -826,7 +909,7 @@ export class Game {
       // 無限分裂: every small die pops with a small shockwave and the first generation splits once more
       if (s.evos.evo_mitosis) {
         this.aoe(d.x, d.z, 1.5, base * 0.6, 'shock');
-        this.emit({ t: 'shock', x: d.x, z: d.z, r: 1.5 });
+        this.emit({ t: 'shock', x: d.x, z: d.z, r: 1.5, mini: true });
         if (d.mini === 1) this.splitDie(d);
       }
       return;
@@ -851,6 +934,12 @@ export class Game {
     const sl = s.skills.split ?? 0;
     if (sl && (d.mini === 0 || (d.mini === 1 && s.evos.evo_mitosis))) {
       const n = d.mini === 1 ? 2 : SK.splitCount(sl) + (s.evos.evo_mitosis ? 1 : 0);
+      // keep splitting light: past the cap the small dice hit on the spot instead of flying out as new dice
+      if (this.dice.length >= MAX_DICE) {
+        const dmg = this.dieDamage({ ...d, mini: d.mini + 1 }) * n;
+        this.aoe(d.x, d.z, 1.6, dmg, 'mini');
+        return;
+      }
       for (let i = 0; i < n; i++) {
         const ang = (n === 1 ? 0 : (i / (n - 1) - 0.5) * 2.4) + this.rng.range(-0.15, 0.15);
         const ca = Math.cos(ang);
@@ -925,7 +1014,7 @@ export class Game {
           if (Math.hypot(e.x - d.x, e.z - d.z) <= r + e.radius) {
             d.hit.add(e.id);
             // heavy targets get crushed: leftover pierce turns into damage
-            const crush = (e.def.heavy ? 1 + 0.4 * Math.max(0, d.pierce) : 1) * this.stats.rollMul;
+            const crush = (e.def.heavy ? 1 + 0.4 * Math.min(6, Math.max(0, d.pierce)) : 1) * this.stats.rollMul;
             this.damage(e, this.dieDamage(d) * crush, d.turret ? 'turret' : d.mini ? 'mini' : 'roll');
             this.onDieHit(e);
             d.pierce -= e.def.heavy ? 2 : 1;
@@ -1129,6 +1218,7 @@ export class Game {
     for (const z of this.zones) {
       z.t += dt;
       if (z.kind === 'fire') {
+        if (z.t < 0) continue;
         for (const e of this.enemies) {
           if (!e.alive || e.flying) continue;
           if (Math.hypot(e.x - z.x, e.z - z.z) <= z.r + e.radius * 0.5) burn.set(e, Math.max(burn.get(e) ?? 0, z.dps));
@@ -1139,9 +1229,10 @@ export class Game {
           const d = Math.hypot(e.x - z.x, e.z - z.z);
           if (d <= z.r + e.radius) {
             if (z.dps > 0) this.damage(e, z.dps * dt, 'gravity', false);
-            if (e.def.boss) continue;
-            e.pullX = z.x + (e.x - z.x) * 0.15;
-            e.pullZ = z.z + (e.z - z.z) * 0.15;
+            // big enemies resist the pull: bosses barely move, heavy / elite ones half as much
+            const give = e.def.boss ? 0.15 : e.def.heavy || e.elite ? 0.5 : 1;
+            e.pullX = e.x + (z.x + (e.x - z.x) * 0.15 - e.x) * give;
+            e.pullZ = e.z + (z.z + (e.z - z.z) * 0.15 - e.z) * give;
             e.pullT = 0.25;
           }
         }
@@ -1202,6 +1293,7 @@ export class Game {
     if (this.phase !== 'playing') return;
     this.time += dt;
     const s = this.stats;
+    if (s.vampCap > 0) this.vampLeft = Math.min(s.vampCap * s.wallMaxHp, this.vampLeft + s.vampCap * s.wallMaxHp * dt);
 
     // waves
     if (this.waveBreak > 0) {
@@ -1356,7 +1448,7 @@ export class Game {
     if (lv >= c.maxLv) return false;
     if (this.banished.has(c.id)) return false;
     if (c.unlock && !this.cfg.unlocked.has(c.id)) return false;
-    if (c.requires && !c.requires(this.owned, this.stats)) return false;
+    if (c.requires && !c.requires(this.owned, this.stats, this.threat)) return false;
     if (c.kind === 'skill' && lv === 0 && this.skillCount >= this.stats.skillSlots) return false;
     if (c.kind === 'evo') {
       const ev = c.evo!;
@@ -1403,14 +1495,14 @@ export class Game {
   }
 
   reroll(): boolean {
-    if (!this.offer || this.rerollsLeft <= 0) return false;
+    if (!this.offer || this.offer.start || this.rerollsLeft <= 0) return false;
     this.rerollsLeft--;
     this.offer.cards = this.rollOffer(this.offer.chest, new Set(this.offer.cards.filter((c) => !c.startsWith('u_'))));
     return true;
   }
 
   banish(id: string): boolean {
-    if (!this.offer || this.banishesLeft <= 0 || id.startsWith('u_')) return false;
+    if (!this.offer || this.offer.start || this.banishesLeft <= 0 || id.startsWith('u_')) return false;
     this.banishesLeft--;
     this.banished.add(id);
     const others = new Set(this.offer.cards);
@@ -1432,7 +1524,9 @@ export class Game {
       this.gold += g;
       this.emit({ t: 'gold', amount: g });
     } else this.setCardLevel(id, (this.owned[id] ?? 0) + 1);
-    if (this.offer.chest) this.pendingChests--;
+    if (this.offer.start) {
+      // the free starting skill doesn't use up a level-up
+    } else if (this.offer.chest) this.pendingChests--;
     else this.pendingLevelUps--;
     this.offer = null;
     this.phase = 'playing';

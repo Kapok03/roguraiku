@@ -50,7 +50,7 @@ export class Hud {
           <div class="coins">${icon('coin', 14)}<span>0</span></div>
         </div>
       </div>
-      <div class="boss-bar"><div class="boss-name"></div><div class="bar"><i></i></div></div>
+      <div class="boss-bar"><div class="boss-name"></div><div class="bar"><i></i><b class="boss-shield"></b></div></div>
       <div class="banner"><h2></h2><p></p></div>
       <div class="tutorial"><div class="hand">${icon('fist', 44)}</div><p>狙いたい場所をタップしてサイコロを投げよう！</p></div>
       <div class="hud-bottom">
@@ -165,6 +165,7 @@ export class Hud {
       }
       if (boss.enraged) this.bossName.textContent = ENEMIES[boss.kind].name + '（激昂）';
       this.bossFill.style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+      (this.boss.querySelector('.boss-shield') as HTMLElement).style.width = boss.maxBarrier > 0 ? `${(boss.barrier / boss.maxBarrier) * 100}%` : '0';
     } else this.boss.classList.remove('on');
 
     // skills

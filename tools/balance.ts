@@ -14,7 +14,8 @@ function snapshot(level: number): SaveData {
   // a rough "player at progression level N" snapshot
   const lv = (k: number) => Math.round(level * k);
   s.upgrades = {
-    m_atk: lv(1), m_hp: lv(1), m_reload: lv(0.5), m_regen: lv(0.35), m_gold: lv(0.6), m_xp: lv(0.3),
+    // atk/hp/gold levels are scaled so "level N" means the same power as before the +5% rework
+    m_atk: lv(2.4), m_hp: lv(2.5), m_reload: lv(0.5), m_regen: lv(0.35), m_gold: lv(1.2), m_xp: lv(0.3),
     m_armor: lv(0.25), m_crit: lv(0.3), m_size: lv(0.2), m_luck: lv(0.2),
     m_stock: Math.min(3, Math.floor(level / 8)), m_reroll: Math.min(5, Math.floor(level / 5)),
     m_auto: level >= 4 ? 1 : 0, m_choice: level >= 12 ? 1 : 0, m_banish: Math.min(3, Math.floor(level / 10)),

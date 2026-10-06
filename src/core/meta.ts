@@ -13,110 +13,118 @@ export interface MetaUpgrade {
   effect: (lv: number) => string;
   apply: (s: RunStats, lv: number) => void;
   reqWave?: number;
+  /** needs this threat level cleared (危険度 N クリア) */
+  reqClear?: number;
   group: 'attack' | 'defense' | 'economy' | 'tactics';
 }
 
 export const META_UPGRADES: MetaUpgrade[] = [
   {
-    id: 'm_atk', name: '投擲訓練', icon: 'sword', maxLv: 100, baseCost: 25, growth: 1.25, group: 'attack',
-    effect: (lv) => `攻撃力 +${lv * 12}%`,
-    apply: (s, lv) => { s.atk *= 1 + 0.12 * lv; },
+    id: 'm_atk', name: '投擲訓練', icon: 'sword', maxLv: 200, baseCost: 12, growth: 1.06, group: 'attack',
+    effect: (lv) => `攻撃力 +${lv * 5}%`,
+    apply: (s, lv) => { s.atk *= 1 + 0.05 * lv; },
   },
   {
-    id: 'm_reload', name: '装填機構', icon: 'timer', maxLv: 20, baseCost: 40, growth: 1.34, group: 'attack',
+    id: 'm_reload', name: '装填機構', icon: 'timer', maxLv: 20, baseCost: 30, growth: 1.2, group: 'attack',
     effect: (lv) => `装填速度 +${lv * 4}%`,
     apply: (s, lv) => { s.reloadTime /= 1 + 0.04 * lv; },
   },
   {
-    id: 'm_stock', name: 'ダイス袋', icon: 'bag', maxLv: 3, baseCost: 150, growth: 3.2, group: 'attack',
+    id: 'm_stock', name: 'ダイス袋', icon: 'bag', maxLv: 3, baseCost: 100, growth: 2.6, group: 'attack',
     effect: (lv) => `最大ストック +${lv}`,
     apply: (s, lv) => { s.maxStock += lv; },
   },
   {
-    id: 'm_crit', name: '六の目修行', icon: 'crown', maxLv: 15, baseCost: 70, growth: 1.35, group: 'attack', reqWave: 5,
+    id: 'm_crit', name: '六の目修行', icon: 'crown', maxLv: 15, baseCost: 50, growth: 1.22, group: 'attack', reqWave: 5,
     effect: (lv) => `出目6のダメージ +${lv * 10}%`,
     apply: (s, lv) => { s.sixMul *= 1 + 0.1 * lv; },
   },
   {
-    id: 'm_size', name: '大型ダイス', icon: 'expand', maxLv: 10, baseCost: 90, growth: 1.42, group: 'attack', reqWave: 6,
+    id: 'm_size', name: '大型ダイス', icon: 'expand', maxLv: 10, baseCost: 60, growth: 1.25, group: 'attack', reqWave: 6,
     effect: (lv) => `ダイスの大きさ +${lv * 4}%`,
     apply: (s, lv) => { s.size *= 1 + 0.04 * lv; },
   },
   {
-    id: 'm_multi', name: '二刀流の極意', icon: 'multi', maxLv: 1, baseCost: 6000, growth: 1, group: 'attack', reqWave: 15,
-    effect: (lv) => (lv ? '最初から1投で2個' : '最初から1投で2個投げる'),
+    id: 'm_multi', name: '二刀流の極意', icon: 'multi', maxLv: 1, baseCost: 3000, growth: 1, group: 'attack', reqWave: 15,
+    effect: (lv) => (lv ? '最初から1投で2個' : '最初から1投で2個投げる（巨大サイコロには無効）'),
     apply: (s, lv) => { s.dicePerThrow += lv; },
   },
   {
-    id: 'm_hp', name: 'ライフ上限', icon: 'heart', maxLv: 100, baseCost: 22, growth: 1.24, group: 'defense',
-    effect: (lv) => `最大ライフ +${lv * 15}%`,
-    apply: (s, lv) => { s.wallMaxHp *= 1 + 0.15 * lv; },
+    id: 'm_shield', name: '盾砕きの技', icon: 'hammer', maxLv: 20, baseCost: 400, growth: 1.18, group: 'attack', reqClear: 2,
+    effect: (lv) => `敵のシールドへのダメージ +${lv * 5}%`,
+    apply: (s, lv) => { s.shieldDmg *= 1 + 0.05 * lv; },
   },
   {
-    id: 'm_regen', name: '回復の加護', icon: 'plus', maxLv: 15, baseCost: 45, growth: 1.36, group: 'defense',
+    id: 'm_hp', name: 'ライフ上限', icon: 'heart', maxLv: 200, baseCost: 10, growth: 1.06, group: 'defense',
+    effect: (lv) => `最大ライフ +${lv * 6}%`,
+    apply: (s, lv) => { s.wallMaxHp *= 1 + 0.06 * lv; },
+  },
+  {
+    id: 'm_regen', name: '回復の加護', icon: 'plus', maxLv: 15, baseCost: 35, growth: 1.22, group: 'defense',
     effect: (lv) => `毎秒 最大ライフの${(lv * 0.15).toFixed(2)}%回復`,
     apply: (s, lv) => { s.regen += 0.0015 * lv; },
   },
   {
-    id: 'm_armor', name: '守りの心得', icon: 'shield', maxLv: 10, baseCost: 80, growth: 1.4, group: 'defense', reqWave: 4,
+    id: 'm_armor', name: '守りの心得', icon: 'shield', maxLv: 10, baseCost: 50, growth: 1.25, group: 'defense', reqWave: 4,
     effect: (lv) => `ライフ減少 -${lv * 3}%`,
     apply: (s, lv) => { s.armor = 1 - (1 - s.armor) * (1 - 0.03 * lv); },
   },
   {
-    id: 'm_gold', name: '徴税官', icon: 'coin', maxLv: 100, baseCost: 30, growth: 1.25, group: 'economy',
-    effect: (lv) => `獲得コイン +${lv * 10}%`,
-    apply: (s, lv) => { s.goldMul *= 1 + 0.1 * lv; },
+    id: 'm_gold', name: '徴税官', icon: 'coin', maxLv: 200, baseCost: 15, growth: 1.06, group: 'economy',
+    effect: (lv) => `獲得コイン +${lv * 5}%`,
+    apply: (s, lv) => { s.goldMul *= 1 + 0.05 * lv; },
   },
   {
-    id: 'm_xp', name: '戦術書庫', icon: 'book', maxLv: 15, baseCost: 50, growth: 1.36, group: 'economy',
+    id: 'm_xp', name: '戦術書庫', icon: 'book', maxLv: 15, baseCost: 40, growth: 1.22, group: 'economy',
     effect: (lv) => `獲得経験値 +${lv * 6}%`,
     apply: (s, lv) => { s.xpMul *= 1 + 0.06 * lv; },
   },
   {
-    id: 'm_luck', name: '幸運のお守り', icon: 'clover', maxLv: 10, baseCost: 100, growth: 1.45, group: 'economy', reqWave: 5,
+    id: 'm_luck', name: '幸運のお守り', icon: 'clover', maxLv: 10, baseCost: 60, growth: 1.28, group: 'economy', reqWave: 5,
     effect: (lv) => `幸運 +${lv}（レアカード出現率UP）`,
     apply: (s, lv) => { s.luck += lv; },
   },
   {
-    id: 'm_reroll', name: '作戦会議', icon: 'reroll', maxLv: 5, baseCost: 120, growth: 2.0, group: 'tactics', reqWave: 3,
+    id: 'm_reroll', name: '作戦会議', icon: 'reroll', maxLv: 5, baseCost: 80, growth: 1.8, group: 'tactics', reqWave: 3,
     effect: (lv) => `リロール ${lv}回/ラン`,
     apply: (s, lv) => { s.rerolls += lv; },
   },
   {
-    id: 'm_banish', name: '禁書指定', icon: 'ban', maxLv: 3, baseCost: 300, growth: 2.4, group: 'tactics', reqWave: 7,
+    id: 'm_banish', name: '禁書指定', icon: 'ban', maxLv: 3, baseCost: 200, growth: 2.2, group: 'tactics', reqWave: 7,
     effect: (lv) => `除外 ${lv}回/ラン（そのカードは二度と出ない）`,
     apply: (s, lv) => { s.banishes += lv; },
   },
   {
-    id: 'm_choice', name: '参謀', icon: 'cards', maxLv: 1, baseCost: 1500, growth: 1, group: 'tactics', reqWave: 8,
+    id: 'm_choice', name: '参謀', icon: 'cards', maxLv: 1, baseCost: 1000, growth: 1, group: 'tactics', reqWave: 8,
     effect: (lv) => (lv ? 'カード選択肢 4枚' : 'カード選択肢を4枚に'),
     apply: (s, lv) => { s.choices += lv; },
   },
   {
-    id: 'm_slot', name: '魔導回路', icon: 'chip', maxLv: 2, baseCost: 2000, growth: 2.5, group: 'tactics', reqWave: 12,
+    id: 'm_slot', name: '魔導回路', icon: 'chip', maxLv: 2, baseCost: 1500, growth: 2.2, group: 'tactics', reqWave: 12,
     effect: (lv) => `スキル枠 ${4 + lv}`,
     apply: (s, lv) => { s.skillSlots += lv; },
   },
   {
-    id: 'm_auto', name: '自動装填手', icon: 'auto', maxLv: 1, baseCost: 250, growth: 1, group: 'tactics', reqWave: 3,
+    id: 'm_auto', name: '自動装填手', icon: 'auto', maxLv: 1, baseCost: 200, growth: 1, group: 'tactics', reqWave: 3,
     effect: (lv) => (lv ? 'ストック満タン時に自動投擲' : 'ストック満タン時に自動で投擲'),
     apply: (s, lv) => { s.autoThrow = lv > 0; },
   },
   {
-    id: 'm_start', name: '先行投資', icon: 'star', maxLv: 3, baseCost: 400, growth: 2.6, group: 'tactics', reqWave: 6,
+    id: 'm_start', name: '先行投資', icon: 'star', maxLv: 3, baseCost: 300, growth: 2.2, group: 'tactics', reqWave: 6,
     effect: (lv) => `開始時に ${lv}回 レベルアップ`,
     apply: () => {},
+  },
+  {
+    id: 'm_pick', name: '英雄の選択', icon: 'trophy', maxLv: 1, baseCost: 30000, growth: 1, group: 'tactics', reqClear: 10,
+    effect: (lv) => (lv ? 'ゲーム開始時に好きなスキルを1つ選べる' : 'ゲーム開始時に好きなスキルを1つ選んで始められる'),
+    apply: (s, lv) => { s.startPick = lv > 0; },
   },
 ];
 
 export const META_MAP: Record<string, MetaUpgrade> = Object.fromEntries(META_UPGRADES.map((m) => [m.id, m]));
 
-/** past Lv30 the price climbs half as steeply, so late-game runs (危険度6〜10) still buy something */
-const SOFT_LV = 30;
 export function metaCost(m: MetaUpgrade, lv: number): number {
-  if (lv <= SOFT_LV) return Math.round(m.baseCost * Math.pow(m.growth, lv));
-  const late = 1 + (m.growth - 1) * 0.5;
-  return Math.round(m.baseCost * Math.pow(m.growth, SOFT_LV) * Math.pow(late, lv - SOFT_LV));
+  return Math.round(m.baseCost * Math.pow(m.growth, lv));
 }
 
 export interface DiceType {
@@ -141,17 +149,6 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.dicePerThrow += 1; s.atk *= 0.6; },
   },
   {
-    id: 'd_lead', name: '鉛のダイス', desc: '大きく重い。貫通+2・大きさ+40%・攻撃力+25%、装填は30%遅い。', color: 0x8d99ae, pip: '#edf2f4',
-    unlock: { cost: 600, reqWave: 8 },
-    apply: (s) => { s.size *= 1.4; s.pierce += 2; s.rollDist *= 1.25; s.atk *= 1.25; s.reloadTime *= 1.3; },
-  },
-  {
-    id: 'd_storm', name: '嵐のダイス', desc: '雷撃ダイスLv2を所持して開始。攻撃力 -20%。', color: 0xbde0fe, pip: '#023e8a',
-    unlock: { cost: 900, reqWave: 10 },
-    apply: (s) => { s.atk *= 0.8; },
-    startCards: { lightning: 2 },
-  },
-  {
     id: 'd_gold', name: '黄金のダイス', desc: 'コイン+60%・経験値+15%。攻撃力 -20%。稼ぎ用。', color: 0xffd166, pip: '#7f4f24',
     unlock: { cost: 1200, reqWave: 12 },
     apply: (s) => { s.goldMul *= 1.6; s.xpMul *= 1.15; s.atk *= 0.8; },
@@ -160,6 +157,12 @@ export const DICE_TYPES: DiceType[] = [
     id: 'd_chaos', name: '混沌のダイス', desc: '出目が 0,0,1,4,8,12。選択肢+1、最大ライフ -30%。', color: 0x3c096c, pip: '#ff9e00',
     unlock: { cost: 3000, reqWave: 20 },
     apply: (s) => { s.faces = [0, 0, 1, 4, 8, 12]; s.choices += 1; s.wallMaxHp *= 0.7; },
+  },
+  {
+    id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
+    color: 0xe63946, pip: '#fff3b0',
+    unlock: { cost: 2500, reqWave: 15 },
+    apply: (s) => { s.size *= 3; s.pierce = 999; s.atk *= 1.5; s.reloadTime /= 0.7; s.singleDie = true; },
   },
 ];
 
@@ -301,6 +304,7 @@ export function computeStats(base: RunStats, owned: Record<string, number>): Run
     if (lv > 0 && c.apply) c.apply(s, lv);
   }
   if (owned.glass) s.wallMaxHp *= 0.6;
+  if (s.singleDie) s.dicePerThrow = 1;
   s.reloadTime = Math.max(0.18, s.reloadTime);
   return s;
 }
