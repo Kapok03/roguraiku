@@ -368,11 +368,11 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
     </div>
     <div class="cards-wrap"><div class="cards">${cards}</div></div>
     <div class="swipe-hint">◀ 左右にスライドで全部見られます ▶</div>
-    <div class="hold-hint">${banishMode ? '除外するカードを長押し' : 'カードを長押しで決定'}</div>
+    <div class="hold-hint">${banishMode ? '除外するカードを長押し' : offer.start ? 'カードを長押しで決定' : 'カード・リロール・除外は長押しで決定'}</div>
     <div class="lv-actions">
       <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}非表示</button>
-      ${offer.start ? '' : `<button class="btn-sub" data-act="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
-      <button class="btn-sub ${banishMode ? 'active' : ''}" data-act="banish" ${g.banishesLeft <= 0 ? 'disabled' : ''}>${icon('ban', 16)}除外 (${g.banishesLeft})</button>`}
+      ${offer.start ? '' : `<button class="btn-sub hold-btn" data-holdact="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
+      <button class="btn-sub hold-btn ${banishMode ? 'active' : ''}" data-holdact="banish" ${g.banishesLeft <= 0 && !banishMode ? 'disabled' : ''}>${icon('ban', 16)}${banishMode ? '除外をやめる' : `除外 (${g.banishesLeft})`}</button>`}
     </div>
     <div class="build-row">${skillPips(g)}</div>
     <div class="stat-line">
