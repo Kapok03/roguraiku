@@ -8,6 +8,7 @@ import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive,
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
+import { DebugInfo } from './ui/debugInfo';
 import { themeIndex, themeOf } from './core/themes';
 import { codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
@@ -550,9 +551,25 @@ class App {
     }
   }
 
+  /** debug: live numbers down the right side */
+  private infoOn = false;
+  private infoPanel: DebugInfo | null = null;
+  private syncInfoPanel() {
+    if (this.infoOn && this.save.debug && this.game) {
+      this.infoPanel ??= new DebugInfo(this.hud.el);
+      this.infoPanel.update(this.game, 1);
+    } else {
+      this.infoPanel?.remove();
+      this.infoPanel = null;
+    }
+  }
+
   /** in-run debug buttons (debug mode only) */
   private setupDebugPanel() {
     this.hud.el.querySelector('.debug-panel')?.remove();
+    this.infoPanel?.remove();
+    this.infoPanel = null;
+    this.syncInfoPanel();
     if (!this.save.debug || !this.game) return;
     const p = document.createElement('div');
     p.className = 'debug-panel';
@@ -567,6 +584,7 @@ class App {
       <button data-dbg="meta">タイトルの強化</button>
       <button data-dbg="reload">装填無視 OFF</button>
       <button data-dbg="autopick" class="${this.autoPick ? 'on' : ''}">自動選択 ${this.autoPick ? 'ON' : 'OFF'}</button>
+      <button data-dbg="info" class="${this.infoOn ? 'on' : ''}">情報表示 ${this.infoOn ? 'ON' : 'OFF'}</button>
       <button data-dbg="speed">速度 ×1</button>`;
     p.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-dbg]') as HTMLElement | null;
@@ -582,6 +600,12 @@ class App {
         this.screen(html, 'dim');
       };
       switch (b.dataset.dbg) {
+        case 'info':
+          this.infoOn = !this.infoOn;
+          b.textContent = `情報表示 ${this.infoOn ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', this.infoOn);
+          this.syncInfoPanel();
+          break;
         case 'freeze':
           g.freezeEnemies = !g.freezeEnemies;
           b.textContent = `敵の停止 ${g.freezeEnemies ? 'ON' : 'OFF'}`;
@@ -1008,6 +1032,7 @@ class App {
     }
     this.world.render(this.mode === 'run' || this.mode === 'result' ? dt : this.mode === 'hub' ? dt : 0, g);
     if (g && (this.mode === 'run' || this.mode === 'choice')) this.hud.update(g, dt);
+    if (g && this.infoPanel && (this.mode === 'run' || this.mode === 'choice')) this.infoPanel.update(g, dt);
     requestAnimationFrame((tt) => this.frame(tt));
   }
 

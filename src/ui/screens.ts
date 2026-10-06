@@ -407,7 +407,7 @@ export function pauseHtml(g: Game): string {
   </div>`;
 }
 
-const SRC_LABEL: Record<string, string> = {
+export const SRC_LABEL: Record<string, string> = {
   impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
   poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー',
 };
