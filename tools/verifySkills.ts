@@ -577,5 +577,33 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('両方ON: ゴールドカスタム優先（所持コインで判定）', !freeGold(both) && !affordable(both, 6) && affordable(both, 5));
 }
 
+// ── デバッグ: レベルアップ停止 ──
+{
+  const g = setup();
+  g.blockLevelUps = true;
+  for (let i = 0; i < 20; i++) g.damage(dummy(g, 'grunt', 0, -20, 1), 1e9, 'impact');
+  check('レベルアップ停止: 敵を倒しても経験値が入らない', g.level === 1 && g.xp === 0 && g.phase === 'playing', `level ${g.level}`);
+  g.debugLevelUp();
+  check('レベルアップ停止中も手動のレベルアップは使える', g.phase === 'choice' || g.pendingLevelUps > 0);
+  const eb = setup();
+  eb.blockLevelUps = true;
+  const el = dummy(eb, 'grunt', 0, -20, 1);
+  el.elite = true;
+  eb.damage(el, 1e9, 'impact');
+  eb.damage(dummy(eb, 'boss_ogre', 3, -25, 1), 1e9, 'impact');
+  check('レベルアップ・宝箱停止: 精鋭・ボスを倒しても宝箱が出ない', eb.pendingChests === 0, `chests ${eb.pendingChests}`);
+  eb.debugChest();
+  eb.step(1 / 60);
+  check('宝箱ボタン: 手動で宝箱が開く', eb.phase === 'choice' && eb.offer?.chest === true);
+  const ec = setup();
+  const el2 = dummy(ec, 'grunt', 0, -20, 1);
+  el2.elite = true;
+  ec.damage(el2, 1e9, 'impact');
+  check('停止OFF: 精鋭を倒すと宝箱', ec.pendingChests === 1);
+  const h = setup();
+  for (let i = 0; i < 20; i++) h.damage(dummy(h, 'grunt', 0, -20, 1), 1e9, 'impact');
+  check('レベルアップ停止OFF: 通常どおりレベルが上がる', h.level > 1, `level ${h.level}`);
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
 if (fails) process.exit(1);

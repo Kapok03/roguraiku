@@ -908,3 +908,24 @@ button {
 .hold-hint.loud { font-size: 15px; color: #2b1600; background: linear-gradient(180deg, #ffe08a, #ffb703); padding: 6px 14px; margin: 6px auto 2px; width: fit-content; box-shadow: 0 0 18px rgba(255, 183, 3, 0.7); }
 .hold-hint.loud.nudge { animation: nudgeloud 0.7s ease-out; }
 @keyframes nudgeloud { 0% { transform: scale(1); } 25% { transform: scale(1.18); } 50% { transform: scale(1.04); } 75% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+/* debug: live info column on the right */
+.debug-info {
+  position: absolute; right: 6px; top: calc(122px + var(--safe-top)); width: min(46vw, 190px);
+  max-height: calc(100dvh - 240px - var(--safe-top) - var(--safe-bottom)); overflow: hidden;
+  padding: 6px 8px; border-radius: 10px; pointer-events: none; z-index: 5;
+  background: rgba(8, 22, 18, 0.78); border: 1px solid rgba(6, 214, 160, 0.55);
+  font-size: 9.5px; line-height: 1.35; color: #c8f7e5; text-align: left;
+}
+.debug-info h4 { margin: 5px 0 2px; padding-top: 3px; border-top: 1px solid rgba(6, 214, 160, 0.3); font-size: 9.5px; color: #6ef3c5; letter-spacing: 0.04em; }
+.debug-info h4:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+.debug-info > div:not(.di-dmg) { display: flex; justify-content: space-between; gap: 6px; }
+.debug-info > div:not(.di-dmg) span { color: #8fb8aa; flex: none; }
+.debug-info b { font-weight: 800; color: #fff; text-align: right; word-break: break-all; }
+.debug-info em { font-style: normal; color: #ffd166; font-weight: 700; }
+.debug-info p { margin: 1px 0; color: #b6d9cc; font-size: 9px; }
+.debug-info .di-dmg { position: relative; display: flex; justify-content: space-between; gap: 4px; padding: 1px 2px; overflow: hidden; }
+.debug-info .di-dmg i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(76, 201, 240, 0.28); z-index: 0; }
+.debug-info .di-dmg span, .debug-info .di-dmg b { position: relative; z-index: 1; }
+.debug-info .di-none { color: #8fb8aa; }
+@media (min-width: 700px) { .debug-info { font-size: 11px; width: 240px; } .debug-info h4 { font-size: 11px; } .debug-info p { font-size: 10.5px; } }

@@ -8,6 +8,7 @@ import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive,
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
+import { DebugInfo } from './ui/debugInfo';
 import { themeIndex, themeOf } from './core/themes';
 import { codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
@@ -550,23 +551,46 @@ class App {
     }
   }
 
+  /** debug: the whole simulation is stopped (no steps, no throws, no clock) */
+  private gameStopped = false;
+
+  /** debug: live numbers down the right side */
+  private infoOn = false;
+  private infoPanel: DebugInfo | null = null;
+  private syncInfoPanel() {
+    if (this.infoOn && this.save.debug && this.game) {
+      this.infoPanel ??= new DebugInfo(this.hud.el);
+      this.infoPanel.update(this.game, 1);
+    } else {
+      this.infoPanel?.remove();
+      this.infoPanel = null;
+    }
+  }
+
   /** in-run debug buttons (debug mode only) */
   private setupDebugPanel() {
     this.hud.el.querySelector('.debug-panel')?.remove();
+    this.infoPanel?.remove();
+    this.infoPanel = null;
+    this.syncInfoPanel();
     if (!this.save.debug || !this.game) return;
     const p = document.createElement('div');
     p.className = 'debug-panel';
     p.innerHTML = `
       <button data-dbg="god" class="${this.game.invincible ? 'on' : ''}">無敵 ${this.game.invincible ? 'ON' : 'OFF'}</button>
       <button data-dbg="freeze" class="${this.game.freezeEnemies ? 'on' : ''}">敵の停止 ${this.game.freezeEnemies ? 'ON' : 'OFF'}</button>
+      <button data-dbg="gamestop" class="${this.gameStopped ? 'on' : ''}">ゲームの停止 ${this.gameStopped ? 'ON' : 'OFF'}</button>
       <button data-dbg="wave">次のウェーブへ</button>
       <button data-dbg="kill">敵を全滅</button>
       <button data-dbg="level">レベルアップ</button>
+      <button data-dbg="chest">宝箱</button>
+      <button data-dbg="nolevel" class="${this.game.blockLevelUps ? 'on' : ''}">レベルアップ・宝箱停止 ${this.game.blockLevelUps ? 'ON' : 'OFF'}</button>
       <button data-dbg="cards">カードを選ぶ</button>
       <button data-dbg="spawn">敵を出現</button>
       <button data-dbg="meta">タイトルの強化</button>
       <button data-dbg="reload">装填無視 OFF</button>
       <button data-dbg="autopick" class="${this.autoPick ? 'on' : ''}">自動選択 ${this.autoPick ? 'ON' : 'OFF'}</button>
+      <button data-dbg="info" class="${this.infoOn ? 'on' : ''}">情報表示 ${this.infoOn ? 'ON' : 'OFF'}</button>
       <button data-dbg="speed">速度 ×1</button>`;
     p.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-dbg]') as HTMLElement | null;
@@ -582,6 +606,23 @@ class App {
         this.screen(html, 'dim');
       };
       switch (b.dataset.dbg) {
+        case 'info':
+          this.infoOn = !this.infoOn;
+          b.textContent = `情報表示 ${this.infoOn ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', this.infoOn);
+          this.syncInfoPanel();
+          break;
+        case 'nolevel':
+          g.blockLevelUps = !g.blockLevelUps;
+          b.textContent = `レベルアップ・宝箱停止 ${g.blockLevelUps ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', g.blockLevelUps);
+          break;
+        case 'gamestop':
+          // everything stands still (enemies, dice, timers, effects) but the debug buttons keep working
+          this.gameStopped = !this.gameStopped;
+          b.textContent = `ゲームの停止 ${this.gameStopped ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', this.gameStopped);
+          break;
         case 'freeze':
           g.freezeEnemies = !g.freezeEnemies;
           b.textContent = `敵の停止 ${g.freezeEnemies ? 'ON' : 'OFF'}`;
@@ -604,6 +645,9 @@ class App {
           break;
         case 'kill':
           g.debugKillAll();
+          break;
+        case 'chest':
+          g.debugChest();
           break;
         case 'level':
           g.debugLevelUp();
@@ -636,6 +680,7 @@ class App {
 
   // ───────────────────────────── run flow ─────────────────────────────
   startRun(resume?: SavedRun) {
+    this.gameStopped = false; // a new run always starts moving
     audio.init();
     audio.startBgm();
     let cfg = makeRunConfig(this.save);
@@ -961,6 +1006,7 @@ class App {
 
   private tryThrow(x: number, z: number) {
     const g = this.game!;
+    if (this.gameStopped && this.save.debug) return;
     if (g.throwVolley(x, z)) {
       audio.play('throw');
       this.throwsThisRun++;
@@ -982,7 +1028,7 @@ class App {
     const g = this.game;
     // a level-up earned by the final blow waits until the celebration is over
     if (g && this.mode === 'run' && g.phase === 'choice' && !this.celebrating()) this.enterChoice();
-    if (g && this.mode === 'run' && g.phase === 'playing') {
+    if (g && this.mode === 'run' && g.phase === 'playing' && !(this.gameStopped && this.save.debug)) {
       this.acc += dt * this.timeScale;
       this.runTime += dt * this.timeScale;
       let steps = 0;
@@ -1006,8 +1052,10 @@ class App {
       const pressure = Math.min(1, g.enemies.length / 25 + (1 - g.wallHp / g.stats.wallMaxHp) * 0.6);
       audio.setIntensity(0.25 + pressure * 0.75);
     }
-    this.world.render(this.mode === 'run' || this.mode === 'result' ? dt : this.mode === 'hub' ? dt : 0, g);
+    const stopped = this.gameStopped && this.save.debug && this.mode === 'run';
+    this.world.render(stopped ? 0 : this.mode === 'run' || this.mode === 'result' ? dt : this.mode === 'hub' ? dt : 0, g);
     if (g && (this.mode === 'run' || this.mode === 'choice')) this.hud.update(g, dt);
+    if (g && this.infoPanel && (this.mode === 'run' || this.mode === 'choice')) this.infoPanel.update(g, dt);
     requestAnimationFrame((tt) => this.frame(tt));
   }
 
