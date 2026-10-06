@@ -318,8 +318,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     desc: '真鍮の装甲でダメージを4割カット。炎・毒・トゲの罠は軽減されない。',
   },
   bomber: {
-    kind: 'bomber', name: 'ボム兵', modelH: 1.1, hp: 8, speed: 3.8, dps: 28, radius: 0.45, gold: 1, xp: 1,
-    fromWave: 3, weight: 4, themes: [8, 10], kamikaze: true, color: 0x343a40,
+    kind: 'bomber', name: 'ボム兵', modelH: 1.1, hp: 8, speed: 3.4, dps: 20, radius: 0.45, gold: 1, xp: 1,
+    fromWave: 3, weight: 3, themes: [8, 10], kamikaze: true, color: 0x343a40,
     desc: '自陣にたどり着くと自爆して大ダメージ。最優先で倒せ。',
   },
   cannon: {
