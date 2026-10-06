@@ -551,6 +551,9 @@ class App {
     }
   }
 
+  /** debug: the whole simulation is stopped (no steps, no throws, no clock) */
+  private gameStopped = false;
+
   /** debug: live numbers down the right side */
   private infoOn = false;
   private infoPanel: DebugInfo | null = null;
@@ -576,6 +579,7 @@ class App {
     p.innerHTML = `
       <button data-dbg="god" class="${this.game.invincible ? 'on' : ''}">無敵 ${this.game.invincible ? 'ON' : 'OFF'}</button>
       <button data-dbg="freeze" class="${this.game.freezeEnemies ? 'on' : ''}">敵の停止 ${this.game.freezeEnemies ? 'ON' : 'OFF'}</button>
+      <button data-dbg="gamestop" class="${this.gameStopped ? 'on' : ''}">ゲームの停止 ${this.gameStopped ? 'ON' : 'OFF'}</button>
       <button data-dbg="wave">次のウェーブへ</button>
       <button data-dbg="kill">敵を全滅</button>
       <button data-dbg="level">レベルアップ</button>
@@ -605,6 +609,12 @@ class App {
           b.textContent = `情報表示 ${this.infoOn ? 'ON' : 'OFF'}`;
           b.classList.toggle('on', this.infoOn);
           this.syncInfoPanel();
+          break;
+        case 'gamestop':
+          // everything stands still (enemies, dice, timers, effects) but the debug buttons keep working
+          this.gameStopped = !this.gameStopped;
+          b.textContent = `ゲームの停止 ${this.gameStopped ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', this.gameStopped);
           break;
         case 'freeze':
           g.freezeEnemies = !g.freezeEnemies;
@@ -660,6 +670,7 @@ class App {
 
   // ───────────────────────────── run flow ─────────────────────────────
   startRun(resume?: SavedRun) {
+    this.gameStopped = false; // a new run always starts moving
     audio.init();
     audio.startBgm();
     let cfg = makeRunConfig(this.save);
@@ -985,6 +996,7 @@ class App {
 
   private tryThrow(x: number, z: number) {
     const g = this.game!;
+    if (this.gameStopped && this.save.debug) return;
     if (g.throwVolley(x, z)) {
       audio.play('throw');
       this.throwsThisRun++;
@@ -1006,7 +1018,7 @@ class App {
     const g = this.game;
     // a level-up earned by the final blow waits until the celebration is over
     if (g && this.mode === 'run' && g.phase === 'choice' && !this.celebrating()) this.enterChoice();
-    if (g && this.mode === 'run' && g.phase === 'playing') {
+    if (g && this.mode === 'run' && g.phase === 'playing' && !(this.gameStopped && this.save.debug)) {
       this.acc += dt * this.timeScale;
       this.runTime += dt * this.timeScale;
       let steps = 0;
@@ -1030,7 +1042,8 @@ class App {
       const pressure = Math.min(1, g.enemies.length / 25 + (1 - g.wallHp / g.stats.wallMaxHp) * 0.6);
       audio.setIntensity(0.25 + pressure * 0.75);
     }
-    this.world.render(this.mode === 'run' || this.mode === 'result' ? dt : this.mode === 'hub' ? dt : 0, g);
+    const stopped = this.gameStopped && this.save.debug && this.mode === 'run';
+    this.world.render(stopped ? 0 : this.mode === 'run' || this.mode === 'result' ? dt : this.mode === 'hub' ? dt : 0, g);
     if (g && (this.mode === 'run' || this.mode === 'choice')) this.hud.update(g, dt);
     if (g && this.infoPanel && (this.mode === 'run' || this.mode === 'choice')) this.infoPanel.update(g, dt);
     requestAnimationFrame((tt) => this.frame(tt));
