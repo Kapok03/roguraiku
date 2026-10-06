@@ -942,7 +942,9 @@ export class Game {
       const bh = !!s.evos.evo_blackhole;
       this.zones.push({
         id: this.nextId++, kind: 'gravity', x: d.x, z: d.z, r: SK.gravityRadius(gl) * (bh ? EVOS.blackhole.radiusMul : 1), t: 0,
-        dur: bh ? EVOS.blackhole.duration : 0.7, dps: bh ? base * EVOS.blackhole.dpsMul : 0, burst: base * SK.gravityMul(gl),
+        dur: bh ? EVOS.blackhole.duration : 0.7,
+        dps: bh ? base * EVOS.blackhole.dpsMul * EVOS.blackhole.dmgMul : 0,
+        burst: base * SK.gravityMul(gl) * (bh ? EVOS.blackhole.dmgMul : 1),
       });
       this.emit({ t: 'zone', id: this.zones[this.zones.length - 1].id });
     }
