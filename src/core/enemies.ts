@@ -349,7 +349,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   voidbeast: {
     kind: 'voidbeast', name: '虚無の獣', modelH: 1.3, hp: 18, speed: 3.2, dps: 6, radius: 0.55, gold: 2, xp: 2,
-    fromWave: 2, weight: 5, themes: [10], blink: 5, color: 0x7209b7,
+    fromWave: 3, weight: 4, themes: [10], blink: 4, color: 0x7209b7,
     desc: '空間を跳んで瞬時に間合いを詰める。',
   },
   starseer: {
