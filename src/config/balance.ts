@@ -34,27 +34,27 @@ export interface UpgradeCfg {
 }
 
 export const UPGRADES: Record<string, UpgradeCfg> = {
-  m_atk: { maxLv: 200, baseCost: 12, growth: 1.1, perLv: 5 }, // 投擲訓練：攻撃力 +%
-  m_reload: { maxLv: 20, baseCost: 30, growth: 1.2, perLv: 4 }, // 装填機構：装填速度 +%
+  m_atk: { maxLv: 200, baseCost: 80, growth: 1.1, perLv: 5 }, // 投擲訓練：攻撃力 +%
+  m_reload: { maxLv: 20, baseCost: 90, growth: 1.2, perLv: 4 }, // 装填機構：装填速度 +%
   m_stock: { maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1, costs: [100, 260, 680] }, // ダイス袋：最大ストック +
-  m_crit: { maxLv: 15, baseCost: 50, growth: 1.22, perLv: 10, reqWave: 5 }, // 六の目修行：出目6のダメージ +%
-  m_size: { maxLv: 5, baseCost: 60, growth: 1.25, perLv: 4, reqWave: 6 }, // 大型ダイス：ダイスの大きさ +%
+  m_crit: { maxLv: 15, baseCost: 150, growth: 1.22, perLv: 10, reqWave: 5 }, // 六の目修行：出目6のダメージ +%
+  m_size: { maxLv: 5, baseCost: 160, growth: 1.25, perLv: 4, reqWave: 6 }, // 大型ダイス：ダイスの大きさ +%
   m_multi: { maxLv: 1, baseCost: 3000, growth: 1, perLv: 1, reqWave: 15 }, // 二刀流の極意：1投の個数 +
-  m_shield: { maxLv: 20, baseCost: 400, growth: 1.18, perLv: 5, reqClear: 2 }, // 盾砕きの技：シールドへのダメージ +%
-  m_hp: { maxLv: 200, baseCost: 10, growth: 1.1, perLv: 6 }, // ライフ上限：最大ライフ +%
-  m_regen: { maxLv: 15, baseCost: 35, growth: 1.22, perLv: 0.15 }, // 回復の加護：毎秒回復（最大ライフの%）
-  m_armor: { maxLv: 10, baseCost: 50, growth: 1.25, perLv: 3, reqWave: 4 }, // 守りの心得：ライフ減少 -%
+  m_shield: { maxLv: 20, baseCost: 40_000, growth: 1.18, perLv: 5, reqClear: 2 }, // 盾砕きの技：シールドへのダメージ +%
+  m_hp: { maxLv: 200, baseCost: 10, growth: 1.5, perLv: 6 }, // ライフ上限：最大ライフ +%
+  m_regen: { maxLv: 15, baseCost: 35, growth: 1.5, perLv: 0.15 }, // 回復の加護：毎秒回復（最大ライフの%）
+  m_armor: { maxLv: 10, baseCost: 300, growth: 1.25, perLv: 3, reqWave: 4 }, // 守りの心得：ライフ減少 -%
   m_revive: { maxLv: 1, baseCost: 10_000_000, growth: 1, perLv: 1 }, // 不屈の魂：（復活回数）
-  m_gold: { maxLv: 200, baseCost: 15, growth: 1.1, perLv: 5 }, // 徴税官：獲得コイン +%
-  m_xp: { maxLv: 15, baseCost: 40, growth: 1.22, perLv: 6 }, // 戦術書庫：獲得経験値 +%
-  m_luck: { maxLv: 10, baseCost: 60, growth: 1.28, perLv: 1, reqWave: 5 }, // 幸運のお守り：幸運 +
-  m_reroll: { maxLv: 5, baseCost: 80, growth: 1.8, perLv: 1, reqWave: 3 }, // 作戦会議：リロール回数 +
-  m_banish: { maxLv: 3, baseCost: 200, growth: 2.2, perLv: 1, reqWave: 7 }, // 禁書指定：除外回数 +
-  m_choice: { maxLv: 1, baseCost: 1000, growth: 1, perLv: 1, reqWave: 8 }, // 参謀：選択肢 +
-  m_slot: { maxLv: 2, baseCost: 1500, growth: 2.2, perLv: 1, reqWave: 12 }, // 魔導回路：スキル枠 +
-  m_auto: { maxLv: 1, baseCost: 200, growth: 1, perLv: 1, reqWave: 3 }, // 自動装填手：（ON/OFF）
-  m_start: { maxLv: 3, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 6 }, // 先行投資：開始時レベルアップ +
-  m_pick: { maxLv: 1, baseCost: 10_000_000, growth: 1, perLv: 1, reqClear: 10 }, // 英雄の選択：（ON/OFF）
+  m_gold: { maxLv: 200, baseCost: 150, growth: 1.25, perLv: 4 }, // 徴税官：獲得コイン +%
+  m_xp: { maxLv: 15, baseCost: 80, growth: 1.25, perLv: 6 }, // 戦術書庫：獲得経験値 +%
+  m_luck: { maxLv: 10, baseCost: 260, growth: 1.28, perLv: 1, reqWave: 5 }, // 幸運のお守り：幸運 +
+  m_reroll: { maxLv: 5, baseCost: 200, growth: 1.8, perLv: 1, reqWave: 3 }, // 作戦会議：リロール回数 +
+  m_banish: { maxLv: 3, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 }, // 禁書指定：除外回数 +
+  m_choice: { maxLv: 1, baseCost: 10_000, growth: 1, perLv: 1, reqWave: 8 }, // 参謀：選択肢 +
+  m_slot: { maxLv: 2, baseCost: 1500, growth: 2.5, perLv: 1, reqWave: 12 }, // 魔導回路：スキル枠 +
+  m_auto: { maxLv: 1, baseCost: 800, growth: 1, perLv: 1, reqWave: 3 }, // 自動装填手：（ON/OFF）
+  m_start: { maxLv: 3, baseCost: 1000, growth: 2.2, perLv: 1, reqWave: 6 }, // 先行投資：開始時レベルアップ +
+  m_pick: { maxLv: 1, baseCost: 5_000_000, growth: 1, perLv: 1, reqClear: 10 }, // 英雄の選択：（ON/OFF）
 };
 
 /** 研究：カード（レベルアップの選択肢に出るようになる） */
