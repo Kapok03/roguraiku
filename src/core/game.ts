@@ -732,7 +732,8 @@ export class Game {
     }
   }
 
-  private gainXp(x: number) {
+  private gainXp(x: number, force = false) {
+    if (this.blockLevelUps && !force) return; // debug: experience is not collected, no level-ups
     this.xp += x;
     while (this.xp >= this.xpToNext()) {
       this.xp -= this.xpToNext();
@@ -1421,6 +1422,8 @@ export class Game {
 
   // ───────────────────────────── debug tools ─────────────────────────────
   invincible = false;
+  /** debug: killing enemies no longer gives experience, so no level-up cards pop up (the manual レベルアップ button still works) */
+  blockLevelUps = false;
   /** enemies (and their missiles) stop moving and attacking */
   freezeEnemies = false;
 
@@ -1464,7 +1467,7 @@ export class Game {
 
   debugLevelUp() {
     if (this.phase !== 'playing') return;
-    this.gainXp(this.xpToNext() - this.xp + 0.01);
+    this.gainXp(this.xpToNext() - this.xp + 0.01, true);
   }
 
   debugKillAll() {

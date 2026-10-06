@@ -577,5 +577,18 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('両方ON: ゴールドカスタム優先（所持コインで判定）', !freeGold(both) && !affordable(both, 6) && affordable(both, 5));
 }
 
+// ── デバッグ: レベルアップ停止 ──
+{
+  const g = setup();
+  g.blockLevelUps = true;
+  for (let i = 0; i < 20; i++) g.damage(dummy(g, 'grunt', 0, -20, 1), 1e9, 'impact');
+  check('レベルアップ停止: 敵を倒しても経験値が入らない', g.level === 1 && g.xp === 0 && g.phase === 'playing', `level ${g.level}`);
+  g.debugLevelUp();
+  check('レベルアップ停止中も手動のレベルアップは使える', g.phase === 'choice' || g.pendingLevelUps > 0);
+  const h = setup();
+  for (let i = 0; i < 20; i++) h.damage(dummy(h, 'grunt', 0, -20, 1), 1e9, 'impact');
+  check('レベルアップ停止OFF: 通常どおりレベルが上がる', h.level > 1, `level ${h.level}`);
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
 if (fails) process.exit(1);
