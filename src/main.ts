@@ -583,7 +583,8 @@ class App {
       <button data-dbg="wave">次のウェーブへ</button>
       <button data-dbg="kill">敵を全滅</button>
       <button data-dbg="level">レベルアップ</button>
-      <button data-dbg="nolevel" class="${this.game.blockLevelUps ? 'on' : ''}">レベルアップ停止 ${this.game.blockLevelUps ? 'ON' : 'OFF'}</button>
+      <button data-dbg="chest">宝箱</button>
+      <button data-dbg="nolevel" class="${this.game.blockLevelUps ? 'on' : ''}">レベルアップ・宝箱停止 ${this.game.blockLevelUps ? 'ON' : 'OFF'}</button>
       <button data-dbg="cards">カードを選ぶ</button>
       <button data-dbg="spawn">敵を出現</button>
       <button data-dbg="meta">タイトルの強化</button>
@@ -613,7 +614,7 @@ class App {
           break;
         case 'nolevel':
           g.blockLevelUps = !g.blockLevelUps;
-          b.textContent = `レベルアップ停止 ${g.blockLevelUps ? 'ON' : 'OFF'}`;
+          b.textContent = `レベルアップ・宝箱停止 ${g.blockLevelUps ? 'ON' : 'OFF'}`;
           b.classList.toggle('on', g.blockLevelUps);
           break;
         case 'gamestop':
@@ -644,6 +645,9 @@ class App {
           break;
         case 'kill':
           g.debugKillAll();
+          break;
+        case 'chest':
+          g.debugChest();
           break;
         case 'level':
           g.debugLevelUp();

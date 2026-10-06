@@ -682,7 +682,7 @@ export class Game {
     const w = this.wave;
     const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat) * (e.elite ? ELITE.rewardMul : 1);
     const xp = e.fragment ? 0 : e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul * (e.elite ? ELITE.rewardMul : 1);
-    if (e.elite) this.pendingChests++;
+    if (e.elite && !this.blockLevelUps) this.pendingChests++;
     this.gold += gold;
     this.gainXp(xp);
     this.emit({ t: 'kill', id: e.id, x: e.x, y: e.y, z: e.z, kind: e.kind, gold, xp, color: e.def.color, boss: !!e.def.boss });
@@ -715,7 +715,7 @@ export class Game {
     }
     if (e.def.boss) {
       this.bossKills++;
-      this.pendingChests++;
+      if (!this.blockLevelUps) this.pendingChests++;
       this.bossAlive = this.enemies.some((o) => o.alive && o.def.boss);
       this.emit({ t: 'bosskill', kind: e.kind });
       // the wave's boss is down → everything left on the board falls with it
@@ -1422,7 +1422,7 @@ export class Game {
 
   // ───────────────────────────── debug tools ─────────────────────────────
   invincible = false;
-  /** debug: killing enemies no longer gives experience, so no level-up cards pop up (the manual レベルアップ button still works) */
+  /** debug: killing enemies no longer gives experience or treasure chests, so no level-up / chest cards pop up (the manual buttons still work) */
   blockLevelUps = false;
   /** enemies (and their missiles) stop moving and attacking */
   freezeEnemies = false;
@@ -1463,6 +1463,12 @@ export class Game {
     this.projectiles = [];
     this.waveBreak = 0;
     this.startWave(this.wave + 1);
+  }
+
+  /** debug: open a treasure chest right now */
+  debugChest() {
+    if (this.phase !== 'playing') return;
+    this.pendingChests++;
   }
 
   debugLevelUp() {
