@@ -314,8 +314,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   clockwork: {
     kind: 'clockwork', name: 'ゼンマイ兵', modelH: 1.6, hp: 18, speed: 2.0, dps: 6, radius: 0.5, gold: 2, xp: 2,
-    fromWave: 2, weight: 6, themes: [8, 10], armor: 0.4, color: 0xd4a017,
-    desc: '真鍮の装甲でダメージを4割カット。炎・毒・トゲの罠は軽減されない。',
+    fromWave: 2, weight: 5, themes: [8, 10], armor: 0.3, color: 0xd4a017,
+    desc: '真鍮の装甲でダメージを3割カット。炎・毒・トゲの罠は軽減されない。',
   },
   bomber: {
     kind: 'bomber', name: 'ボム兵', modelH: 1.1, hp: 8, speed: 3.4, dps: 20, radius: 0.45, gold: 1, xp: 1,
