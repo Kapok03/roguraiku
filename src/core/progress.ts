@@ -125,6 +125,23 @@ export function buyUpgrade(save: SaveData, id: string): boolean {
   return true;
 }
 
+/** debug: take back one level of a title-screen upgrade (as if it was never bought) */
+export function undoUpgrade(save: SaveData, id: string): boolean {
+  const lv = save.upgrades[id] ?? 0;
+  if (!save.debug || lv <= 0) return false;
+  if (lv === 1) delete save.upgrades[id];
+  else save.upgrades[id] = lv - 1;
+  return true;
+}
+
+/** debug: forget a research (a forgotten dice can no longer stay selected) */
+export function undoResearch(save: SaveData, id: string): boolean {
+  if (!save.debug || !save.research[id]) return false;
+  delete save.research[id];
+  if (save.selectedDice === id) save.selectedDice = 'd_basic';
+  return true;
+}
+
 export function canResearch(save: SaveData, id: string): boolean {
   const it = researchList().find((r) => r.id === id);
   if (!it || save.research[id]) return false;

@@ -848,3 +848,21 @@ button {
   85% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-30px); }
 }
+
+/* pause menu: a long build scrolls, the buttons stay reachable */
+.pause-modal { max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); display: flex; flex-direction: column; overflow: hidden; }
+.pause-modal .pause-build { flex: 1 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-right: 2px; }
+.pause-modal > .btn-main { flex: none; }
+
+/* debug panel can get long */
+.debug-panel { max-height: calc(100dvh - 230px - var(--safe-top) - var(--safe-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+
+/* debug: enemy spawner */
+.spawn-count { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; font-weight: 800; font-size: 13px; }
+.spawn-count b { min-width: 30px; text-align: center; font-size: 18px; color: var(--gold); }
+.spawn-count .btn-sub { padding: 6px 10px; min-width: 0; }
+.spawn-count .btn-sub.active { background: #06d6a0; color: #022c22; }
+.spawn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.spawn-btn { display: flex; align-items: center; gap: 6px; padding: 9px 8px; border-radius: 10px; font: 800 12px var(--font); color: var(--text); background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.15); text-align: left; }
+.spawn-btn:active { transform: scale(0.96); background: rgba(6, 214, 160, 0.25); }
+.spawn-btn i { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.3); }

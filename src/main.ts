@@ -1,15 +1,15 @@
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
-import { ENEMIES, FINAL_WAVE } from './core/enemies';
+import { ENEMIES, FINAL_WAVE, type EnemyKind } from './core/enemies';
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, type SaveData } from './core/meta';
-import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive, makeRunConfig, maxSelectableThreat } from './core/progress';
+import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
 import { themeIndex, themeOf } from './core/themes';
-import { codexPageHtml, debugCardsHtml, hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -103,6 +103,31 @@ class App {
     this.screen(hubHtml(this.save, this.tab));
   }
 
+  /** a title-screen upgrade / research changed: redraw the hub, or (debug, mid-run) the in-game upgrade screen */
+  private refreshMeta() {
+    if (this.mode === 'hub') {
+      this.refreshHub();
+      return;
+    }
+    if (this.game && this.dbgMetaTab) {
+      const cfg = makeRunConfig(this.save);
+      this.game.debugRebase(cfg.base, cfg.unlocked);
+      this.rerender(debugMetaHtml(this.save, this.dbgMetaTab));
+    }
+  }
+
+  /** redraw a scrolling overlay without losing the scroll position */
+  private rerender(html: string) {
+    const top = this.screens.querySelector('.tabs-body')?.scrollTop ?? 0;
+    this.screen(html, 'dim', false);
+    const nb = this.screens.querySelector('.tabs-body');
+    if (nb) nb.scrollTop = top;
+  }
+
+  /** debug overlays (state) */
+  private dbgMetaTab: 'upgrade' | 'research' | null = null;
+  private spawnCount = 5;
+
   private refreshHub() {
     this.world.setTheme(this.hubTheme());
     const body = this.screens.querySelector('.tabs-body');
@@ -113,7 +138,9 @@ class App {
   }
 
   private onClick(e: Event) {
-    const el = (e.target as HTMLElement).closest('[data-act],[data-tab],[data-buy],[data-research],[data-toggle],[data-dbgcard]') as HTMLElement | null;
+    const el = (e.target as HTMLElement).closest(
+      '[data-act],[data-tab],[data-buy],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset]',
+    ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
     const d = el.dataset;
@@ -132,7 +159,7 @@ class App {
       if (buyUpgrade(this.save, d.buy)) {
         audio.play('buy');
         this.persist();
-        this.refreshHub();
+        this.refreshMeta();
       } else audio.play('error');
       return;
     }
@@ -142,8 +169,31 @@ class App {
         const it = CARD_MAP[d.research]?.name ?? DICE_MAP[d.research]?.name;
         this.toast(`「${it}」を研究した！`);
         this.persist();
-        this.refreshHub();
+        this.refreshMeta();
       } else audio.play('error');
+      return;
+    }
+    // debug: take back a title-screen upgrade / research
+    if (d.unbuy || d.unresearch) {
+      const ok = d.unbuy ? undoUpgrade(this.save, d.unbuy) : undoResearch(this.save, d.unresearch!);
+      if (ok) {
+        audio.play('click');
+        this.persist();
+        this.refreshMeta();
+      } else audio.play('error');
+      return;
+    }
+    // debug: enemy spawner
+    if (d.spawnn || d.spawnset) {
+      this.spawnCount = d.spawnset ? Number(d.spawnset) : Math.max(1, Math.min(50, this.spawnCount + Number(d.spawnn)));
+      audio.play('click');
+      this.rerender(debugSpawnHtml(this.spawnCount));
+      return;
+    }
+    if (d.spawn && this.game) {
+      this.game.debugSpawn(d.spawn as EnemyKind, this.spawnCount);
+      audio.play('buy');
+      this.toast(`${ENEMIES[d.spawn as EnemyKind].name} ×${this.spawnCount} を出現させた`);
       return;
     }
     if (d.dbgcard && this.game) {
@@ -228,8 +278,15 @@ class App {
         break;
       case 'close-dbgcards':
         audio.play('click');
+        this.dbgMetaTab = null;
         this.processEvents();
         this.resume();
+        break;
+      case 'dbgmeta-upgrade':
+      case 'dbgmeta-research':
+        audio.play('click');
+        this.dbgMetaTab = d.act === 'dbgmeta-upgrade' ? 'upgrade' : 'research';
+        this.screen(debugMetaHtml(this.save, this.dbgMetaTab), 'dim', false);
         break;
       case 'hide-choice':
         audio.play('click');
@@ -393,20 +450,43 @@ class App {
     const p = document.createElement('div');
     p.className = 'debug-panel';
     p.innerHTML = `
-      <button data-dbg="god">無敵 OFF</button>
+      <button data-dbg="god" class="${this.game.invincible ? 'on' : ''}">無敵 ${this.game.invincible ? 'ON' : 'OFF'}</button>
+      <button data-dbg="freeze" class="${this.game.freezeEnemies ? 'on' : ''}">敵の停止 ${this.game.freezeEnemies ? 'ON' : 'OFF'}</button>
       <button data-dbg="wave">次のウェーブへ</button>
       <button data-dbg="kill">敵を全滅</button>
       <button data-dbg="level">レベルアップ</button>
       <button data-dbg="cards">カードを選ぶ</button>
+      <button data-dbg="spawn">敵を出現</button>
+      <button data-dbg="meta">タイトルの強化</button>
       <button data-dbg="reload">装填無視 OFF</button>
       <button data-dbg="autopick" class="${this.autoPick ? 'on' : ''}">自動選択 ${this.autoPick ? 'ON' : 'OFF'}</button>
       <button data-dbg="speed">速度 ×1</button>`;
     p.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-dbg]') as HTMLElement | null;
       const g = this.game;
-      if (!b || !g || this.mode !== 'run') return;
+      // usable while playing and while the level-up cards are hidden
+      const hiddenChoice = this.mode === 'choice' && this.screens.classList.contains('choice-hidden');
+      if (!b || !g || (this.mode !== 'run' && !hiddenChoice)) return;
       audio.play('click');
+      // overlay screens: the hidden level-up returns when they close (resume → enterChoice)
+      const overlay = (html: string) => {
+        this.setChoiceHidden(false);
+        this.mode = 'paused';
+        this.screen(html, 'dim');
+      };
       switch (b.dataset.dbg) {
+        case 'freeze':
+          g.freezeEnemies = !g.freezeEnemies;
+          b.textContent = `敵の停止 ${g.freezeEnemies ? 'ON' : 'OFF'}`;
+          b.classList.toggle('on', g.freezeEnemies);
+          break;
+        case 'spawn':
+          overlay(debugSpawnHtml(this.spawnCount));
+          break;
+        case 'meta':
+          this.dbgMetaTab = 'upgrade';
+          overlay(debugMetaHtml(this.save, 'upgrade'));
+          break;
         case 'god':
           g.invincible = !g.invincible;
           b.textContent = `無敵 ${g.invincible ? 'ON' : 'OFF'}`;
@@ -422,8 +502,7 @@ class App {
           g.debugLevelUp();
           break;
         case 'cards':
-          this.mode = 'paused';
-          this.screen(debugCardsHtml(g), 'dim');
+          overlay(debugCardsHtml(g));
           break;
         case 'autopick':
           this.autoPick = !this.autoPick;
@@ -615,7 +694,7 @@ class App {
   private setupBuyRepeat() {
     this.screens.addEventListener('pointerdown', (e) => {
       const btn = (e.target as HTMLElement).closest('[data-buy]') as HTMLButtonElement | null;
-      if (!btn || btn.disabled || this.mode !== 'hub' || this.buyRepeat) return;
+      if (!btn || btn.disabled || (this.mode !== 'hub' && !this.dbgMetaTab) || this.buyRepeat) return;
       this.suppressBuyClick = false;
       const id = btn.dataset.buy!;
       const tick = (delay: number) => {
@@ -627,7 +706,7 @@ class App {
         this.buyRepeat.count++;
         this.suppressBuyClick = true;
         if (this.buyRepeat.count % 2 === 1) audio.play('buy');
-        this.refreshHub();
+        this.refreshMeta();
         this.screens.querySelector(`[data-buy="${id}"]`)?.classList.add('repeating');
         this.buyRepeat.timer = window.setTimeout(() => tick(Math.max(35, delay * 0.85)), delay);
       };

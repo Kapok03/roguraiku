@@ -900,6 +900,7 @@ export class Game {
         if (!e.alive) continue;
       }
 
+      if (this.freezeEnemies) continue; // debug: everyone stands still
       // movement
       let sp = e.speed * (1 - e.slow);
       if (e.enraged) sp *= 1.8;
@@ -1092,6 +1093,7 @@ export class Game {
   }
 
   private updateProjectiles(dt: number) {
+    if (this.freezeEnemies) return;
     for (const p of this.projectiles) {
       p.t += dt;
       const k = Math.min(1, p.t / p.dur);
@@ -1229,6 +1231,27 @@ export class Game {
 
   // ───────────────────────────── debug tools ─────────────────────────────
   invincible = false;
+  /** enemies (and their missiles) stop moving and attacking */
+  freezeEnemies = false;
+
+  /** debug: drop any enemy onto the board */
+  debugSpawn(kind: EnemyKind, n: number) {
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? 0 : -6 + (12 * i) / Math.max(1, n - 1) + this.rng.range(-0.3, 0.3);
+      this.spawnEnemy(kind, Math.max(-6.8, Math.min(6.8, x)), SPAWN_Z + 6 - (i % 3) * 1.5 - this.rng.range(0, 1));
+    }
+  }
+
+  /** debug: title-screen upgrades / research changed mid-run → rebuild this run's stats */
+  debugRebase(base: RunStats, unlocked: Set<string>) {
+    this.cfg.base = base;
+    this.cfg.unlocked = unlocked;
+    const prevMax = this.stats.wallMaxHp;
+    this.stats = computeStats(base, this.owned);
+    const ratio = Math.max(0, this.wallHp) / prevMax;
+    this.wallHp = this.stats.wallMaxHp * ratio;
+    if (this.stock > this.stats.maxStock) this.stock = this.stats.maxStock;
+  }
   /** dice never need reloading */
   infiniteStock = false;
 

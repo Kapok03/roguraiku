@@ -1,5 +1,5 @@
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
-import { ENEMIES, FINAL_WAVE, STAGE_BOSSES, threatGold, threatHp, type EnemyKind } from '../core/enemies';
+import { ENEMIES, FINAL_WAVE, STAGE_BOSSES, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
@@ -132,7 +132,7 @@ function lvBar(lv: number, max: number): string {
   return h + '</div>';
 }
 
-function upgradeTab(save: SaveData): string {
+export function upgradeTab(save: SaveData): string {
   const groups: [string, string][] = [
     ['attack', '攻撃'],
     ['defense', 'ライフ'],
@@ -157,6 +157,7 @@ function upgradeTab(save: SaveData): string {
               <div class="up-eff">${locked ? `<span class="req">ウェーブ${m.reqWave}到達で解放</span>` : eff}</div>
               ${lvBar(lv, m.maxLv)}
             </div>
+            ${save.debug && lv > 0 ? `<button class="btn-sub dbg-step" data-unbuy="${m.id}" aria-label="1レベル戻す">−</button>` : ''}
             ${max ? `<button class="btn-buy done" disabled>${icon('check', 16)}MAX</button>` : `<button class="btn-buy" data-buy="${m.id}" ${locked || !affordable(save, cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(cost)}</button>`}
           </div>`;
         })
@@ -166,7 +167,7 @@ function upgradeTab(save: SaveData): string {
     .join('');
 }
 
-function researchTab(save: SaveData): string {
+export function researchTab(save: SaveData): string {
   const items = researchList();
   const open = items.filter((r) => !save.research[r.id]);
   const done = items.filter((r) => save.research[r.id]);
@@ -182,6 +183,7 @@ function researchTab(save: SaveData): string {
           <div class="up-name">${r.name}${tag}</div>
           <div class="up-eff">${locked && !owned ? `<span class="req">ウェーブ${r.reqWave}到達で研究可能</span><br>` : ''}${r.desc}</div>
         </div>
+        ${owned && save.debug ? `<button class="btn-sub dbg-step" data-unresearch="${r.id}" aria-label="研究を取り消す">−</button>` : ''}
         ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || !affordable(save, r.cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
       </div>`;
   };
@@ -336,7 +338,7 @@ export function pauseHtml(g: Game): string {
   const owned = CARDS.filter((c) => c.kind !== 'util' && (g.owned[c.id] ?? 0) > 0);
   return `
   <div class="wrap center-col">
-    <div class="modal">
+    <div class="modal pause-modal">
       <h2>一時停止</h2>
       <div class="kv">
         <div><small>ウェーブ</small><b>${g.wave}</b></div>
@@ -344,7 +346,7 @@ export function pauseHtml(g: Game): string {
         <div><small>撃破</small><b>${g.kills}</b></div>
       </div>
       <div class="section-title">現在のビルド</div>
-      <div class="codex-grid">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${c.desc(g.owned[c.id])}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
+      <div class="codex-grid pause-build">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${c.desc(g.owned[c.id])}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
       <button class="btn-main gold" data-act="resume">${icon('play', 18)}再開</button>
       <button class="btn-main ghost" data-act="pause-codex">${icon('book', 18)}図鑑（カード・敵・進化）</button>
       <button class="btn-main ghost" data-act="settings">${icon('gear', 18)}設定</button>
@@ -422,3 +424,49 @@ export function settingsHtml(save: SaveData): string {
     </div>
   </div>`;
 }
+
+/** debug: title-screen upgrades / research, opened mid-run (changes apply to the current run) */
+export function debugMetaHtml(save: SaveData, tab: 'upgrade' | 'research'): string {
+  return `
+  <div class="wrap">
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('chip', 20)} タイトルの強化（デバッグ）</h2>
+      <button class="btn-icon" data-act="close-dbgcards" aria-label="閉じる">${icon('close', 20)}</button></div>
+    <div class="mode-row">
+      <button class="btn-sub ${tab === 'upgrade' ? 'active' : ''}" data-act="dbgmeta-upgrade">強化</button>
+      <button class="btn-sub ${tab === 'research' ? 'active' : ''}" data-act="dbgmeta-research">研究</button>
+    </div>
+    <div class="card-panel" style="font-size:12px;color:var(--muted)">${icon('info', 14)} 変更は今のゲームにもすぐ反映されます（ダイスの種類はそのまま）。−で取り消し。</div>
+    <div class="tabs-body">${tab === 'upgrade' ? upgradeTab(save) : researchTab(save)}</div>
+    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}ゲームに戻る</button>
+  </div>`;
+}
+
+/** debug: spawn any enemy, any number */
+export function debugSpawnHtml(count: number): string {
+  const groups: [string, EnemyDef[]][] = [];
+  const all = Object.values(ENEMIES);
+  groups.push(['共通', all.filter((e) => !e.themes && !e.boss)]);
+  THEMES.forEach((t, i) => {
+    if (t.mix) return;
+    const list = all.filter((e) => !e.boss && e.themes?.includes(i) && !e.themes.some((x) => x < i && !THEMES[x].mix));
+    if (list.length) groups.push([t.name, list]);
+  });
+  groups.push(['ボス', all.filter((e) => e.boss)]);
+  const btn = (e: EnemyDef) => {
+    const col = e.color.toString(16).padStart(6, '0');
+    return `<button class="spawn-btn" data-spawn="${e.kind}"><i style="background:#${col}"></i>${e.name}</button>`;
+  };
+  return `
+  <div class="wrap">
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('skull', 20)} 敵を出現させる</h2>
+      <button class="btn-icon" data-act="close-dbgcards" aria-label="閉じる">${icon('close', 20)}</button></div>
+    <div class="spawn-count">
+      <span>出現数</span>
+      <button class="btn-sub dbg-step" data-spawnn="-1">−</button><b>${count}</b><button class="btn-sub dbg-step" data-spawnn="1">＋</button>
+      ${[1, 5, 10, 20].map((n) => `<button class="btn-sub ${n === count ? 'active' : ''}" data-spawnset="${n}">${n}</button>`).join('')}
+    </div>
+    <div class="tabs-body">${groups.map(([t, list]) => `<div class="section-title">${t}</div><div class="spawn-grid">${list.map(btn).join('')}</div>`).join('')}</div>
+    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}ゲームに戻る</button>
+  </div>`;
+}
+
