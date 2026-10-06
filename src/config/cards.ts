@@ -120,7 +120,7 @@ export const SKILLS = {
     time: [4, 5, 6, 7, 8], // 兵士がいる秒数
     interval: 0.7, // 攻撃の間隔(秒)
     range: 3.5, // 攻撃が届く距離(m)
-    maxSoldiers: 6, // 同時にいられる最大数
+    maxSoldiers: 12, // 同時にいられる最大数
   },
   /** 流星群：何回か投げるごとに隕石が降る */
   meteor: {
