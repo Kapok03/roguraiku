@@ -323,8 +323,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     desc: '自陣にたどり着くと自爆して大ダメージ。最優先で倒せ。',
   },
   cannon: {
-    kind: 'cannon', name: '砲撃ロボ', modelH: 1.9, hp: 40, speed: 1.2, dps: 10, radius: 0.8, gold: 4, xp: 4,
-    fromWave: 5, weight: 2, themes: [8, 10], heavy: true, rangedStopZ: -28, missile: 'fireball', color: 0x6c757d,
+    kind: 'cannon', name: '砲撃ロボ', modelH: 1.9, hp: 30, speed: 1.2, dps: 7, radius: 0.8, gold: 4, xp: 4,
+    fromWave: 7, weight: 2, themes: [8, 10], heavy: true, rangedStopZ: -28, missile: 'fireball', color: 0x6c757d,
     desc: 'はるか遠くから砲弾を撃ち込む重いロボ。転がるダイスを止めてしまう。',
   },
   troll: {
