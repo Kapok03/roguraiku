@@ -464,7 +464,8 @@ export function waveEnemyCount(wave: number): number {
 /** threat (difficulty after first clear) multipliers */
 export function threatHp(threat: number): number {
   // 危険度4-5 are eased a little (they used to be a wall before the endless unlock)
-  const ease = threat === 4 ? 0.9 : threat === 5 ? 0.88 : 1;
+  // 危険度4-5 (wall before the endless unlock) and 8-10 (upgrades get slow there) are eased
+  const ease = ({ 4: 0.9, 5: 0.88, 8: 0.92, 9: 0.78, 10: 0.82 } as Record<number, number>)[threat] ?? 1;
   return (1 + 1.1 * threat + 0.3 * threat * threat) * ease;
 }
 
