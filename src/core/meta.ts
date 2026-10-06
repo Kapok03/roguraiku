@@ -110,8 +110,12 @@ export const META_UPGRADES: MetaUpgrade[] = [
 
 export const META_MAP: Record<string, MetaUpgrade> = Object.fromEntries(META_UPGRADES.map((m) => [m.id, m]));
 
+/** past Lv30 the price climbs half as steeply, so late-game runs (危険度6〜10) still buy something */
+const SOFT_LV = 30;
 export function metaCost(m: MetaUpgrade, lv: number): number {
-  return Math.round(m.baseCost * Math.pow(m.growth, lv));
+  if (lv <= SOFT_LV) return Math.round(m.baseCost * Math.pow(m.growth, lv));
+  const late = 1 + (m.growth - 1) * 0.5;
+  return Math.round(m.baseCost * Math.pow(m.growth, SOFT_LV) * Math.pow(late, lv - SOFT_LV));
 }
 
 export interface DiceType {
