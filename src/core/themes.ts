@@ -53,7 +53,7 @@ export const THEMES: StageTheme[] = [
   },
   {
     name: '天空の盤', tileA: '#ffffff', tileB: '#bde0fe', border: '#3a5a8c', accent: '#ffd166', inner: '#e3f2fd',
-    nest: '#5e60ce', home: '#ffe066', homeAccent: '#fcbf49', bg: 0x10223d, table: 0xdcefff, portal: 0xffd166, baseWeight: 0.45, hpMul: 1.35,
+    nest: '#5e60ce', home: '#ffe066', homeAccent: '#fcbf49', bg: 0x10223d, table: 0xdcefff, portal: 0xffd166, baseWeight: 0.5, hpMul: 1.2,
   },
   {
     name: '深海の盤', tileA: '#7fc8f8', tileB: '#2a6f97', border: '#0b2545', accent: '#00f5d4', inner: '#5aa9e6',

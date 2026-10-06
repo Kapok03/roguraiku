@@ -280,7 +280,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   // ── 危険度6〜10 ──
   harpy: {
     kind: 'harpy', name: 'ハーピー', modelH: 1.3, hp: 12, speed: 3.6, dps: 5, radius: 0.5, gold: 1, xp: 1,
-    fromWave: 2, weight: 6, themes: [6, 10], flying: true, hoverY: 1.6, color: 0xe9c46a,
+    fromWave: 2, weight: 5, themes: [6, 10], flying: true, hoverY: 1.6, color: 0xe9c46a,
     desc: '空を素早く飛ぶ鳥人。転がるダイスは当たらない。',
   },
   gargoyle: {
@@ -290,7 +290,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   stormcloud: {
     kind: 'stormcloud', name: '雷雲の精', modelH: 1.2, hp: 14, speed: 2.0, dps: 7, radius: 0.55, gold: 2, xp: 2,
-    fromWave: 5, weight: 3, themes: [6, 10], flying: true, hoverY: 2.0, rangedStopZ: -24, missile: 'bolt', color: 0x6c757d,
+    fromWave: 5, weight: 2, themes: [6, 10], flying: true, hoverY: 2.0, rangedStopZ: -24, missile: 'bolt', color: 0x6c757d,
     desc: '空の上から雷を落としてくる。',
   },
   crab: {
