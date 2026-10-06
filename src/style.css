@@ -813,3 +813,22 @@ button {
   box-shadow: 0 4px 0 #9c4f00, 0 0 20px rgba(255, 183, 3, 0.5);
   animation: pulse 0.8s infinite alternate;
 }
+
+/* normal / endless mode switch */
+.mode-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.mode-btn { flex: 1; padding: 8px; border-radius: 12px; font-weight: 900; font-size: 13px; display: flex; gap: 6px; align-items: center; justify-content: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.mode-btn.on { background: linear-gradient(180deg, #7b2cbf, #3c096c); color: #fff; border-color: #c77dff; box-shadow: 0 0 12px rgba(199, 125, 255, 0.5); }
+
+/* final boss down */
+.screen-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: flash 1.2s ease-out forwards; }
+@keyframes flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+.banner.grand.show { animation: banner-grand 3.6s ease-out forwards; }
+.banner.grand h2 { font-size: clamp(38px, 12vw, 70px); color: #ffd60a; text-shadow: 0 4px 0 #7a3b00, 0 0 40px rgba(255, 214, 10, 0.9); }
+@keyframes banner-grand {
+  0% { opacity: 0; transform: scale(2.2) rotate(-6deg); }
+  12% { opacity: 1; transform: scale(1) rotate(0); }
+  20% { transform: scale(1.12); }
+  28% { transform: scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-30px); }
+}

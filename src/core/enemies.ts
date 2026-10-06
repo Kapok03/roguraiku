@@ -16,6 +16,11 @@ export type EnemyKind =
   | 'magma'
   | 'ghost'
   | 'skeleton'
+  | 'mage'
+  | 'cobra'
+  | 'icewitch'
+  | 'salamander'
+  | 'banshee'
   | 'boss_ogre'
   | 'boss_dragon'
   | 'boss_lord'
@@ -75,6 +80,8 @@ export interface EnemyDef {
   /** on death, breaks into smaller enemies */
   splitInto?: { kind: EnemyKind; n: number; hpFrac: number };
   ai?: BossAI;
+  /** what a ranged unit shoots (default arrow) */
+  missile?: 'arrow' | 'fireball' | 'ice' | 'skull';
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
@@ -166,7 +173,29 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     kind: 'boss_lord', name: '魔王ダイスイーター', modelH: 7, hp: 500, speed: 0.7, dps: 60, radius: 2.0, gold: 400, xp: 100,
     fromWave: 999, weight: 0, heavy: true, boss: true, color: 0x3a0ca3, desc: '最終ウェーブの主。HPが減ると激昂する。',
     ai: { summon: ['grunt', 'runner', 'tank', 'shaman'], n: 4, every: 6, enrageAt: 0.5 },
-  },  // ── stage bosses ──
+  },  // ── ranged units ──
+  mage: {
+    kind: 'mage', name: 'ゴブリン魔術師', modelH: 1.8, hp: 14, speed: 1.8, dps: 6, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 12, weight: 2, rangedStopZ: -27, missile: 'skull', color: 0x7b2cbf, desc: 'かなり遠くから呪いの弾を撃つ。',
+  },
+  cobra: {
+    kind: 'cobra', name: '砂吐きコブラ', modelH: 1.3, hp: 12, speed: 2.2, dps: 5, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 4, weight: 4, themes: [1, 5], rangedStopZ: -22, color: 0xb5835a, desc: '鎌首をもたげて毒の砂を吐きかける。',
+  },
+  icewitch: {
+    kind: 'icewitch', name: '氷の魔女', modelH: 2.0, hp: 14, speed: 1.7, dps: 6, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 5, weight: 3, themes: [2, 5], rangedStopZ: -25, missile: 'ice', color: 0x90e0ef, desc: '遠くから氷の礫を放つ魔女。',
+  },
+  salamander: {
+    kind: 'salamander', name: 'サラマンダー', modelH: 1.0, hp: 16, speed: 2.0, dps: 6, radius: 0.55, gold: 2, xp: 2,
+    fromWave: 4, weight: 4, themes: [3, 5], rangedStopZ: -21, missile: 'fireball', color: 0xe85d04, desc: '火の玉を吐く火トカゲ。',
+  },
+  banshee: {
+    kind: 'banshee', name: 'バンシー', modelH: 1.4, hp: 12, speed: 2.2, dps: 5, radius: 0.5, gold: 2, xp: 2,
+    fromWave: 5, weight: 3, themes: [4, 5], flying: true, hoverY: 1.6, rangedStopZ: -23, missile: 'skull', color: 0xc8b6ff,
+    desc: '宙に浮き、叫び声の弾を飛ばす。転がるダイスは当たらない。',
+  },
+  // ── stage bosses ──
   boss_worm: {
     kind: 'boss_worm', name: 'サンドワーム', modelH: 3.0, hp: 300, speed: 1.0, dps: 18, radius: 1.5, gold: 60, xp: 30,
     fromWave: 999, weight: 0, heavy: true, boss: true, color: 0xc9a46b, desc: '砂の大蛇。砂漠サソリを呼び出す。',
@@ -244,7 +273,15 @@ export function waveEnemyCount(wave: number): number {
 
 /** threat (difficulty after first clear) multipliers */
 export function threatHp(threat: number): number {
-  return 1 + 1.5 * threat + 0.5 * threat * threat;
+  return 1 + 1.1 * threat + 0.3 * threat * threat;
+}
+
+/** from 危険度1 on, enemies also get tougher faster with every wave */
+export function threatWaveHp(threat: number, wave: number): number {
+  return Math.pow(1 + 0.008 * Math.min(threat, 10), wave - 1);
+}
+export function threatWaveDmg(threat: number, wave: number): number {
+  return 1 + 0.012 * Math.min(threat, 10) * (wave - 1);
 }
 export function threatGold(threat: number): number {
   return 1 + 0.35 * threat;

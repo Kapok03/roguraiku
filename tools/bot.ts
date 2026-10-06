@@ -44,7 +44,7 @@ export class Bot {
       for (const o of g.enemies) {
         if (o !== e && o.alive && Math.abs(o.x - e.x) < 2 && o.z - e.z < 1 && o.z - e.z > -5) score += 1.1;
       }
-      if (e.kind === 'shaman' || e.kind === 'archer') score += 3;
+      if (e.kind === 'shaman' || e.def.rangedStopZ !== undefined) score += 3;
       if (e.def.boss) score += e.def.ai?.shootEvery ? 12 : 4;
       if (e.elite) score += 3;
       if (e.hp < e.maxHp * 0.3) score -= 1;
@@ -58,7 +58,7 @@ export class Bot {
     const flight = 0.38 + dist * 0.011;
     const sp = best.state === 'walk' ? best.speed * (1 - best.slow) : 0;
     // single tough targets: go for the direct hit; crowds: land slightly in front so the roll ploughs through
-    const single = best.def.heavy || best.def.boss || best.elite || best.kind === 'shaman' || best.kind === 'archer' || best.flying;
+    const single = best.def.heavy || best.def.boss || best.elite || best.kind === 'shaman' || best.def.rangedStopZ !== undefined || best.flying;
     const tz = best.z + sp * flight + (single ? 0 : 0.9);
     return [best.x + this.rng.gauss() * this.p.aimSigma, tz + this.rng.gauss() * this.p.aimSigma * 1.3];
   }

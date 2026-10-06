@@ -152,6 +152,42 @@ export class World {
     });
   }
 
+  private celebrateT = 0;
+  private fireworkT = 0;
+
+  /** fireworks over the board for `seconds` (final boss defeated) */
+  celebrate(seconds: number) {
+    this.celebrateT = seconds;
+    this.fireworkT = 0;
+    this.addShake(1.2);
+  }
+
+  private updateCelebration(dt: number) {
+    if (this.celebrateT <= 0 || dt <= 0) return;
+    this.celebrateT -= dt;
+    this.fireworkT -= dt;
+    if (this.fireworkT > 0) return;
+    this.fireworkT = 0.18 + Math.random() * 0.15;
+    const colors = [0xffd60a, 0xff006e, 0x4cc9f0, 0x80ffdb, 0xc77dff, 0xff7b00];
+    const x = (Math.random() - 0.5) * 16;
+    const z = -6 - Math.random() * 30;
+    const y = 5 + Math.random() * 5;
+    const c = colors[Math.floor(Math.random() * colors.length)];
+    this.particles.spawn(x, y, z, c, 40, 9, 0.22, 1.3, 5, 3);
+    this.particles.spawn(x, y, z, 0xffffff, 10, 4, 0.15, 0.6, 3, 2);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.8, 1, 32),
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    ring.userData.ownMat = true;
+    ring.position.set(x, y, z);
+    ring.lookAt(this.camera.position);
+    this.transients.add(ring, 0.6, (k, o) => {
+      o.scale.setScalar(1 + k * 6);
+      ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 1 - k;
+    });
+  }
+
   /** switch the board look to a stage theme (one per threat level) */
   setTheme(index: number) {
     if (index === this.themeIdx) return;
@@ -425,6 +461,7 @@ export class World {
   render(dt: number, game: Game | null) {
     this.time += dt;
     if (game) this.sync(game, dt);
+    this.updateCelebration(dt);
     this.particles.update(dt);
     this.transients.update(dt);
 
@@ -473,7 +510,7 @@ export class World {
     const tl = g.stats.skills.thorns ?? 0;
     this.thorns.visible = tl > 0;
     if (tl) {
-      const r = SK.thornsRange(tl);
+      const r = SK.thornsRange(tl) + (g.stats.evos.evo_fortress ? 4 : 0);
       this.thornZone.scale.set(1, r, 1);
       this.thornZone.position.z = -r / 2;
     }
@@ -829,6 +866,27 @@ export class World {
         this.particles.spawn(e.x, 0.3, e.z, 0xff70a6, 14, 7, 0.18, 0.5, 6, 2);
         this.addShake(0.2);
         break;
+      case 'laser': {
+        // glowing beam from the turret to the far end
+        const len = Math.hypot(e.x2 - e.x1, e.z2 - e.z1);
+        const beam = new THREE.Group();
+        const outer = new THREE.Mesh(sharedGeo.box, new THREE.MeshBasicMaterial({ color: 0xff2d55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const inner = new THREE.Mesh(sharedGeo.box, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
+        outer.userData.ownMat = inner.userData.ownMat = true;
+        outer.scale.set(e.w * 1.6, e.w * 1.2, len);
+        inner.scale.set(e.w * 0.45, e.w * 0.35, len);
+        beam.add(outer, inner);
+        beam.position.set((e.x1 + e.x2) / 2, 1.0, (e.z1 + e.z2) / 2);
+        beam.lookAt(e.x2, 1.0, e.z2);
+        this.transients.add(beam, 0.3, (k) => {
+          (outer.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.85;
+          (inner.material as THREE.MeshBasicMaterial).opacity = 1 - k;
+          outer.scale.x = e.w * 1.6 * (1 - k * 0.6);
+        });
+        this.particles.spawn(e.x1, 1.2, e.z1, 0xff2d55, 10, 3, 0.15, 0.35, 2, 2);
+        this.addShake(0.08);
+        break;
+      }
       case 'revive':
         this.particles.spawn(e.x, 0.8, e.z, 0x80ffdb, 18, 3, 0.16, 0.7, -2, 3);
         this.texts.add('復活!', e.x, 2.6, e.z, 'combo', 0.9, 1.4, 0.8);

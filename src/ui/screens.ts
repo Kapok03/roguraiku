@@ -4,7 +4,7 @@ import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
-import { affordable, maxSelectableThreat, waveReqMet, type RunReward } from '../core/progress';
+import { affordable, endlessActive, endlessUnlocked, maxSelectableThreat, waveReqMet, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
@@ -82,28 +82,36 @@ function playTab(save: SaveData): string {
   const best = Math.max(save.bestWaveByThreat[t] ?? 0, t === 0 ? save.bestWave : 0);
   const next = WAVE_MILESTONES.find((m) => !save.milestones[`w${m.wave}`]);
   const col = '#' + dice.color.toString(16).padStart(6, '0');
+  const endless = endlessActive(save);
+  const modeRow = endlessUnlocked(save)
+    ? `<div class="mode-row">
+        <button class="mode-btn ${endless ? '' : 'on'}" data-act="mode-normal">${icon('flag', 16)}通常</button>
+        <button class="mode-btn ${endless ? 'on' : ''}" data-act="mode-endless">${icon('star', 16)}エンドレス</button>
+      </div>`
+    : '';
   return `
   <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
   <div class="card-panel play-panel">
     <div class="best">
-      <div>最高到達<b>${best >= FINAL_WAVE && save.maxThreatCleared >= t ? 'CLEAR' : `W${best}`}</b></div>
+      <div>${endless ? 'エンドレス最高' : '最高到達'}<b>${endless ? `W${save.bestEndless ?? 0}` : best >= FINAL_WAVE && save.maxThreatCleared >= t ? 'CLEAR' : `W${best}`}</b></div>
       <div>プレイ回数<b>${save.runs}</b></div>
       <div>総撃破<b>${fmt(save.totalKills)}</b></div>
     </div>
-    <button class="btn-play" data-act="start">${icon('dice', 26)}ゲーム開始</button>
+    ${modeRow}
+    <button class="btn-play" data-act="start">${icon('dice', 26)}${endless ? 'エンドレス開始' : 'ゲーム開始'}</button>
     <div class="sel-row">
       <div class="selector">
         <button class="arrow" data-act="dice-prev" ${di <= 0 ? 'disabled' : ''}>◀</button>
         <div class="val"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b></div>
         <button class="arrow" data-act="dice-next" ${di >= unlockedDice.length - 1 ? 'disabled' : ''}>▶</button>
       </div>
-      <div class="selector">
+      ${endless ? '' : `<div class="selector">
         <button class="arrow" data-act="threat-prev" ${t <= 0 ? 'disabled' : ''}>◀</button>
         <div class="val"><small>難易度</small><b>${threatLabel(t)}</b></div>
         <button class="arrow" data-act="threat-next" ${t >= maxThreat ? 'disabled' : ''}>▶</button>
-      </div>
+      </div>`}
     </div>
-    <div class="sel-desc">${dice.desc}<br>${threatDesc(t)}</div>
+    <div class="sel-desc">${dice.desc}<br>${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
   </div>
   ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}到達</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
@@ -363,7 +371,7 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
   <div class="wrap" style="overflow-y:auto">
     <div class="result-head ${win ? 'win' : 'lose'}">
       <h2>${win ? '全ウェーブ突破！' : 'ゲームオーバー'}</h2>
-      <p>${threatLabel(rew.threat)} ・ ${win ? `全${FINAL_WAVE}ウェーブ突破` : `ウェーブ ${g.wave} で力尽きた`}${rew.newBest ? '<span class="newbest">自己ベスト</span>' : ''}</p>
+      <p>${g.cfg.endless ? 'エンドレス' : threatLabel(rew.threat)} ・ ${win ? `全${FINAL_WAVE}ウェーブ突破` : `ウェーブ ${g.wave} で力尽きた`}${rew.newBest ? '<span class="newbest">自己ベスト</span>' : ''}</p>
     </div>
     <div class="kv">
       <div><small>到達</small><b>W${win ? FINAL_WAVE : g.wave}</b></div>

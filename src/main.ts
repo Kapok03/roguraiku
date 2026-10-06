@@ -1,10 +1,10 @@
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
-import { ENEMIES } from './core/enemies';
+import { ENEMIES, FINAL_WAVE } from './core/enemies';
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, type SaveData } from './core/meta';
-import { applyRunResult, buyResearch, buyUpgrade, makeRunConfig, maxSelectableThreat } from './core/progress';
+import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive, makeRunConfig, maxSelectableThreat } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
@@ -90,16 +90,21 @@ class App {
     this.screens.innerHTML = `<div class="screen on ${cls} ${animate ? '' : 'still'}">${html}</div>`;
   }
 
+  /** stage shown behind the hub = the one the next run will use */
+  private hubTheme() {
+    return themeIndex(endlessActive(this.save) ? ENDLESS_THREAT : Math.min(this.save.selectedThreat, maxSelectableThreat(this.save)));
+  }
+
   showHub() {
     this.mode = 'hub';
     this.world.menuMode = true;
-    this.world.setTheme(themeIndex(Math.min(this.save.selectedThreat, maxSelectableThreat(this.save))));
+    this.world.setTheme(this.hubTheme());
     this.hud.show(false);
     this.screen(hubHtml(this.save, this.tab));
   }
 
   private refreshHub() {
-    this.world.setTheme(themeIndex(Math.min(this.save.selectedThreat, maxSelectableThreat(this.save))));
+    this.world.setTheme(this.hubTheme());
     const body = this.screens.querySelector('.tabs-body');
     const top = body?.scrollTop ?? 0;
     this.screen(hubHtml(this.save, this.tab), '', false);
@@ -269,6 +274,13 @@ class App {
         this.refreshHub();
         break;
       }
+      case 'mode-normal':
+      case 'mode-endless':
+        this.save.endless = d.act === 'mode-endless';
+        audio.play('click');
+        this.persist();
+        this.refreshHub();
+        break;
       case 'threat-prev':
       case 'threat-next': {
         const max = maxSelectableThreat(this.save);
@@ -449,6 +461,8 @@ class App {
     this.world.resize();
     this.hud.reset();
     this.hud.setSpeedLabel(this.timeScale);
+    this.hud.setWaveMax(this.game.cfg.endless ? null : FINAL_WAVE);
+    this.hud.setWaveMax(this.game.cfg.endless ? null : FINAL_WAVE);
     this.hud.show(true);
     this.hud.setTutorial(!this.save.seenTutorial);
     this.setupDebugPanel();
@@ -476,6 +490,12 @@ class App {
     this.mode = 'run';
     this.last = performance.now();
     if (this.game.phase === 'choice') this.enterChoice();
+  }
+
+  private lordDownAt = -1e9;
+
+  private celebrating() {
+    return performance.now() - this.lordDownAt < 3500;
   }
 
   /** debug: level-up choices are picked at random automatically */
@@ -710,6 +730,8 @@ class App {
     const dt = Math.min(0.05, (t - this.last) / 1000);
     this.last = t;
     const g = this.game;
+    // a level-up earned by the final blow waits until the celebration is over
+    if (g && this.mode === 'run' && g.phase === 'choice' && !this.celebrating()) this.enterChoice();
     if (g && this.mode === 'run' && g.phase === 'playing') {
       this.acc += dt * this.timeScale;
       this.runTime += dt * this.timeScale;
@@ -722,11 +744,13 @@ class App {
       }
       this.processEvents();
       const phase = g.phase as Phase;
-      if (phase === 'choice') this.enterChoice();
+      if (phase === 'choice' && !this.celebrating()) this.enterChoice();
       else if (phase === 'over' || phase === 'victory') {
         // let the final moment breathe before the result screen
         this.mode = 'result';
-        setTimeout(() => this.finishRun(), phase === 'victory' ? 1200 : 900);
+        // after the demon lord falls, let the celebration play before the result screen
+        const lordRecent = performance.now() - this.lordDownAt < 4000;
+        setTimeout(() => this.finishRun(), phase === 'victory' ? (lordRecent ? 3800 : 1200) : 900);
       }
       // music intensity follows pressure
       const pressure = Math.min(1, g.enemies.length / 25 + (1 - g.wallHp / g.stats.wallMaxHp) * 0.6);
@@ -796,7 +820,14 @@ class App {
         audio.play('coin');
         break;
       case 'bosskill':
-        this.hud.bannerShow('BOSS 撃破！', '宝箱を獲得', false);
+        if (e.kind === 'boss_lord') {
+          // the last boss: fireworks, flash and fanfare
+          this.hud.bannerShow('魔王撃破！！', g.cfg.endless ? `ウェーブ${g.wave}の魔王を討ち取った` : '盤上に平和が戻った', false, true);
+          this.hud.flash();
+          this.world.celebrate(4);
+          audio.play('victory');
+          this.lordDownAt = performance.now();
+        } else this.hud.bannerShow('BOSS 撃破！', '宝箱を獲得', false);
         break;
       case 'elite':
         this.hud.bannerShow('精鋭出現！', '倒すと宝箱を落とす', false);

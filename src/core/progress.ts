@@ -14,9 +14,21 @@ export function makeRunConfig(save: SaveData, seed?: number): RunConfig {
     unlocked,
     startCards: dice.startCards ? { ...dice.startCards } : undefined,
     startLevelUps: save.upgrades.m_start ?? 0,
-    threat: Math.max(0, Math.min(save.selectedThreat, maxSelectableThreat(save))),
+    threat: endlessActive(save) ? ENDLESS_THREAT : Math.max(0, Math.min(save.selectedThreat, maxSelectableThreat(save))),
+    endless: endlessActive(save),
     seed,
   };
+}
+
+/** endless mode is played on the demon-realm board at 危険度5 strength (and keeps scaling every wave) */
+export const ENDLESS_THREAT = 5;
+
+export function endlessUnlocked(save: SaveData): boolean {
+  return !!save.debug || save.maxThreatCleared >= ENDLESS_THREAT;
+}
+
+export function endlessActive(save: SaveData): boolean {
+  return !!save.endless && endlessUnlocked(save);
 }
 
 export interface RunReward {
@@ -39,6 +51,7 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
   const threat = g.threat;
   const cleared = g.phase === 'victory';
   const reached = cleared ? FINAL_WAVE : g.wave;
+  const endless = !!g.cfg.endless;
   const runGold = Math.floor(g.gold);
   let milestoneGold = 0;
   const milestones: number[] = [];
@@ -61,9 +74,12 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
       newThreat = true;
     } else clearGold = Math.round(clearReward(threat) * 0.2);
   }
-  const prevBest = save.bestWaveByThreat[threat] ?? 0;
+  const prevBest = endless ? (save.bestEndless ?? 0) : save.bestWaveByThreat[threat] ?? 0;
   const newBest = reached > prevBest;
-  if (newBest) save.bestWaveByThreat[threat] = reached;
+  if (newBest) {
+    if (endless) save.bestEndless = reached;
+    else save.bestWaveByThreat[threat] = reached;
+  }
   save.bestWave = Math.max(save.bestWave, reached);
   const total = runGold + milestoneGold + clearGold;
   save.coins += total;

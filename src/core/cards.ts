@@ -43,9 +43,12 @@ export const SK = {
   comboTripleMul: (lv: number) => 2.4 + 0.6 * lv,
   gravityRadius: (lv: number) => 3.2 + 0.35 * lv,
   gravityMul: (lv: number) => 0.4 + 0.15 * lv,
-  bounceHops: (lv: number) => lv,
-  bounceMul: 0.75,
+  bounceHops: (lv: number) => lv + 1,
+  bounceMul: 0.85,
+  bounceRange: 7,
   turretInterval: (lv: number) => 4.2 - 0.5 * lv,
+  laserMul: (lv: number) => 2.5 + 0.8 * lv,
+  laserWidth: 0.55,
   thornsMul: (lv: number) => 1.5 + 1.5 * lv,
   thornsRange: (lv: number) => 7 + lv,
 };
@@ -234,14 +237,14 @@ export const CARDS: CardDef[] = [
     tags: ['element'],
   },
   {
-    id: 'bounce', name: '跳弾', icon: 'bounce', rarity: 'rare', kind: 'skill', maxLv: 5,
-    desc: (lv) => `着弾後、近くの敵へ ${SK.bounceHops(lv)}回 跳ねて追撃`,
+    id: 'bounce', name: '跳弾', icon: 'bounce', rarity: 'epic', kind: 'skill', maxLv: 5,
+    desc: (lv) => `着弾後、${SK.bounceRange}m以内の別の敵へ ${SK.bounceHops(lv)}回 跳ねて追撃（${pct(SK.bounceMul)}ダメージ）`,
     apply: skill('bounce'),
     unlock: { cost: 500, reqWave: 8 },
   },
   {
-    id: 'turret', name: 'ダイス砲台', icon: 'turret', rarity: 'epic', kind: 'skill', maxLv: 5,
-    desc: (lv) => `${SK.turretInterval(lv).toFixed(1)}秒ごとに砲台が自動でダイスを発射`,
+    id: 'turret', name: 'レーザー砲台', icon: 'turret', rarity: 'epic', kind: 'skill', maxLv: 5,
+    desc: (lv) => `${SK.turretInterval(lv).toFixed(1)}秒ごとに砲台がレーザーを発射。直線上の敵を全て貫通（攻撃力×${SK.laserMul(lv).toFixed(1)}）`,
     apply: skill('turret'),
     unlock: { cost: 700, reqWave: 9 },
   },
@@ -277,7 +280,7 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 'evo_mitosis', name: '無限分裂', icon: 'split', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    desc: () => '【進化】小ダイスがさらにもう一度分裂し、威力+50%',
+    desc: () => '【進化】小ダイスが+1個、さらにもう一度分裂し威力+50%。小ダイスが止まると小さな衝撃波',
     apply: evo('evo_mitosis'),
     evo: { skill: 'split', partner: 'multi' },
     unlock: { cost: 2500, reqWave: 14 },
@@ -295,7 +298,42 @@ export const CARDS: CardDef[] = [
     apply: evo('evo_blackhole'),
     evo: { skill: 'gravity', partner: 'size' },
     unlock: { cost: 3500, reqWave: 18 },
+  },  {
+    id: 'evo_fortress', name: '茨の要塞', icon: 'spikes', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    desc: () => '【進化】トゲの罠の範囲+4m・威力×2、罠の中の敵は30%減速',
+    apply: evo('evo_fortress'),
+    evo: { skill: 'thorns', partner: 'armor' },
+    unlock: { cost: 1800, reqWave: 11 },
   },
+  {
+    id: 'evo_inferno', name: '煉獄', icon: 'flame', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    desc: () => '【進化】炎の範囲×1.5・持続×2・威力×1.5',
+    apply: evo('evo_inferno'),
+    evo: { skill: 'fire', partner: 'moat' },
+    unlock: { cost: 2200, reqWave: 12 },
+  },
+  {
+    id: 'evo_plague', name: '疫病', icon: 'poison', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    desc: () => '【進化】毒の最大スタック+5・威力×1.5、倒すと周囲4体に必ず感染',
+    apply: evo('evo_plague'),
+    evo: { skill: 'poison', partner: 'regen' },
+    unlock: { cost: 2600, reqWave: 13 },
+  },
+  {
+    id: 'evo_pinball', name: 'ピンボール', icon: 'bounce', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    desc: () => '【進化】跳ねる回数+4・跳ねる距離+3m、跳ねても威力が落ちない',
+    apply: evo('evo_pinball'),
+    evo: { skill: 'bounce', partner: 'pierce' },
+    unlock: { cost: 2800, reqWave: 14 },
+  },
+  {
+    id: 'evo_megalaser', name: 'メガレーザー', icon: 'turret', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    desc: () => '【進化】レーザーの発射間隔半分・太さ×2・威力×1.5',
+    apply: evo('evo_megalaser'),
+    evo: { skill: 'turret', partner: 'stock' },
+    unlock: { cost: 3200, reqWave: 15 },
+  },
+
 
   // ───────────── UTIL (fallback, always available) ─────────────
   {

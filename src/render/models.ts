@@ -356,6 +356,48 @@ function buildTemplate(kind: EnemyKind, color: number): THREE.Group {
       b.add(geo.box, color, [0.13, 0.15, 0], [0.1, 0.35, 0.1], [0, 0, 0], b.body, { leg: true });
       return b.done(1.7, 0.45);
     }
+    case 'mage': {
+      goblin(b, 0x6bbf59, color);
+      b.add(geo.cone, 0x5a189a, [0, 1.55, 0], [0.7, 0.75, 0.7]);
+      b.add(geo.cyl, 0x6f4518, [0.45, 0.85, 0.15], [0.07, 1.5, 0.07]);
+      b.add(geo.sphere, 0xe0aaff, [0.45, 1.62, 0.15], [0.25, 0.25, 0.25], [0, 0, 0], b.body, { emissive: 0x9d4edd });
+      return b.done(1.8);
+    }
+    case 'cobra': {
+      for (let i = 0; i < 3; i++) b.add(geo.torus, color, [0, 0.12 + i * 0.12, 0], [0.9 - i * 0.18, 0.9 - i * 0.18, 2.2], [Math.PI / 2, 0, i]);
+      b.add(geo.cyl, color, [0, 0.75, 0.05], [0.28, 0.9, 0.28], [0.2, 0, 0]);
+      b.add(geo.box, 0xd4a373, [0, 1.15, 0.12], [0.6, 0.45, 0.18]);
+      b.add(geo.box, color, [0, 1.25, 0.28], [0.3, 0.22, 0.35]);
+      b.eyes(1.32, 0.42, 0.09, 0.07, 0xffd60a);
+      return b.done(1.3, 0.55);
+    }
+    case 'icewitch': {
+      b.add(geo.cone, color, [0, 0.75, 0], [0.95, 1.5, 0.95]);
+      b.add(geo.box, 0xf1faee, [0, 1.6, 0.02], [0.45, 0.45, 0.42]);
+      b.add(geo.cone, 0x48cae4, [0, 2.1, 0], [0.7, 0.8, 0.7]);
+      b.eyes(1.63, 0.22, 0.1, 0.08, 0x023e8a);
+      b.add(geo.cyl, 0xcaf0f8, [0.5, 1.0, 0.15], [0.07, 1.8, 0.07]);
+      b.add(geo.sphere, 0xcaf0f8, [0.5, 1.95, 0.15], [0.28, 0.4, 0.28], [0, 0, 0], b.body, { emissive: 0x4cc9f0 });
+      return b.done(2.0);
+    }
+    case 'salamander': {
+      b.add(geo.box, color, [0, 0.4, 0], [0.6, 0.38, 1.3]);
+      b.add(geo.box, color, [0, 0.5, 0.8], [0.45, 0.35, 0.5]);
+      b.add(geo.box, 0xffba08, [0, 0.4, 1.05], [0.35, 0.12, 0.2], [0, 0, 0], b.body, { emissive: 0xff7b00 });
+      b.eyes(0.62, 0.95, 0.15, 0.08, 0xffd60a);
+      b.add(geo.cone, color, [0, 0.45, -1.0], [0.3, 0.9, 0.3], [-Math.PI / 2, 0, 0]);
+      for (const z of [-0.4, 0.4]) for (const x of [-0.38, 0.38]) b.add(geo.box, 0x9d0208, [x, 0.15, z], [0.14, 0.3, 0.14], [0, 0, 0], b.body, { leg: true });
+      for (const z of [-0.3, 0, 0.3]) b.add(geo.cone, 0xffba08, [0, 0.68, z], [0.12, 0.25, 0.12], [0, 0, 0], b.body, { emissive: 0xff4800 });
+      return b.done(1.0, 0.6);
+    }
+    case 'banshee': {
+      b.add(geo.sphereSmooth, color, [0, 0.5, 0], [0.6, 0.7, 0.55], [0, 0, 0], b.body, { transparent: true, opacity: 0.75 });
+      b.add(geo.cone, color, [0, -0.1, 0], [0.7, 0.9, 0.6], [Math.PI, 0, 0], b.body, { transparent: true, opacity: 0.55 });
+      b.add(geo.box, 0xe0aaff, [0, 0.6, -0.22], [0.7, 0.9, 0.12], [0.2, 0, 0], b.body, { transparent: true, opacity: 0.8 });
+      b.eyes(0.58, 0.27, 0.11, 0.1, 0xff006e);
+      b.add(geo.box, 0x10002b, [0, 0.38, 0.28], [0.14, 0.18, 0.04]);
+      return b.done(1.4, 0);
+    }
     case 'boss_worm': {
       const segs = 7;
       for (let i = 0; i < segs; i++) {

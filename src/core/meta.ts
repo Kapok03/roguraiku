@@ -195,6 +195,10 @@ export interface SaveData {
   selectedThreat: number;
   settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; quality: 'high' | 'low' };
   seenTutorial: boolean;
+  /** endless mode selected in the hub (unlocked by clearing 危険度5) */
+  endless?: boolean;
+  /** best wave reached in endless mode */
+  bestEndless?: number;
   /** developer mode: free purchases, no wave requirements, in-run debug tools (cleared with the save) */
   debug?: boolean;
   /** snapshot of an unfinished run (credited on next launch if the app was closed mid-run) */

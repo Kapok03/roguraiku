@@ -86,6 +86,19 @@ export class Hud {
     this.el.classList.toggle('on', on);
   }
 
+  /** "/30" in normal runs, "/∞" in endless mode */
+  setWaveMax(max: number | null) {
+    this.q('.wave-label span').textContent = `/${max ?? '∞'}`;
+  }
+
+  /** full-screen white flash (final boss down) */
+  flash() {
+    const f = document.createElement('div');
+    f.className = 'screen-flash';
+    this.el.appendChild(f);
+    setTimeout(() => f.remove(), 1200);
+  }
+
   setSpeedLabel(v: number) {
     this.q('[data-act=speed]').textContent = `×${v}`;
   }
@@ -103,10 +116,11 @@ export class Hud {
     this.tutorial.classList.toggle('on', on);
   }
 
-  bannerShow(title: string, sub: string, boss = false) {
+  bannerShow(title: string, sub: string, boss = false, grand = false) {
     this.banner.querySelector('h2')!.textContent = title;
     this.banner.querySelector('p')!.textContent = sub;
     this.banner.classList.toggle('boss', boss);
+    this.banner.classList.toggle('grand', grand);
     this.banner.classList.remove('show');
     void this.banner.offsetWidth;
     this.banner.classList.add('show');
