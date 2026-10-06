@@ -34,70 +34,70 @@ export interface UpgradeCfg {
 }
 
 export const UPGRADES: Record<string, UpgradeCfg> = {
-  m_atk: { maxLv: 200, baseCost: 12, growth: 1.1, perLv: 5 }, // 投擲訓練：攻撃力 +%
-  m_reload: { maxLv: 20, baseCost: 30, growth: 1.2, perLv: 4 }, // 装填機構：装填速度 +%
-  m_stock: { maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1, costs: [100, 260, 680] }, // ダイス袋：最大ストック +
-  m_crit: { maxLv: 15, baseCost: 50, growth: 1.22, perLv: 10, reqWave: 5 }, // 六の目修行：出目6のダメージ +%
-  m_size: { maxLv: 5, baseCost: 60, growth: 1.25, perLv: 4, reqWave: 6 }, // 大型ダイス：ダイスの大きさ +%
+  m_atk: { maxLv: 200, baseCost: 30, growth: 1.11, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557] }, // 投擲訓練：攻撃力 +%
+  m_reload: { maxLv: 20, baseCost: 90, growth: 1.5, perLv: 4 }, // 装填機構：装填速度 +%
+  m_stock: { maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1, costs: [350, 1200, 7500] }, // ダイス袋：最大ストック +
+  m_crit: { maxLv: 15, baseCost: 150, growth: 1.22, perLv: 5, reqWave: 5 ,costs: [150, 300, 450, 750, 1200, 1500, 2700, 4800, 7200, 12500, 23000, 54000, 72900, 148_000, 256_000] }, // 六の目修行：出目6のダメージ +5%
+  m_size: { maxLv: 5, baseCost: 160, growth: 1.25, perLv: 4, reqWave: 6, costs: [180, 540, 3200, 8900, 65536]}, // 大型ダイス：ダイスの大きさ +%
   m_multi: { maxLv: 1, baseCost: 3000, growth: 1, perLv: 1, reqWave: 15 }, // 二刀流の極意：1投の個数 +
-  m_shield: { maxLv: 20, baseCost: 400, growth: 1.18, perLv: 5, reqClear: 2 }, // 盾砕きの技：シールドへのダメージ +%
-  m_hp: { maxLv: 200, baseCost: 10, growth: 1.1, perLv: 6 }, // ライフ上限：最大ライフ +%
-  m_regen: { maxLv: 15, baseCost: 35, growth: 1.22, perLv: 0.15 }, // 回復の加護：毎秒回復（最大ライフの%）
-  m_armor: { maxLv: 10, baseCost: 50, growth: 1.25, perLv: 3, reqWave: 4 }, // 守りの心得：ライフ減少 -%
+  m_shield: { maxLv: 20, baseCost: 40_000, growth: 1.18, perLv: 5, reqClear: 2 }, // 盾砕きの技：シールドへのダメージ +%
+  m_hp: { maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3 }, // ライフ上限：最大ライフ +%
+  m_regen: { maxLv: 15, baseCost: 35, growth: 2, perLv: 0.15 }, // 回復の加護：毎秒回復（最大ライフの%）
+  m_armor: { maxLv: 10, baseCost: 300, growth: 2.5, perLv: 3, reqWave: 4 }, // 守りの心得：ライフ減少 -%
   m_revive: { maxLv: 1, baseCost: 10_000_000, growth: 1, perLv: 1 }, // 不屈の魂：（復活回数）
-  m_gold: { maxLv: 200, baseCost: 15, growth: 1.1, perLv: 5 }, // 徴税官：獲得コイン +%
-  m_xp: { maxLv: 15, baseCost: 40, growth: 1.22, perLv: 6 }, // 戦術書庫：獲得経験値 +%
-  m_luck: { maxLv: 10, baseCost: 60, growth: 1.28, perLv: 1, reqWave: 5 }, // 幸運のお守り：幸運 +
-  m_reroll: { maxLv: 5, baseCost: 80, growth: 1.8, perLv: 1, reqWave: 3 }, // 作戦会議：リロール回数 +
-  m_banish: { maxLv: 3, baseCost: 200, growth: 2.2, perLv: 1, reqWave: 7 }, // 禁書指定：除外回数 +
-  m_choice: { maxLv: 1, baseCost: 1000, growth: 1, perLv: 1, reqWave: 8 }, // 参謀：選択肢 +
-  m_slot: { maxLv: 2, baseCost: 1500, growth: 2.2, perLv: 1, reqWave: 12 }, // 魔導回路：スキル枠 +
-  m_auto: { maxLv: 1, baseCost: 200, growth: 1, perLv: 1, reqWave: 3 }, // 自動装填手：（ON/OFF）
-  m_start: { maxLv: 3, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 6 }, // 先行投資：開始時レベルアップ +
-  m_pick: { maxLv: 1, baseCost: 10_000_000, growth: 1, perLv: 1, reqClear: 10 }, // 英雄の選択：（ON/OFF）
+  m_gold: { maxLv: 200, baseCost: 30, growth: 1.11, perLv: 4 ,costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557]}, // 徴税官：獲得コイン +%
+  m_xp: { maxLv: 15, baseCost: 80, growth: 1.85, perLv: 6 }, // 戦術書庫：獲得経験値 +%
+  m_luck: { maxLv: 10, baseCost: 260, growth: 2.28, perLv: 1, reqWave: 5 }, // 幸運のお守り：幸運 +
+  m_reroll: { maxLv: 5, baseCost: 200, growth: 1.8, perLv: 1, reqWave: 3 ,costs: [200, 500, 1200, 9500, 65500]}, // 作戦会議：リロール回数 +
+  m_banish: { maxLv: 3, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000]}, // 禁書指定：除外回数 +
+  m_choice: { maxLv: 1, baseCost: 10_000, growth: 1, perLv: 1, reqWave: 8 }, // 参謀：選択肢 +
+  m_slot: { maxLv: 2, baseCost: 1500, growth: 2.5, perLv: 1, reqWave: 12 ,costs: [10_000, 500_000]}, // 魔導回路：スキル枠 +
+  m_auto: { maxLv: 1, baseCost: 800, growth: 1, perLv: 1, reqWave: 3 }, // 自動装填手：（ON/OFF）
+  m_start: { maxLv: 3, baseCost: 1000, growth: 2.2, perLv: 1, reqWave: 6, costs: [1000, 30_000, 200_000] }, // 先行投資：開始時レベルアップ +
+  m_pick: { maxLv: 1, baseCost: 5_000_000, growth: 1, perLv: 1, reqClear: 10 }, // 英雄の選択：（ON/OFF）
 };
 
 /** 研究：カード（レベルアップの選択肢に出るようになる） */
 export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
-  armor: { cost: 120, reqWave: 3 }, // お守り
-  greed: { cost: 150, reqWave: 4 }, // 強欲
-  six: { cost: 200, reqWave: 5 }, // 会心の六
-  snake: { cost: 350, reqWave: 8 }, // 1の逆襲
-  moat: { cost: 300, reqWave: 7 }, // ぬかるみマス
-  luck: { cost: 400, reqWave: 9 }, // 四つ葉
-  slayer: { cost: 600, reqWave: 10 }, // 巨人殺し
-  vampire: { cost: 900, reqWave: 12 }, // 吸血の刻印
+  armor: { cost: 420, reqWave: 3 }, // お守り
+  greed: { cost: 350, reqWave: 4 }, // 強欲
+  six: { cost: 800, reqWave: 5 }, // 会心の六
+  snake: { cost: 550, reqWave: 8 }, // 1の逆襲
+  moat: { cost: 600, reqWave: 7 }, // ぬかるみマス
+  luck: { cost: 1400, reqWave: 9 }, // 四つ葉
+  slayer: { cost: 2600, reqWave: 10 }, // 巨人殺し
+  vampire: { cost: 4900, reqWave: 12 }, // 吸血の刻印
   glass: { cost: 500, reqWave: 6 }, // ガラスの大砲
-  farshot: { cost: 200, reqWave: 4 }, // 遠当て
-  closeguard: { cost: 200, reqWave: 4 }, // 水際の守り
-  amplify: { cost: 450, reqWave: 7 }, // 魔力増幅
+  farshot: { cost: 400, reqWave: 4 }, // 遠当て
+  closeguard: { cost: 300, reqWave: 4 }, // 水際の守り
+  amplify: { cost: 550, reqWave: 7 }, // 魔力増幅
   explosion: { cost: 180, reqWave: 2 }, // 爆裂ダイス
-  fire: { cost: 250, reqWave: 4 }, // 火炎ダイス
-  split: { cost: 300, reqWave: 5 }, // 分裂ダイス
-  combo: { cost: 450, reqWave: 6 }, // ゾロ目
-  poison: { cost: 400, reqWave: 7 }, // 毒ダイス
-  bounce: { cost: 500, reqWave: 8 }, // 跳弾
-  turret: { cost: 700, reqWave: 9 }, // レーザー砲台
-  gravity: { cost: 1000, reqWave: 11 }, // 重力ダイス
-  evo_thunder: { cost: 1500, reqWave: 10 }, // 雷神の裁き
-  evo_meteor: { cost: 1500, reqWave: 10 }, // メテオダイス
-  evo_zero: { cost: 2000, reqWave: 12 }, // 絶対零度
-  evo_mitosis: { cost: 2500, reqWave: 14 }, // 無限分裂
-  evo_jackpot: { cost: 3000, reqWave: 16 }, // ジャックポット
-  evo_blackhole: { cost: 3500, reqWave: 18 }, // ブラックホール
-  evo_fortress: { cost: 1800, reqWave: 11 }, // 茨の要塞
-  evo_inferno: { cost: 2200, reqWave: 12 }, // 煉獄
-  evo_plague: { cost: 2600, reqWave: 13 }, // 疫病
-  evo_pinball: { cost: 2800, reqWave: 14 }, // ピンボール
-  evo_megalaser: { cost: 3200, reqWave: 15 }, // メガレーザー
+  fire: { cost: 550, reqWave: 4 }, // 火炎ダイス
+  split: { cost: 600, reqWave: 5 }, // 分裂ダイス
+  combo: { cost: 1450, reqWave: 6 }, // ゾロ目
+  poison: { cost: 800, reqWave: 7 }, // 毒ダイス
+  bounce: { cost: 1800, reqWave: 8 }, // 跳弾
+  turret: { cost: 1100, reqWave: 9 }, // レーザー砲台
+  gravity: { cost: 2300, reqWave: 11 }, // 重力ダイス
+  evo_thunder: { cost: 4500, reqWave: 10 }, // 雷神の裁き
+  evo_meteor: { cost: 4500, reqWave: 10 }, // メテオダイス
+  evo_zero: { cost: 6000, reqWave: 12 }, // 絶対零度
+  evo_mitosis: { cost: 18500, reqWave: 14 }, // 無限分裂
+  evo_jackpot: { cost: 10000, reqWave: 16 }, // ジャックポット
+  evo_blackhole: { cost: 22500, reqWave: 18 }, // ブラックホール
+  evo_fortress: { cost: 5800, reqWave: 11 }, // 茨の要塞
+  evo_inferno: { cost: 6200, reqWave: 12 }, // 煉獄
+  evo_plague: { cost: 4600, reqWave: 13 }, // 疫病
+  evo_pinball: { cost: 12800, reqWave: 14 }, // ピンボール
+  evo_megalaser: { cost: 6200, reqWave: 15 }, // メガレーザー
 };
 
 /** 研究：ダイス */
 export const DICE_RESEARCH: Record<string, { cost: number; reqWave: number }> = {
-  d_twin: { cost: 400, reqWave: 6 }, // 双子のダイス
+  d_twin: { cost: 800, reqWave: 6 }, // 双子のダイス
   d_gold: { cost: 1200, reqWave: 12 }, // 黄金のダイス
-  d_chaos: { cost: 3000, reqWave: 20 }, // 混沌のダイス
-  d_giant: { cost: 2500, reqWave: 15 }, // 巨大サイコロ
+  d_chaos: { cost: 12000, reqWave: 20 }, // 混沌のダイス
+  d_giant: { cost: 4500, reqWave: 15 }, // 巨大サイコロ
   d_jackpot: { cost: 2000, reqWave: 12 }, // 一発勝負のダイス
 };
 
@@ -105,17 +105,17 @@ export const DICE_RESEARCH: Record<string, { cost: number; reqWave: number }> = 
 export const WAVE_BONUS: { wave: number; reward: number }[] = [
   { wave: 3, reward: 30 },
   { wave: 5, reward: 50 },
-  { wave: 8, reward: 100 },
-  { wave: 10, reward: 150 },
-  { wave: 12, reward: 200 },
-  { wave: 15, reward: 300 },
-  { wave: 18, reward: 450 },
-  { wave: 20, reward: 600 },
-  { wave: 22, reward: 800 },
-  { wave: 24, reward: 1000 },
-  { wave: 26, reward: 1200 },
-  { wave: 28, reward: 1500 },
-  { wave: 30, reward: 2000 },
+  { wave: 8, reward: 200 },
+  { wave: 10, reward: 550 },
+  { wave: 12, reward: 800 },
+  { wave: 15, reward: 1100 },
+  { wave: 18, reward: 1250 },
+  { wave: 20, reward: 1300 },
+  { wave: 22, reward: 1500 },
+  { wave: 24, reward: 1800 },
+  { wave: 26, reward: 2200 },
+  { wave: 28, reward: 2500 },
+  { wave: 30, reward: 3000 },
 ];
 
 /** 危険度Nを初めてクリアした時の報酬 = clearBase × (1 + N)。2回目以降はその clearRepeat 倍 */
