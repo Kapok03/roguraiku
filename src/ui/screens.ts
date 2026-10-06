@@ -39,6 +39,14 @@ function enemyMatches(e: EnemyDef, f: string): boolean {
   }
 }
 
+/** black or white, whichever reads better on this colour */
+function inkOn(color: number): string {
+  const r = (color >> 16) & 255;
+  const g = (color >> 8) & 255;
+  const b = color & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#1b1206' : '#ffffff';
+}
+
 export function threatLabel(t: number): string {
   return t === 0 ? '通常' : `危険度 ${t}`;
 }
@@ -249,7 +257,7 @@ function codexTab(save: SaveData): string {
       const stages = (own.length ? own : e.themes ?? []).map((t) => THEMES[t].name).join('・');
       const where = e.boss ? bossWhere(e.kind) : e.themes ? `（${stages}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
       const col = e.color.toString(16).padStart(6, '0');
-      return `<div class="codex-item"><div class="up-ico" style="background:#${col}33;color:#${col}">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${where}</p></div></div>`;
+      return `<div class="codex-item"><div class="up-ico" style="background:#${col};color:${inkOn(e.color)};box-shadow:inset 0 0 0 2px rgba(0,0,0,0.25)">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${where}</p></div></div>`;
     })
     .join('');
   return `${groups.map(([t, cs]) => `<div class="section-title">${t}</div><div class="codex-grid">${cs.map(card).join('')}</div>`).join('')}

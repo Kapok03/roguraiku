@@ -722,11 +722,15 @@ button {
 .toggle.on::after { transform: translateX(22px); }
 
 .codex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
-.codex-item { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; gap: 8px; align-items: flex-start; }
+.codex-item { background: #3a2517; border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; gap: 8px; align-items: flex-start; }
 .codex-item .up-ico { width: 34px; height: 34px; border-radius: 9px; }
 .codex-item b { font-size: 12px; display: block; }
-.codex-item p { font-size: 10px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
-.codex-item.locked { opacity: 0.45; }
+.codex-item p { font-size: 10.5px; color: #e3cfb2; line-height: 1.4; margin-top: 2px; }
+/* locked entries: solid card (no see-through), greyed icon, still readable text */
+.codex-item.locked { opacity: 1; background: #2a1d14; border-style: dashed; border-color: rgba(255, 228, 180, 0.22); }
+.codex-item.locked .up-ico { filter: grayscale(1) brightness(0.75); }
+.codex-item.locked b { color: #b9a68c; }
+.codex-item.locked p { color: #a8957c; }
 
 .toast {
   position: absolute;
@@ -877,7 +881,7 @@ button {
 /* codex: evolution recipes */
 .evo-recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
 .evo-recipe { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; font-size: 12px; color: var(--text);
-  background: linear-gradient(90deg, rgba(232, 93, 4, 0.28), rgba(255, 183, 3, 0.16)); border: 1px solid rgba(255, 183, 3, 0.45); }
+  background: linear-gradient(90deg, #5a2a0c, #4a3312); border: 1px solid rgba(255, 183, 3, 0.55); }
 .evo-recipe b { color: #ffd166; }
 .evo-recipe span { color: #f1e3c8; font-size: 11px; }
 
@@ -929,3 +933,7 @@ button {
 .debug-info .di-dmg span, .debug-info .di-dmg b { position: relative; z-index: 1; }
 .debug-info .di-none { color: #8fb8aa; }
 @media (min-width: 700px) { .debug-info { font-size: 11px; width: 240px; } .debug-info h4 { font-size: 11px; } .debug-info p { font-size: 10.5px; } }
+
+/* filter chips and section titles stay readable over the 3D board */
+.chip-btn { background: #3a2517; border-color: rgba(255, 228, 180, 0.3); color: #e3cfb2; }
+.tabs-body .section-title { text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
