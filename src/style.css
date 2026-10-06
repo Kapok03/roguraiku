@@ -891,3 +891,8 @@ button {
 .banned-row span { padding: 2px 8px; border-radius: 999px; background: rgba(239, 35, 60, 0.18); border: 1px solid rgba(239, 35, 60, 0.45); color: #ffadad; font-weight: 800; }
 .boss-bar .bar { position: relative; }
 .boss-bar .bar .boss-shield { position: absolute; left: 0; top: 0; height: 40%; background: #48cae4; box-shadow: 0 0 6px #90e0ef; transition: width 0.2s; }
+
+/* ゴールド編集モード */
+.coin-edit { cursor: pointer; border: 1px dashed #ffd166 !important; font: inherit; color: inherit; }
+.coin-edit em { font-style: normal; font-size: 10px; font-weight: 900; color: #2b1600; background: #ffd166; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
+.coin-quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0 4px; }

@@ -281,6 +281,18 @@ class App {
       case 'code-ok':
         this.submitCode();
         break;
+      case 'coindebug-off':
+        this.save.coinDebug = false;
+        this.persist();
+        this.toast('ゴールド編集モードをOFFにしました');
+        this.screen(settingsHtml(this.save), 'dim', false);
+        break;
+      case 'edit-coins':
+        if (this.save.coinDebug) this.openCoinEditor();
+        break;
+      case 'coins-ok':
+        this.submitCoins();
+        break;
       case 'debug-off':
         this.save.debug = false;
         this.persist();
@@ -463,10 +475,62 @@ class App {
     });
   }
 
+  /** ゴールド編集モード: type any amount (10000, 1.5M, 2e9 …) */
+  private openCoinEditor() {
+    audio.play('click');
+    this.openModal(`
+      <h2>ゴールドを編集</h2>
+      <p class="modal-text">好きな金額を入力（例：50000、1.5M、2B）</p>
+      <input class="code-input" id="coin-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24" value="${Math.floor(this.save.coins)}">
+      <div class="coin-quick">${[0, 1000, 100_000, 10_000_000, 1_000_000_000].map((v) => `<button class="chip-btn" data-coinset="${v}">${fmt(v)}</button>`).join('')}</div>
+      <div class="modal-actions">
+        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
+        <button class="btn-main gold" data-act="coins-ok">決定</button>
+      </div>`);
+    const input = document.getElementById('coin-input') as HTMLInputElement;
+    input.focus();
+    input.select();
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.submitCoins();
+    });
+    for (const b of this.screens.querySelectorAll<HTMLElement>('[data-coinset]')) {
+      b.addEventListener('click', () => {
+        input.value = b.dataset.coinset!;
+        input.focus();
+      });
+    }
+  }
+
+  private submitCoins() {
+    const input = document.getElementById('coin-input') as HTMLInputElement | null;
+    const v = parseAmount(input?.value ?? '');
+    if (v === null) {
+      audio.play('error');
+      input?.classList.remove('wrong');
+      void input?.offsetWidth;
+      input?.classList.add('wrong');
+      return;
+    }
+    this.save.coins = v;
+    this.persist();
+    this.closeModal();
+    audio.play('buy');
+    this.toast(`ゴールドを ${fmt(v)} にしました`);
+    if (this.mode === 'hub') this.refreshHub();
+  }
+
   private submitCode() {
     const input = document.getElementById('code-input') as HTMLInputElement | null;
     const code = (input?.value ?? '').trim().toLowerCase();
-    if (code === 'kapok') {
+    if (code === 'kapokm') {
+      // gold-only debug: nothing else changes
+      this.save.coinDebug = true;
+      this.persist();
+      this.closeModal();
+      audio.play('victory');
+      this.toast('ゴールド編集モードON：メニューのゴールドをタップで編集');
+      this.screen(settingsHtml(this.save), 'dim', false);
+    } else if (code === 'kapok') {
       this.save.debug = true;
       this.persist();
       this.closeModal();
@@ -1015,3 +1079,13 @@ function waveHint(w: number, threat: number): string {
 
 const app = new App();
 if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __app: App }).__app = app;
+
+/** "1,500" / "1.5k" / "2M" / "3B" / "1e9" → a whole, non-negative number (null if unreadable) */
+function parseAmount(text: string): number | null {
+  const t = text.trim().replace(/[,_\s]/g, '').toLowerCase();
+  const m = t.match(/^(\d+(?:\.\d+)?(?:e\d+)?)([kmbt]?)$/);
+  if (!m) return null;
+  const mul = { '': 1, k: 1e3, m: 1e6, b: 1e9, t: 1e12 }[m[2] as '' | 'k' | 'm' | 'b' | 't'];
+  const v = Math.floor(Number(m[1]) * mul);
+  return Number.isFinite(v) && v >= 0 && v <= 1e15 ? v : null;
+}

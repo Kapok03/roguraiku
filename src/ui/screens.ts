@@ -70,7 +70,9 @@ export function hubHtml(save: SaveData, tab: HubTab): string {
   return `
   <div class="wrap">
     <div class="hub-head">
-      <div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${save.debug ? '∞' : fmt(save.coins)}</span></div>${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">DEBUG</span>` : ''}
+      ${save.coinDebug && !save.debug
+        ? `<button class="coin-pill coin-edit" data-act="edit-coins" aria-label="ゴールドを編集">${icon('coin', 20)}<span id="hub-coins">${fmt(save.coins)}</span><em>編集</em></button>`
+        : `<div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${save.debug ? '∞' : fmt(save.coins)}</span></div>`}${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">DEBUG</span>` : ''}
       <button class="btn-icon" data-act="settings" aria-label="設定">${icon('gear', 20)}</button>
     </div>
     <div class="tabs-body">${tabBody(save, tab)}</div>
@@ -468,6 +470,7 @@ export function settingsHtml(save: SaveData): string {
       <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
       ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} デバッグモード ON</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
+      ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ゴールド編集モード ON</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
       <button class="btn-main" data-act="close-settings">${icon('check', 18)}閉じる</button>
       <button class="btn-main ghost" data-act="reset" style="color:#ff8fa3;font-size:13px">${icon('close', 16)}セーブデータを削除</button>
     </div>

@@ -153,6 +153,8 @@ export interface SaveData {
   bestEndless?: number;
   /** developer mode: free purchases, no wave requirements, in-run debug tools (cleared with the save) */
   debug?: boolean;
+  /** gold-only debug (code "kapokm"): tap the coins in the menu to set any amount */
+  coinDebug?: boolean;
   /** snapshot of an unfinished run (credited on next launch if the app was closed mid-run) */
   pending?: { gold: number; wave: number; kills: number } | null;
   /** unfinished run, saved at the start of every wave (offered to continue on next launch) */
