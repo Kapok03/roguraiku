@@ -4,7 +4,7 @@ import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
-import { affordable, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, waveReqMet, type RunReward } from '../core/progress';
+import { affordable, freeGold, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, waveReqMet, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
@@ -70,9 +70,9 @@ export function hubHtml(save: SaveData, tab: HubTab): string {
   return `
   <div class="wrap">
     <div class="hub-head">
-      ${save.coinDebug && !save.debug
+      ${save.coinDebug
         ? `<button class="coin-pill coin-edit" data-act="edit-coins" aria-label="ゴールドを編集">${icon('coin', 20)}<span id="hub-coins">${fmt(save.coins)}</span><em>編集</em></button>`
-        : `<div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${save.debug ? '∞' : fmt(save.coins)}</span></div>`}${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">DEBUG</span>` : ''}
+        : `<div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${freeGold(save) ? '∞' : fmt(save.coins)}</span></div>`}${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">DEBUG</span>` : ''}
       <button class="btn-icon" data-act="settings" aria-label="設定">${icon('gear', 20)}</button>
     </div>
     <div class="tabs-body">${tabBody(save, tab)}</div>

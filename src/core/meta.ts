@@ -112,6 +112,10 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.faces = [0, 0, 1, 4, 8, 12]; s.choices += 1; s.wallMaxHp *= 0.7; },
   },
   {
+    id: 'd_jackpot', name: '一発勝負のダイス', desc: '出目が 0,0,0,0,0,50。当たれば特大、外れれば0。', color: 0xc1121f, pip: '#ffd60a',
+    apply: (s) => { s.faces = [0, 0, 0, 0, 0, 50]; },
+  },
+  {
     id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
     color: 0xe63946, pip: '#fff3b0',
     apply: (s) => { s.size *= 3; s.pierce = 999; s.atk *= 1.5; s.reloadTime /= 0.7; s.singleDie = true; },

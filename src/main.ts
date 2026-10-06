@@ -187,6 +187,11 @@ class App {
     }
     // debug: take back a title-screen upgrade / research
     if (d.unbuy || d.unresearch) {
+      if (d.unbuy && this.suppressBuyClick) {
+        // the long press already took levels back; ignore the click that ends it
+        this.suppressBuyClick = false;
+        return;
+      }
       const ok = d.unbuy ? undoUpgrade(this.save, d.unbuy) : undoResearch(this.save, d.unresearch!);
       if (ok) {
         audio.play('click');
@@ -828,18 +833,20 @@ class App {
   }
 
   // ── press-and-hold on an upgrade's buy button keeps buying, faster and faster
-  private buyRepeat: { id: string; pointer: number; timer: number; count: number } | null = null;
+  private buyRepeat: { id: string; pointer: number; timer: number; count: number; undo: boolean } | null = null;
   private suppressBuyClick = false;
 
   private setupBuyRepeat() {
     this.screens.addEventListener('pointerdown', (e) => {
-      const btn = (e.target as HTMLElement).closest('[data-buy]') as HTMLButtonElement | null;
+      // debug mode: the − button repeats too (takes levels back)
+      const btn = (e.target as HTMLElement).closest('[data-buy],[data-unbuy]') as HTMLButtonElement | null;
       if (!btn || btn.disabled || (this.mode !== 'hub' && !this.dbgMetaTab) || this.buyRepeat) return;
       this.suppressBuyClick = false;
-      const id = btn.dataset.buy!;
+      const undo = btn.dataset.unbuy !== undefined;
+      const id = (undo ? btn.dataset.unbuy : btn.dataset.buy)!;
       const tick = (delay: number) => {
         if (!this.buyRepeat) return;
-        if (!buyUpgrade(this.save, id)) {
+        if (!(undo ? undoUpgrade(this.save, id) : buyUpgrade(this.save, id))) {
           this.stopBuyRepeat();
           return;
         }
@@ -847,10 +854,10 @@ class App {
         this.suppressBuyClick = true;
         if (this.buyRepeat.count % 2 === 1) audio.play('buy');
         this.refreshMeta();
-        this.screens.querySelector(`[data-buy="${id}"]`)?.classList.add('repeating');
+        this.screens.querySelector(undo ? `[data-unbuy="${id}"]` : `[data-buy="${id}"]`)?.classList.add('repeating');
         this.buyRepeat.timer = window.setTimeout(() => tick(Math.max(35, delay * 0.85)), delay);
       };
-      this.buyRepeat = { id, pointer: e.pointerId, count: 0, timer: window.setTimeout(() => tick(160), 420) };
+      this.buyRepeat = { id, pointer: e.pointerId, count: 0, undo, timer: window.setTimeout(() => tick(160), 420) };
     });
     const end = (e: PointerEvent) => {
       if (this.buyRepeat && e.pointerId === this.buyRepeat.pointer) this.stopBuyRepeat();
@@ -865,7 +872,7 @@ class App {
     clearTimeout(this.buyRepeat.timer);
     if (this.buyRepeat.count > 0) {
       this.persist();
-      this.toast(`${this.buyRepeat.count}回 強化しました`);
+      this.toast(`${this.buyRepeat.count}回 ${this.buyRepeat.undo ? '戻しました' : '強化しました'}`);
     }
     this.buyRepeat = null;
     this.screens.querySelector('.repeating')?.classList.remove('repeating');

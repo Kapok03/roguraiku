@@ -98,6 +98,7 @@ export const DICE_RESEARCH: Record<string, { cost: number; reqWave: number }> = 
   d_gold: { cost: 1200, reqWave: 12 }, // 黄金のダイス
   d_chaos: { cost: 3000, reqWave: 20 }, // 混沌のダイス
   d_giant: { cost: 2500, reqWave: 15 }, // 巨大サイコロ
+  d_jackpot: { cost: 2000, reqWave: 12 }, // 一発勝負のダイス
 };
 
 /** ウェーブ初クリアのボーナスコイン（wave: 何ウェーブ目、reward: もらえるコイン） */

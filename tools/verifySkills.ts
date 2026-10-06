@@ -5,6 +5,7 @@
 import { Game, type GameEvent } from '../src/core/game';
 import { CARDS, CARD_MAP, SK } from '../src/core/cards';
 import { META_MAP } from '../src/core/meta';
+import { affordable, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
 
@@ -559,6 +560,21 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const h2 = a.drainEvents().filter((x: GameEvent) => x.t === 'hit').map((x: any) => x.dmg);
   check('魔力増幅 Lv3: スキルの効果 +15%、ダイスの直接ダメージは変わらない', near(h2[0], 115) && near(h2[1], 100), h2.join(' / '));
   check('魔力増幅: スキルを持っていないと出ない', !setup().eligible(CARD_MAP.amplify) && a.eligible(CARD_MAP.amplify));
+}
+
+// ── 一発勝負のダイス / ゴールドの優先順位 ──
+{
+  const sv = snapshot(30);
+  sv.research.d_jackpot = true;
+  sv.selectedDice = 'd_jackpot';
+  const g: any = new Game(makeRunConfig(sv, 1));
+  const seen = new Set<number>();
+  for (let i = 0; i < 400; i++) seen.add(g.faceValue(g.rollFace()));
+  check('一発勝負のダイス: 出目は 0 と 50 だけ', [...seen].sort((x, y) => x - y).join() === '0,50', [...seen].join());
+  const dbg: any = { debug: true, coins: 5 };
+  check('デバッグ: ゴールド∞（コスト0で買える）', freeGold(dbg) && affordable(dbg, 1e12));
+  const both: any = { debug: true, coinDebug: true, coins: 5 };
+  check('両方ON: ゴールドカスタム優先（所持コインで判定）', !freeGold(both) && !affordable(both, 6) && affordable(both, 5));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

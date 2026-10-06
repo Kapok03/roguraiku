@@ -101,9 +101,14 @@ export function waveReqMet(save: SaveData, reqWave: number | undefined): boolean
   return !!save.debug || !reqWave || save.bestWave >= reqWave;
 }
 
+/** debug mode gives unlimited coins — unless the custom-gold mode is on too, which takes priority (real coins you set yourself) */
+export function freeGold(save: SaveData): boolean {
+  return !!save.debug && !save.coinDebug;
+}
+
 /** coins are unlimited in debug mode */
 export function affordable(save: SaveData, cost: number): boolean {
-  return !!save.debug || save.coins >= cost;
+  return freeGold(save) || save.coins >= cost;
 }
 
 export function upgradeCost(save: SaveData, id: string): number {
@@ -129,7 +134,7 @@ export function metaLocked(save: SaveData, id: string): boolean {
 
 export function buyUpgrade(save: SaveData, id: string): boolean {
   if (!canBuyUpgrade(save, id)) return false;
-  if (!save.debug) save.coins -= upgradeCost(save, id);
+  if (!freeGold(save)) save.coins -= upgradeCost(save, id);
   save.upgrades[id] = (save.upgrades[id] ?? 0) + 1;
   return true;
 }
@@ -160,7 +165,7 @@ export function canResearch(save: SaveData, id: string): boolean {
 export function buyResearch(save: SaveData, id: string): boolean {
   if (!canResearch(save, id)) return false;
   const it = researchList().find((r) => r.id === id)!;
-  if (!save.debug) save.coins -= it.cost;
+  if (!freeGold(save)) save.coins -= it.cost;
   save.research[id] = true;
   return true;
 }
