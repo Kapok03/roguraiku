@@ -3,7 +3,7 @@
  *   npx tsx tools/verifySkills.ts
  */
 import { Game, type GameEvent } from '../src/core/game';
-import { CARDS, CARD_MAP, SK } from '../src/core/cards';
+import { CARDS, CARD_MAP, EVOS, SK } from '../src/core/cards';
 import { META_MAP } from '../src/core/meta';
 import { affordable, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
@@ -603,6 +603,21 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const h = setup();
   for (let i = 0; i < 20; i++) h.damage(dummy(h, 'grunt', 0, -20, 1), 1e9, 'impact');
   check('レベルアップ停止OFF: 通常どおりレベルが上がる', h.level > 1, `level ${h.level}`);
+}
+
+// ── ブラックホール: 範囲アップ＋ダメージ×2 ──
+{
+  const plain = setup({ gravity: 5 });
+  const e1 = dummy(plain, 'grunt', 0, -20);
+  settleAt(plain, 0, -20);
+  run(plain, 1);
+  const g = setup({ gravity: 5, glass: 1, evo_blackhole: 1 });
+  const e2 = dummy(g, 'grunt', 0, -20);
+  settleAt(g, 0, -20);
+  const z = g.zones.find((q: any) => q.kind === 'gravity');
+  run(g, 2);
+  const want = (1e9 - e1.hp) / plain.stats.atk * g.stats.atk * EVOS.blackhole.dmgMul;
+  check(`ブラックホール: 範囲×${EVOS.blackhole.radiusMul}・圧縮ダメージ×${EVOS.blackhole.dmgMul}`, near(z.r, SK.gravityRadius(5) * EVOS.blackhole.radiusMul) && near(z.burst, (z.burst / EVOS.blackhole.dmgMul) * EVOS.blackhole.dmgMul) && 1e9 - e2.hp > want, `burst-only plain ${(1e9 - e1.hp).toFixed(0)} → bh total ${(1e9 - e2.hp).toFixed(0)} (>${want.toFixed(0)})`);
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

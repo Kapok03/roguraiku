@@ -57,7 +57,7 @@ export const CARD_TEXT: Record<string, { name: string; desc: string; [part: stri
   evo_zero: { name: '絶対零度', desc: '【進化】当たった敵を必ず凍結、凍結中の敵は被ダメージ×{mul}' },
   evo_mitosis: { name: '無限分裂', desc: '【進化】小ダイスが+{extra}個、さらにもう一度{split}個に分裂し威力×{mul}。小ダイスが止まると小さな衝撃波' },
   evo_jackpot: { name: 'ジャックポット', desc: '【進化】ペアが3つ揃い扱いに。揃った衝撃波が敵に当たるとコイン獲得' },
-  evo_blackhole: { name: 'ブラックホール', desc: '【進化】重力の範囲×{mul}、吸い込んだ敵に継続ダメージ（ボス・大型の敵は吸い込みにくい）' },
+  evo_blackhole: { name: 'ブラックホール', desc: '【進化】重力の範囲×{mul}・ダメージ×{dmg}、吸い込んだ敵に継続ダメージ（ボス・大型の敵は吸い込みにくい）' },
   evo_fortress: { name: '茨の要塞', desc: '【進化】トゲの罠の範囲+{range}m・威力×{mul}、罠の中の敵は{slow}減速' },
   evo_inferno: { name: '煉獄', desc: '【進化】炎の範囲×{radius}・持続×{dur}・威力×{mul}{side}', side: '、さらに炎が左右に燃え広がる' },
   evo_plague: { name: '疫病', desc: '【進化】毒の最大スタック+{stacks}・威力×{mul}、倒すと周囲{count}体に必ず感染' },

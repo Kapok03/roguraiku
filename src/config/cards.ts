@@ -108,7 +108,7 @@ export const EVOS = {
   /** ジャックポット（ゾロ目 + イカサマ）：コイン = (base + ウェーブ) × コイン倍率 */
   jackpot: { goldBase: 3 },
   /** ブラックホール（重力 + ガラスの大砲） */
-  blackhole: { radiusMul: 1.6, duration: 1.6, dpsMul: 0.9 },
+  blackhole: { radiusMul: 1.6, duration: 1.6, dpsMul: 0.9, dmgMul: 2 }, // dmgMul: 重力ダイスの圧縮ダメージと継続ダメージの倍率
   /** 茨の要塞（トゲ + お守り） */
   fortress: { extraRange: 4, dmgMul: 2, slow: 0.3 },
   /** 煉獄（火炎 + ぬかるみマス） */

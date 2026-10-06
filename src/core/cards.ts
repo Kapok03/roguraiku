@@ -329,7 +329,7 @@ export const CARDS: CardDef[] = ([
   },
   {
     id: 'evo_blackhole', name: 'ブラックホール', icon: 'orbit', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    vars: (lv, sub) => ({ mul: EVOS.blackhole.radiusMul }),
+    vars: (lv, sub) => ({ mul: EVOS.blackhole.radiusMul, dmg: EVOS.blackhole.dmgMul }),
     apply: evo('evo_blackhole'),
     evo: { skill: 'gravity', partner: 'glass' },
   },  {
