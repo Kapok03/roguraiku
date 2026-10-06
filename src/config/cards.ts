@@ -141,6 +141,9 @@ export const STATS = {
   slayer: { dmgPct: 25 }, // 巨人殺し：ボス・精鋭へのダメージ +%
   vampire: { healPct: 1.5, capBasePct: 1, capPerLvPct: 1 }, // 吸血の刻印：与ダメの%回復 / 毎秒の回復上限（最大ライフの base+perLv×Lv %）
   shieldbreak: { dmgPct: 15 }, // シールド砕き：シールドへのダメージ +%
+  farshot: { dmgPct: 15, fromM: 20 }, // 遠当て：自陣から fromM m より遠い敵へのダメージ +%
+  closeguard: { dmgPct: 15, withinM: 12 }, // 水際の守り：自陣から withinM m 以内の敵へのダメージ +%
+  amplify: { dmgPct: 5 }, // 魔力増幅：スキルの効果ダメージ +%（雷撃・爆発・炎・毒・衝撃波・重力・レーザー・トゲ・分裂・跳弾）
   glass: { atkPct: 70, lifeLossPct: 40 }, // ガラスの大砲：攻撃力 +% / 最大ライフ -%
 };
 
@@ -165,6 +168,9 @@ export const CARD_SETTINGS: Record<string, { rarity: 'common' | 'rare' | 'epic' 
   slayer: { rarity: 'rare', maxLv: 4 }, // 巨人殺し
   vampire: { rarity: 'epic', maxLv: 2 }, // 吸血の刻印
   shieldbreak: { rarity: 'common', maxLv: 5 }, // シールド砕き
+  farshot: { rarity: 'common', maxLv: 5 }, // 遠当て
+  closeguard: { rarity: 'common', maxLv: 5 }, // 水際の守り
+  amplify: { rarity: 'rare', maxLv: 5 }, // 魔力増幅
   glass: { rarity: 'epic', maxLv: 1 }, // ガラスの大砲
   lightning: { rarity: 'rare', maxLv: 5 }, // 雷撃ダイス
   frost: { rarity: 'rare', maxLv: 5 }, // 氷結ダイス

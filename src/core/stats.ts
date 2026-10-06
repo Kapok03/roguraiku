@@ -53,6 +53,11 @@ export interface RunStats {
   rollMul: number;
   /** damage multiplier against enemy shields (危険度3+) */
   shieldDmg: number;
+  /** damage multiplier against enemies far from home / close to home */
+  farDmg: number;
+  nearDmg: number;
+  /** damage multiplier for skill effects (lightning, explosions, fire, poison, …) */
+  skillDmg: number;
   /** max healing per second from vampirism (fraction of max life) */
   vampCap: number;
   /** giant dice: exactly one die per throw, multi-throw never offered */
@@ -94,6 +99,9 @@ export function baseStats(): RunStats {
     vampire: 0,
     rollMul: 1,
     shieldDmg: 1,
+    farDmg: 1,
+    nearDmg: 1,
+    skillDmg: 1,
     vampCap: 0,
     singleDie: false,
     startPick: false,

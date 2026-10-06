@@ -17,6 +17,9 @@ export const WALL_Z = 0;
 export const THROW_ORIGIN = { x: 0, y: 1.4, z: 1.6 };
 export const MIN_THROW_Z = -46;
 export const MAX_THROW_Z = -0.8;
+/** damage sources that count as skill effects (魔力増幅) */
+const SKILL_SOURCES = new Set<DamageSource>(['lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop']);
+
 /** above this many live dice, 無限分裂's second generation resolves instantly (performance) */
 const MAX_DICE = 40;
 
@@ -614,6 +617,11 @@ export class Game {
     }
     if (e.def.armor && !dot) amount *= 1 - e.def.armor;
     if (e.elite && !e.def.boss) amount *= this.stats.bossDmg;
+    // range cards: by distance from home; skill-effect card: everything a skill deals
+    const dist = WALL_Z - e.z;
+    if (dist > STATS.farshot.fromM) amount *= this.stats.farDmg;
+    else if (dist <= STATS.closeguard.withinM) amount *= this.stats.nearDmg;
+    if (SKILL_SOURCES.has(src)) amount *= this.stats.skillDmg;
     if (e.freezeT > 0 && this.stats.evos.evo_zero) amount *= EVOS.zero.frozenDmgMul;
     if (e.slowT > 0 && this.stats.skills.frost) amount *= 1 + SK.frostVuln(this.stats.skills.frost);
     if (e.def.boss) amount *= this.stats.bossDmg;

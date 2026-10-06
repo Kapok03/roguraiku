@@ -68,6 +68,9 @@ export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
   slayer: { cost: 600, reqWave: 10 }, // 巨人殺し
   vampire: { cost: 900, reqWave: 12 }, // 吸血の刻印
   glass: { cost: 500, reqWave: 6 }, // ガラスの大砲
+  farshot: { cost: 200, reqWave: 4 }, // 遠当て
+  closeguard: { cost: 200, reqWave: 4 }, // 水際の守り
+  amplify: { cost: 450, reqWave: 7 }, // 魔力増幅
   explosion: { cost: 180, reqWave: 2 }, // 爆裂ダイス
   fire: { cost: 250, reqWave: 4 }, // 火炎ダイス
   split: { cost: 300, reqWave: 5 }, // 分裂ダイス

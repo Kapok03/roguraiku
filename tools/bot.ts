@@ -136,6 +136,9 @@ export class Bot {
       case 'glass': return hpRatio > 0.7 ? 7 : 1;
       case 'u_heal': return hpRatio < 0.4 ? 14 : 0;
       case 'u_gold': return 1;
+      case 'farshot': return 5;
+      case 'closeguard': return 5;
+      case 'amplify': return 4 + Object.keys(g.stats.skills).length;
     }
     return 5;
   }

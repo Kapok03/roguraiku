@@ -543,5 +543,23 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('大型ダイス: 最大 +20%', meta.maxLv * 4 === 20 && near(new Game(makeRunConfig({ ...sz, upgrades: { m_size: meta.maxLv } }, 1)).stats.size, size0 * 1.2));
 }
 
+// ── 遠当て / 水際の守り / 魔力増幅 ──
+{
+  const g = setup({ farshot: 2, closeguard: 1 });
+  const far = dummy(g, 'grunt', 0, -30);
+  const mid = dummy(g, 'grunt', 2, -15);
+  const close = dummy(g, 'grunt', -2, -5);
+  for (const e of [far, mid, close]) g.damage(e, 100, 'impact');
+  const hits = g.drainEvents().filter((x: GameEvent) => x.t === 'hit').map((x: any) => x.dmg);
+  check('遠当て Lv2: 20mより遠い敵 +30% / 水際の守り Lv1: 12m以内 +15% / 間は等倍', near(hits[0], 130) && near(hits[1], 100) && near(hits[2], 115), hits.join(' / '));
+  const a = setup({ lightning: 1, amplify: 3 });
+  const e = dummy(a, 'grunt', 0, -15);
+  a.damage(e, 100, 'lightning');
+  a.damage(e, 100, 'impact');
+  const h2 = a.drainEvents().filter((x: GameEvent) => x.t === 'hit').map((x: any) => x.dmg);
+  check('魔力増幅 Lv3: スキルの効果 +15%、ダイスの直接ダメージは変わらない', near(h2[0], 115) && near(h2[1], 100), h2.join(' / '));
+  check('魔力増幅: スキルを持っていないと出ない', !setup().eligible(CARD_MAP.amplify) && a.eligible(CARD_MAP.amplify));
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
 if (fails) process.exit(1);

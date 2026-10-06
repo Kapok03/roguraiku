@@ -80,6 +80,9 @@ export const SK = {
 };
 
 
+/** skills whose damage 魔力増幅 boosts */
+export const SKILL_DAMAGE_CARDS = ['lightning', 'explosion', 'fire', 'poison', 'combo', 'gravity', 'turret', 'thorns', 'split', 'bounce'];
+
 /** enemy shields appear from this threat level on */
 export const SHIELD_THREAT = 3;
 
@@ -201,6 +204,23 @@ export const CARDS: CardDef[] = ([
     vars: (lv, sub) => ({ dmg: ST.shieldbreak.dmgPct, total: lv * ST.shieldbreak.dmgPct }),
     apply: (s, lv) => { s.shieldDmg *= 1 + (ST.shieldbreak.dmgPct / 100) * lv; },
     requires: (_o, _s, threat) => threat >= SHIELD_THREAT,
+  },
+  {
+    id: 'farshot', name: '遠当て', icon: 'bow', rarity: 'common', kind: 'stat', maxLv: 5,
+    vars: (lv) => ({ dmg: ST.farshot.dmgPct, total: lv * ST.farshot.dmgPct, range: ST.farshot.fromM }),
+    apply: (s, lv) => { s.farDmg *= 1 + (ST.farshot.dmgPct / 100) * lv; },
+  },
+  {
+    id: 'closeguard', name: '水際の守り', icon: 'castle', rarity: 'common', kind: 'stat', maxLv: 5,
+    vars: (lv) => ({ dmg: ST.closeguard.dmgPct, total: lv * ST.closeguard.dmgPct, range: ST.closeguard.withinM }),
+    apply: (s, lv) => { s.nearDmg *= 1 + (ST.closeguard.dmgPct / 100) * lv; },
+  },
+  {
+    id: 'amplify', name: '魔力増幅', icon: 'star', rarity: 'rare', kind: 'stat', maxLv: 5,
+    vars: (lv) => ({ dmg: ST.amplify.dmgPct, total: lv * ST.amplify.dmgPct }),
+    apply: (s, lv) => { s.skillDmg *= 1 + (ST.amplify.dmgPct / 100) * lv; },
+    // only useful once you have a damaging skill
+    requires: (o) => SKILL_DAMAGE_CARDS.some((id) => (o[id] ?? 0) > 0),
   },
   {
     id: 'glass', name: 'ガラスの大砲', icon: 'glass', rarity: 'epic', kind: 'stat', maxLv: 1,
