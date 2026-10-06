@@ -17,7 +17,7 @@ export interface MetaUpgrade {
 
 export const META_UPGRADES: MetaUpgrade[] = [
   {
-    id: 'm_atk', name: '投擲訓練', icon: 'sword', maxLv: 100, baseCost: 25, growth: 1.28, group: 'attack',
+    id: 'm_atk', name: '投擲訓練', icon: 'sword', maxLv: 100, baseCost: 25, growth: 1.25, group: 'attack',
     effect: (lv) => `攻撃力 +${lv * 12}%`,
     apply: (s, lv) => { s.atk *= 1 + 0.12 * lv; },
   },
@@ -47,7 +47,7 @@ export const META_UPGRADES: MetaUpgrade[] = [
     apply: (s, lv) => { s.dicePerThrow += lv; },
   },
   {
-    id: 'm_hp', name: 'ライフ上限', icon: 'heart', maxLv: 100, baseCost: 22, growth: 1.27, group: 'defense',
+    id: 'm_hp', name: 'ライフ上限', icon: 'heart', maxLv: 100, baseCost: 22, growth: 1.24, group: 'defense',
     effect: (lv) => `最大ライフ +${lv * 15}%`,
     apply: (s, lv) => { s.wallMaxHp *= 1 + 0.15 * lv; },
   },

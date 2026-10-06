@@ -463,7 +463,9 @@ export function waveEnemyCount(wave: number): number {
 
 /** threat (difficulty after first clear) multipliers */
 export function threatHp(threat: number): number {
-  return 1 + 1.1 * threat + 0.3 * threat * threat;
+  // 危険度4-5 are eased a little (they used to be a wall before the endless unlock)
+  const ease = threat === 4 ? 0.9 : threat === 5 ? 0.88 : 1;
+  return (1 + 1.1 * threat + 0.3 * threat * threat) * ease;
 }
 
 /**
@@ -483,7 +485,7 @@ export function threatWaveDmg(threat: number, wave: number): number {
 /** the last stage (危険度10) */
 export const MAX_THREAT = 10;
 export function threatGold(threat: number): number {
-  return 1 + 0.35 * threat;
+  return 1 + 0.35 * threat + 0.04 * threat * threat;
 }
 
 /** coins per kill multiplier by wave */
