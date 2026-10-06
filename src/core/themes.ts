@@ -69,7 +69,7 @@ export const THEMES: StageTheme[] = [
   },
   {
     name: '混沌の盤', tileA: '#3a3a6a', tileB: '#141428', border: '#05050f', accent: '#f72585', inner: '#24244a',
-    nest: '#7209b7', home: '#4cc9f0', homeAccent: '#f72585', bg: 0x030010, table: 0x5a4fcf, portal: 0xf72585, baseWeight: 0.45, hpMul: 1.45, mix: true,
+    nest: '#7209b7', home: '#4cc9f0', homeAccent: '#f72585', bg: 0x030010, table: 0x5a4fcf, portal: 0xf72585, baseWeight: 0.45, hpMul: 1.25, mix: true,
   },
 ];
 
