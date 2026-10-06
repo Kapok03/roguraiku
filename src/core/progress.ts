@@ -2,7 +2,7 @@ import { CARDS } from './cards';
 import { FINAL_WAVE, MAX_THREAT } from './enemies';
 import type { Game, RunConfig } from './game';
 import {
-  DICE_MAP, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
+  CLEAR_REWARD, DICE_MAP, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
 } from './meta';
 
 export function makeRunConfig(save: SaveData, seed?: number): RunConfig {
@@ -44,7 +44,7 @@ export interface RunReward {
 }
 
 export function clearReward(threat: number): number {
-  return Math.round(600 * (1 + threat));
+  return Math.round(CLEAR_REWARD.clearBase * (1 + threat));
 }
 
 export function applyRunResult(save: SaveData, g: Game, playSeconds: number): RunReward {
@@ -73,7 +73,7 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
       save.maxThreatCleared = threat;
       clearGold = clearReward(threat);
       newThreat = true;
-    } else clearGold = Math.round(clearReward(threat) * 0.2);
+    } else clearGold = Math.round(clearReward(threat) * CLEAR_REWARD.clearRepeat);
   }
   const prevBest = endless ? (save.bestEndless ?? 0) : save.bestWaveByThreat[threat] ?? 0;
   const newBest = reached > prevBest;

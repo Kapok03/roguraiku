@@ -987,6 +987,12 @@ class App {
       case 'elite':
         this.hud.bannerShow('精鋭出現！', '倒すと宝箱を落とす', false);
         break;
+      case 'lastStand':
+        this.hud.bannerShow('不屈の魂！', 'ライフが全回復した — 敵を押し返せ！', false, true);
+        this.hud.flash();
+        this.world.addShake(0.5);
+        audio.play('chest');
+        break;
       case 'overtime':
         this.hud.bannerShow('増援接近！', '時間切れ — 次のウェーブが押し寄せる', true);
         break;

@@ -3,7 +3,8 @@
  *   npx tsx tools/verifySkills.ts
  */
 import { Game, type GameEvent } from '../src/core/game';
-import { CARD_MAP, SK } from '../src/core/cards';
+import { CARDS, CARD_MAP, SK } from '../src/core/cards';
+import { META_MAP } from '../src/core/meta';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
 
@@ -513,6 +514,33 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('巨大サイコロ: 1投1個（二刀流・マルチスローも無効）', g.stats.dicePerThrow === 1);
   check('巨大サイコロ: 大きさ×3・貫通無限・攻撃+50%・装填30%遅い',
     near(g.stats.size, base.stats.size * 3) && g.stats.pierce >= 999 && near(g.stats.atk, base.stats.atk * 1.5) && near(g.stats.reloadTime, base.stats.reloadTime / 0.7));
+}
+
+// ── 不屈の魂 / 英雄の選択 / 大型ダイス ──
+{
+  const sv = snapshot(30);
+  sv.upgrades.m_revive = 1;
+  sv.upgrades.m_start = 0;
+  const g: any = new Game(makeRunConfig(sv, 1));
+  g.stats.autoThrow = false;
+  g.wallHp = -5;
+  let stand = 0;
+  g.step(1 / 60);
+  for (const e of g.drainEvents()) if (e.t === 'lastStand') stand++;
+  check('不屈の魂: ライフ0で1回だけ全回復', stand === 1 && g.phase === 'playing' && near(g.wallHp, g.stats.wallMaxHp, 0.05));
+  g.wallHp = -5;
+  g.step(1 / 60);
+  check('不屈の魂: 2回目は復活しない', g.phase === 'over');
+  const sp = snapshot(0);
+  sp.upgrades.m_pick = 1;
+  const gp: any = new Game(makeRunConfig(sp, 1));
+  const skills = CARDS.filter((c) => c.kind === 'skill').length;
+  check(`英雄の選択: 未研究も含め全スキル(${skills})から選べる`, gp.offer?.start && gp.offer.cards.length === skills, `offered ${gp.offer?.cards.length}`);
+  const sz = snapshot(0);
+  sz.upgrades.m_size = 99;
+  const size0 = new Game(makeRunConfig(snapshot(0), 1)).stats.size;
+  const meta = META_MAP.m_size;
+  check('大型ダイス: 最大 +20%', meta.maxLv * 4 === 20 && near(new Game(makeRunConfig({ ...sz, upgrades: { m_size: meta.maxLv } }, 1)).stats.size, size0 * 1.2));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

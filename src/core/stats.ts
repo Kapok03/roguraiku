@@ -59,6 +59,8 @@ export interface RunStats {
   singleDie: boolean;
   /** pick any skill when the run starts (meta, unlocked after 危険度10) */
   startPick: boolean;
+  /** times life refills instead of the run ending (不屈の魂) */
+  revives: number;
 }
 
 export function baseStats(): RunStats {
@@ -95,5 +97,6 @@ export function baseStats(): RunStats {
     vampCap: 0,
     singleDie: false,
     startPick: false,
+    revives: 0,
   };
 }

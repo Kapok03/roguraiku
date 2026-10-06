@@ -168,6 +168,7 @@ export type GameEvent =
   | { t: 'laser'; x1: number; z1: number; x2: number; z2: number; w: number }
   | { t: 'gold'; amount: number }
   | { t: 'gameover' }
+  | { t: 'lastStand' }
   | { t: 'victory' };
 
 export interface RunConfig {
@@ -203,6 +204,7 @@ export interface RunCheckpoint {
   combos: { pair: number; triple: number };
   dmgBySource: Partial<Record<DamageSource, number>>;
   time: number;
+  revivesUsed?: number;
 }
 
 export interface Offer {
@@ -259,6 +261,8 @@ export class Game {
 
   private nextId = 1;
   private volleyId = 1;
+  /** 不屈の魂 revives spent this run */
+  revivesUsed = 0;
   /** vampirism healing still allowed this second */
   private vampLeft = 0;
   /** last wave fully survived (what "reached" means for unlocks and records) */
@@ -295,6 +299,7 @@ export class Game {
       this.combos = { ...r.combos };
       this.dmgBySource = { ...r.dmgBySource };
       this.time = r.time;
+      this.revivesUsed = r.revivesUsed ?? 0;
     }
     this.startWave(r ? r.wave : 1);
     const pick = !r && this.stats.startPick ? this.startPickCards() : [];
@@ -306,9 +311,8 @@ export class Game {
 
   /** every skill this save can use (英雄の選択) */
   private startPickCards(): string[] {
-    return CARDS.filter(
-      (c) => c.kind === 'skill' && !this.owned[c.id] && this.cfg.unlocked.has(c.id) && (!c.requires || c.requires(this.owned, this.stats, this.threat)),
-    ).map((c) => c.id);
+    // every skill in the game, researched or not
+    return CARDS.filter((c) => c.kind === 'skill' && !this.owned[c.id]).map((c) => c.id);
   }
 
   /** snapshot for continuing after a reload (taken when a wave starts) */
@@ -330,6 +334,7 @@ export class Game {
       combos: { ...this.combos },
       dmgBySource: { ...this.dmgBySource },
       time: this.time,
+      revivesUsed: this.revivesUsed,
     };
   }
 
@@ -1362,6 +1367,20 @@ export class Game {
     this.updateProjectiles(dt);
 
     if (this.invincible) this.wallHp = this.stats.wallMaxHp;
+    if (this.wallHp <= 0 && this.revivesUsed < this.stats.revives) {
+      // 不屈の魂: back to full life, the nearest attackers are thrown back
+      this.revivesUsed++;
+      this.wallHp = this.stats.wallMaxHp;
+      this.projectiles = [];
+      for (const e of this.enemies) {
+        if (!e.alive || e.def.boss) continue;
+        if (e.z > -10) {
+          e.z = Math.max(SPAWN_Z + 4, e.z - 14);
+          e.state = 'walk';
+        }
+      }
+      this.emit({ t: 'lastStand' });
+    }
     if (this.wallHp <= 0) {
       this.wallHp = 0;
       this.phase = 'over';
