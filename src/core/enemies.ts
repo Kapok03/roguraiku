@@ -364,8 +364,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ai: { summon: ['harpy'], n: 3, every: 5, landAt: 0.6 },
   },
   boss_storm: {
-    kind: 'boss_storm', name: '嵐の巨人', modelH: 5.0, hp: 420, speed: 0.85, dps: 24, radius: 1.6, gold: 150, xp: 60,
-    fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.25, color: 0x5c677d,
+    kind: 'boss_storm', name: '嵐の巨人', modelH: 5.0, hp: 380, speed: 0.85, dps: 24, radius: 1.6, gold: 150, xp: 60,
+    fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.15, color: 0x5c677d,
     desc: '雷を投げつけ雷雲の精を呼ぶ巨人。鎧でダメージを軽減し、HPが減ると激昂する。',
     ai: { summon: ['stormcloud'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'bolt', enrageAt: 0.4 },
   },
@@ -382,10 +382,10 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
     ai: { summon: ['jelly'], n: 2, every: 3.4, shootEvery: 3.4, missile: 'water' },
   },
   boss_golem: {
-    kind: 'boss_golem', name: '機械ゴーレム', modelH: 5.0, hp: 330, speed: 0.85, dps: 22, radius: 1.7, gold: 60, xp: 30,
-    fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.35, color: 0xb08968,
-    desc: '分厚い装甲の歯車仕掛けの巨人。ボム兵を送り出す。',
-    ai: { summon: ['bomber'], n: 3, every: 6 },
+    kind: 'boss_golem', name: '機械ゴーレム', modelH: 5.0, hp: 290, speed: 0.85, dps: 22, radius: 1.7, gold: 60, xp: 30,
+    fromWave: 999, weight: 0, heavy: true, boss: true, armor: 0.25, color: 0xb08968,
+    desc: '装甲でダメージを軽減する歯車仕掛けの巨人。ボム兵を送り出す。',
+    ai: { summon: ['bomber'], n: 2, every: 7 },
   },
   boss_mecha: {
     kind: 'boss_mecha', name: '機甲竜', modelH: 2.5, hp: 420, speed: 1.1, dps: 22, radius: 1.8, gold: 150, xp: 60,
