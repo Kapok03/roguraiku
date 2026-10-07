@@ -120,6 +120,11 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.faces = [0, 0, 0, 0, 0, 50]; s.size *= 1.5; s.atk *= 2; s.loadedOfferMul *= 6; s.jackpotBonusLv = DICE.d_jackpot?.bonusLv ?? 3; },
   },
   {
+    id: 'd_tiny', name: '豆粒ダイス', desc: '', color: 0xf8edeb, pip: '#9d0208',
+    // tiny but hard-hitting (sizeMul / atkMul in config/balance.ts)
+    apply: (s) => { s.size *= DICE.d_tiny?.sizeMul ?? 0.35; s.atk *= DICE.d_tiny?.atkMul ?? 3; },
+  },
+  {
     id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
     color: 0xe63946, pip: '#fff3b0',
     apply: (s) => { s.size *= 3; s.pierce = 999; s.atk *= 1.5; s.reloadTime /= 0.7; s.singleDie = true; },
@@ -130,7 +135,10 @@ for (const d of DICE_TYPES) {
   const c = DICE[d.id];
   if (!c) continue;
   d.name = c.name;
-  d.desc = fillText(c.desc, { bonus: c.bonusLv ?? 0, every: c.pit?.every ?? 0, time: c.pit?.time ?? 0 });
+  d.desc = fillText(c.desc, {
+    bonus: c.bonusLv ?? 0, every: c.pit?.every ?? 0, time: c.pit?.time ?? 0,
+    size: Math.round((1 - (c.sizeMul ?? 1)) * 100), atk: Math.round(((c.atkMul ?? 1) - 1) * 100),
+  });
   if (c.cost !== undefined) d.unlock = { cost: c.cost, reqWave: c.reqWave, reqClear: c.reqClear };
 }
 

@@ -62,6 +62,9 @@ export interface UpgradeCfg {
 export interface DiceCfg {
   name: string;
   desc: string;
+  /** 豆粒ダイス：大きさ・攻撃力の倍率 */
+  sizeMul?: number;
+  atkMul?: number;
   /** 落とし穴のダイス：穴の設定 */
   pit?: { every: number; time: number; radius: number; radiusPerLv: number; maxRadius: number; fallSize: number; fallSizePerLv: number };
   /** 一発勝負のダイス：50が出た時に付く 分裂・誘爆・呪い のレベル（持っているスキルの方が高ければそちら） */
@@ -264,6 +267,13 @@ export const DICE: Record<string, DiceCfg> = {
     name: '巨大サイコロ',
     desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
     cost: 14500, reqWave: 15,
+  },
+  d_tiny: {
+    name: '豆粒ダイス',
+    desc: 'とても小さい（大きさ -{size}%）。そのかわり攻撃力 +{atk}%。狙った敵にしっかり当てよう。',
+    sizeMul: 0.35, // 大きさの倍率（0.35 = 35%の大きさ）
+    atkMul: 3, // 攻撃力の倍率（3 = 3倍）
+    cost: 6000, reqWave: 12,
   },
 };
 

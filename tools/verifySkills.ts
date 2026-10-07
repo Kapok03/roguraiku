@@ -878,7 +878,7 @@ for (const cat of [false, true]) {
   check('設定: 強化カードの名前・レア度・最大Lvは STATS から', CARD_MAP.power.name === STATS.power.name && CARD_MAP.power.rarity === STATS.power.rarity && CARD_MAP.power.maxLv === STATS.power.maxLv);
   check('設定: スキルの名前・レア度・最大Lvは SKILLS から', CARD_MAP.lightning.name === SKILLS.lightning.name && CARD_MAP.lightning.maxLv === SKILLS.lightning.maxLv);
   check('設定: 進化・道具の名前は EVOS / ITEMS から', CARD_MAP.evo_thunder.name === EVO_CFG.thunder.name && CARD_MAP.u_heal.name === ITEMS.u_heal.name && CARD_MAP.u_heal.desc(1).includes(String(ITEMS.u_heal.healPct)));
-  check('設定: 永久強化・ダイスの名前と説明は balance.ts から', META_MAP.m_atk.name === UPGRADES.m_atk.name && DICE_TYPES.every((d) => d.name === DICE[d.id].name && d.desc === fillText(DICE[d.id].desc, { bonus: DICE[d.id].bonusLv ?? 0, every: DICE[d.id].pit?.every ?? 0, time: DICE[d.id].pit?.time ?? 0 }) && !d.desc.includes('{')));
+  check('設定: 永久強化・ダイスの名前と説明は balance.ts から', META_MAP.m_atk.name === UPGRADES.m_atk.name && DICE_TYPES.every((d) => d.name === DICE[d.id].name && d.desc === fillText(DICE[d.id].desc, { bonus: DICE[d.id].bonusLv ?? 0, every: DICE[d.id].pit?.every ?? 0, time: DICE[d.id].pit?.time ?? 0, size: Math.round((1 - (DICE[d.id].sizeMul ?? 1)) * 100), atk: Math.round(((DICE[d.id].atkMul ?? 1) - 1) * 100) }) && !d.desc.includes('{')));
   check('設定: 全カードに説明文がある', CARDS.every((c) => c.desc(1).length > 0), CARDS.filter((c) => !c.desc(1)).map((c) => c.id).join());
 }
 
@@ -1027,6 +1027,18 @@ for (const cat of [false, true]) {
   gro.dice.push(dr);
   for (let i = 0; i < 40 && dr.phase === 'roll'; i++) gro.step(1 / 60);
   check('落とし穴: 転がるダイスも穴に入ると落ちる', dr.phase === 'fall' && dr.z <= -18.4, `${dr.phase} z ${dr.z.toFixed(2)}`);
+}
+
+// ── 豆粒ダイス ──
+{
+  const T = DICE.d_tiny;
+  const sv = snapshot(30);
+  sv.research.d_tiny = true;
+  sv.selectedDice = 'd_tiny';
+  const g: any = new Game(makeRunConfig(sv, 1));
+  const base: any = new Game(makeRunConfig(snapshot(30), 1));
+  check(`豆粒ダイス: 大きさ ×${T.sizeMul}・攻撃力 ×${T.atkMul}`, near(g.stats.size, base.stats.size * T.sizeMul!) && near(g.stats.atk, base.stats.atk * T.atkMul!), `size ${g.stats.size.toFixed(2)} atk ${g.stats.atk.toFixed(1)}`);
+  check('豆粒ダイス: 研究が必要', !!DICE_TYPES.find((d) => d.id === 'd_tiny')?.unlock);
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
