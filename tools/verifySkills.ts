@@ -8,7 +8,7 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
-import { ACHIEVEMENTS, achDesc, achState, checkAchievements, claimAchievement, forceAchievement, resetAchievement } from '../src/core/achievements';
+import { ACHIEVEMENTS, achDesc, achHiddenFor, achState, checkAchievements, claimAchievement, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave } from '../src/core/meta';
 import { applyRunResult } from '../src/core/progress';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
@@ -1050,6 +1050,12 @@ for (const cat of [false, true]) {
   check('実績: id の重複なし・全部に名前と説明', ids.size === ACHIEVEMENTS.length && ACHIEVEMENTS.every((a) => a.name && achDesc(a) && !achDesc(a).includes('{')));
   const sv: any = { ...newSave(), coins: 0 };
   check('実績: 新しいセーブでは何も達成していない', checkAchievements(sv).length === 0);
+  check('実績: 全部にバッジの絵がある', ACHIEVEMENTS.every((a) => !!a.icon));
+  const dev = ACHIEVEMENTS.find((a) => a.id === 'dev')!;
+  check('隠し実績「開発者の鍵」: 達成までは隠れている', !!dev.hidden && achHiddenFor(sv, dev));
+  const devSave: any = { ...newSave(), debug: true };
+  const got = checkAchievements(devSave).map((a) => a.id);
+  check('隠し実績「開発者の鍵」: 開発者モードONで自動で手に入る', got.includes('dev') && !achHiddenFor(devSave, dev), got.join());
   // a run in progress counts toward lifetime goals
   const run = { damage: 150_000, maxHit: 1200, kills: 30, bosses: 1, evos: 1, level: 21, wave: 11, endless: false };
   const fresh = checkAchievements(sv, run).map((a) => a.id);

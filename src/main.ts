@@ -157,7 +157,7 @@ class App {
 
   private onClick(e: Event) {
     const el = (e.target as HTMLElement).closest(
-      '[data-act],[data-tab],[data-buy],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
+      '[data-act],[data-tab],[data-buy],[data-badge],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
     ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
@@ -203,6 +203,13 @@ class App {
         const nb = this.screens.querySelector('.tabs-body');
         if (nb) nb.scrollTop = top;
       }
+      return;
+    }
+    if (d.badge) {
+      // バッジ: tap to show its details (tap again to close)
+      uiFilter.badge = uiFilter.badge === d.badge ? '' : d.badge;
+      audio.play('click');
+      this.refreshHub();
       return;
     }
     if (d.claim) {
@@ -638,6 +645,8 @@ class App {
       audio.play('victory');
       this.toast('デバッグモードON');
       this.screen(settingsHtml(this.save), 'dim', false);
+      // 隠し実績「開発者の鍵」
+      window.setTimeout(() => this.noteAchievements(), 1400);
     } else {
       audio.play('error');
       input?.classList.remove('wrong');

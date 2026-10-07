@@ -70,12 +70,19 @@ export function achValue(save: SaveData, type: AchievementType, run?: RunProgres
       return Object.values(save.upgrades).reduce((a, b) => a + b, 0);
     case 'playtime':
       return Math.floor(save.playTime / 60);
+    case 'debug':
+      return save.debug ? 1 : 0;
   }
 }
 
 export function achDone(save: SaveData, a: AchievementCfg, run?: RunProgress): boolean {
   // 'clear' is "this threat cleared" (target 0 = 通常), so it compares with >= on maxThreatCleared (-1 = none)
   return achValue(save, a.type, run) >= a.target;
+}
+
+/** a hidden achievement shows nothing about itself until it is reached */
+export function achHiddenFor(save: SaveData, a: AchievementCfg): boolean {
+  return !!a.hidden && !achState(save, a.id);
 }
 
 /** description with its numbers filled in */
