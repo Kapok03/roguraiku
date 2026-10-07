@@ -169,6 +169,11 @@ function tabBody(save: SaveData, tab: HubTab): string {
   }
 }
 
+/** what is drawn on a badge: its text if it has one, otherwise its icon */
+function badgeFace(a: { icon: string; text?: string }, size: number): string {
+  return a.text ? `<span class="badge-text" style="font-size:${Math.round(size * (a.text.length > 3 ? 0.5 : 0.6))}px">${a.text}</span>` : icon(a.icon, size);
+}
+
 /** 実績: badge wall (tap one to see it) + the list grouped by what it counts */
 function achievementsTab(save: SaveData): string {
   // 隠し実績: never counted; on the badge wall only once reached
@@ -180,14 +185,14 @@ function achievementsTab(save: SaveData): string {
   const badges = shown.map((a) => {
     const st = achState(save, a.id);
     const col = badgeColor(a);
-    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? icon(a.icon, 22) : '<b>?</b>'}</button>`;
+    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? badgeFace(a, 22) : '<b>?</b>'}</button>`;
   }).join('');
   const detail = sel
     ? (() => {
         const st = achState(save, sel.id);
         const hid = achHiddenFor(save, sel);
         return `<div class="badge-detail pinned" style="--c:${badgeColor(sel)}">
-          <div class="badge got big ${sel.rainbow ? 'rainbow' : `tier-${badgeTier(sel)}`}">${st ? icon(sel.icon, 30) : '<b>?</b>'}</div>
+          <div class="badge got big ${sel.rainbow ? 'rainbow' : `tier-${badgeTier(sel)}`}">${st ? badgeFace(sel, 30) : '<b>?</b>'}</div>
           <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
           ${st === 1 ? `<button class="btn-buy gold" data-claim="${sel.id}">${sel.reward ? `${icon('coin', 14)}${fmt(sel.reward)}` : T.claim}</button>` : ''}
         </div>`;
@@ -215,7 +220,7 @@ function achievementsTab(save: SaveData): string {
               : `<button class="btn-buy" disabled>${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : T.notYet}</button>`;
           return `
           <div class="up-row ach-row ${st ? 'owned' : 'locked'}">
-            <div class="badge ${st ? 'got' : ''} tier-${badgeTier(a)}" style="--c:${badgeColor(a)}">${st ? icon(a.icon, 22) : '<b>?</b>'}</div>
+            <div class="badge ${st ? 'got' : ''} tier-${badgeTier(a)}" style="--c:${badgeColor(a)}">${st ? badgeFace(a, 22) : '<b>?</b>'}</div>
             <div class="up-info">
               <div class="up-name">${a.name}</div>
               <div class="up-eff">${achDesc(a)}</div>

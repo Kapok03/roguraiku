@@ -1011,6 +1011,8 @@ button {
 .badge.tier-4 { --frame: linear-gradient(135deg, #bde0fe, #1d4ed8 45%, #93c5fd 60%, #0b2a6b); }
 .badge.tier-5 { --frame: linear-gradient(135deg, #ffb3c1, #c9184a 45%, #ff8fa3 60%, #6a040f); }
 .badge.tier-6 { --frame: linear-gradient(135deg, #e0aaff, #7b2cbf 45%, #c77dff 60%, #3c096c); }
-.badge.tier-7 { --frame: conic-gradient(from 30deg, #ffffff, #bde0fe, #ffffff, #e0aaff, #ffffff, #b7f7d6, #ffffff); box-shadow: 0 0 10px rgba(255, 255, 255, 0.55), 0 2px 0 rgba(0, 0, 0, 0.4); }
+.badge.tier-7 { --frame: conic-gradient(from 30deg, #ffffff, #bde0fe, #ffffff, #e0aaff, #ffffff, #b7f7d6, #ffffff); }
+.badge.got.tier-7 { box-shadow: 0 0 10px rgba(255, 255, 255, 0.55), 0 2px 0 rgba(0, 0, 0, 0.4); }
 .dbg-ach-all { display: flex; gap: 8px; margin: 6px 0; }
 .dbg-ach-all .btn-sub { flex: 1; padding: 8px 6px; font-size: 12px; }
+.badge-text { font-weight: 900; letter-spacing: -0.02em; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); line-height: 1; }

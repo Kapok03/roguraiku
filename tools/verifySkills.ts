@@ -1069,6 +1069,8 @@ for (const cat of [false, true]) {
   const r3 = redeemCode(cs, 'thxea');
   check('コード「thxspt」: サポーターバッジ（説明「支援者限定」）、2回目は「もう持っている」', r1?.fresh === true && r1.a.id === 'supporter' && r1.a.desc === '支援者限定' && r2?.fresh === false && achState(cs, 'supporter') === 2);
   check('コード「thxea」: アーリーアクセスバッジ（説明「早期アクセス限定」）', r3?.fresh === true && r3.a.desc === '早期アクセス限定');
+  const r4 = redeemCode(cs, 'codesfjk');
+  check('コード「codesfjk」: 「sfjk」と書かれた隠しバッジ（説明「sfjk」）', r4?.fresh === true && r4.a.text === 'sfjk' && r4.a.desc === 'sfjk' && !!r4.a.hidden && redeemCode(cs, 'CODESFJK') === null);
   check('コードのバッジ: 合計数に入らず、取るとバッジ一覧に出る', !countedAchievements().some((a) => a.type === 'code') && visibleAchievements(cs).some((a) => a.id === 'supporter') && !visibleAchievements(sv).some((a) => a.type === 'code'));
   check('バッジの色: color を書けばその色、無ければ種類の色', badgeColor(ACHIEVEMENTS.find((a) => a.id === 'clear20')!) === '#ffd700' && badgeColor(ACHIEVEMENTS.find((a) => a.id === 'clear0')!) === ACHIEVEMENT_TYPES.clear.color && ACHIEVEMENTS.every((a) => /^#[0-9a-f]{6}$/i.test(badgeColor(a))));
   check('コードのバッジと開発者の鍵は虹色の枠', ACHIEVEMENTS.filter((a) => a.type === 'code').every((a) => a.rainbow) && !!dev.rainbow);

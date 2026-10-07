@@ -17,6 +17,7 @@
  *   code   : type が code の時、コード入力欄にこの文字を入れると手に入る（大文字・小文字も区別する）
  *   rainbow: true にするとバッジの枠が虹色になる
  *   color  : このバッジだけの色（例 color: '#ffd700'）。書かなければ ACHIEVEMENT_TYPES の type ごとの色になる
+ *   text   : 絵（icon）の代わりにバッジに書く文字（例 text: 'sfjk'）
  *   tier   : 枠の素材（0 銅・1 銀・2 金・3 翠玉・4 蒼玉・5 紅玉・6 紫水晶・7 ダイヤ）。書かなければ同じ type の中の順番で自動で決まる
  *
  * 数字の区切りに _ を使えます（1_000_000 = 100万）。
@@ -77,6 +78,8 @@ export interface AchievementCfg {
   color?: string;
   /** 枠の素材 0〜7（無ければ同じ type の中の順番で自動） */
   tier?: number;
+  /** 絵の代わりにバッジに書く文字（短い英数字） */
+  text?: string;
 }
 
 /** 実績タブ・バッジの画面の文字（{n} {total} {name} {coins} の部分には数字や名前が入る） */
@@ -245,4 +248,5 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   // コードで手に入る隠しバッジ（設定の「総プレイ時間」を5回タップ → コード入力。code に入力する文字）
   { id: 'supporter', type: 'code', target: 1, name: 'サポーター', desc: '支援者限定', reward: 0, icon: 'heart', hidden: true, code: 'thxspt', rainbow: true },
   { id: 'earlyaccess', type: 'code', target: 1, name: 'アーリーアクセス', desc: '早期アクセス限定', reward: 0, icon: 'star', hidden: true, code: 'thxea', rainbow: true },
+  { id: 'sfjk', type: 'code', target: 1, name: 'sfjk', desc: 'sfjk', reward: 0, icon: 'star', text: 'sfjk', hidden: true, code: 'codesfjk', rainbow: true },
 ];
