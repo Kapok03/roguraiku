@@ -381,17 +381,10 @@ export class World {
     mud.scale.y = 1;
     mud.userData.mud = true;
     this.moat.add(mud);
-    const puddleMat = new THREE.MeshBasicMaterial({ color: 0x5e3b26, transparent: true, opacity: 0.45, depthWrite: false });
-    for (let i = 0; i < 18; i++) {
-      const p = new THREE.Mesh(new THREE.CircleGeometry(0.5, 14), puddleMat);
-      p.rotation.x = -Math.PI / 2;
-      p.scale.set(0.6 + Math.random() * 1.2, 0.4 + Math.random() * 0.6, 1);
-      p.position.set(-FIELD_HALF_W + 0.6 + Math.random() * (FIELD_HALF_W * 2 - 1.2), 0.028, -0.5 - Math.random() * 7);
-      this.moat.add(p);
-    }
+    // one flat colour (no puddles); the edge is the same mud colour, just a little stronger
     this.moatEdge = new THREE.Mesh(
       new THREE.PlaneGeometry(FIELD_HALF_W * 2, 0.16),
-      new THREE.MeshBasicMaterial({ color: 0xc68b59, transparent: true, opacity: 0.9, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: 0x7f5539, transparent: true, opacity: 0.6, depthWrite: false }),
     );
     this.moatEdge.rotation.x = -Math.PI / 2;
     this.moatEdge.position.set(0, 0.035, -8);

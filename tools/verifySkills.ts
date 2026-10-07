@@ -3,7 +3,7 @@
  *   npx tsx tools/verifySkills.ts
  */
 import { Game, type GameEvent } from '../src/core/game';
-import { CARDS, CARD_MAP, EVOS, SK } from '../src/core/cards';
+import { CARDS, CARD_MAP, EVOS, SK, cardHint } from '../src/core/cards';
 import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
@@ -1116,6 +1116,15 @@ for (const cat of [false, true]) {
   sv2.lifetime = undefined;
   applyRunResult(sv2, g, 10);
   check('実績: ゲーム終了で累計ダメージ（倒しすぎた分は数えない）・最大の一撃（表示された数字）が記録される', near(sv2.lifetime!.damage, 50) && sv2.lifetime!.maxHit >= 5000, JSON.stringify(sv2.lifetime));
+}
+
+// ── 進化のヒント（未研究の進化は組み合わせを見せない） ──
+{
+  const un = new Set<string>(['lightning', 'reload']);
+  const owned = { lightning: 4 };
+  check('未研究の進化: 組み合わせが「相性◎」「進化素材」で出ない', cardHint('reload', owned, un) === null);
+  un.add('evo_thunder');
+  check('研究済みの進化: 「進化素材」が出る', cardHint('reload', owned, un) === 'evo');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

@@ -527,6 +527,8 @@ export function cardHint(id: string, owned: Record<string, number>, unlocked: Se
     if (id === skill && (owned[partner] ?? 0) > 0) return 'evo';
   }
   const syn = SYNERGY[id];
-  if (syn) for (const o of syn) if ((owned[o] ?? 0) > 0) return 'synergy';
+  // a pair that is the recipe of an evolution not researched yet stays quiet (no spoiler)
+  const secret = (o: string) => CARDS.some((c) => c.kind === 'evo' && !unlocked.has(c.id) && ((c.evo!.skill === id && c.evo!.partner === o) || (c.evo!.skill === o && c.evo!.partner === id)));
+  if (syn) for (const o of syn) if ((owned[o] ?? 0) > 0 && !secret(o)) return 'synergy';
   return null;
 }
