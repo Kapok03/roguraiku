@@ -986,3 +986,15 @@ button {
 .selector .val.dice-locked b { color: #cbb9a8; }
 .selector .val.dice-locked .dice-swatch { filter: grayscale(0.7) brightness(0.7); }
 .dice-lock-note { color: #ffd166; font-weight: 800; }
+.enemy-filters { background: rgba(30, 18, 10, 0.92); border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; margin: 6px 0; }
+.enemy-filters .filter-row { margin: 4px 0; align-items: center; }
+.filter-label { font: 800 11px var(--font); color: var(--muted); min-width: 52px; }
+/* 設定: 表示の設定（折りたたみ） */
+.set-group { border-bottom: 1px solid var(--line); }
+.set-group > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 2px; font-weight: 800; cursor: pointer; }
+.set-group > summary::-webkit-details-marker { display: none; }
+.set-group > summary::after { content: '▼'; font-size: 11px; color: var(--muted); margin-left: 8px; }
+.set-group[open] > summary::after { content: '▲'; }
+.set-group > summary em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--muted); }
+.set-group .set-row { padding-left: 12px; }
+.set-sub { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }

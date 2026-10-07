@@ -380,6 +380,115 @@ const portalRing: Maker = () => {
   return g;
 };
 
+// ── 「・極」 stages: makers that take a colour so each stage can tint them ──
+const crystalCluster = (color: number, glow = color): Maker => (r) => {
+  const g = new THREE.Group();
+  const m = mat(color, glow, { transparent: true, opacity: 0.92 });
+  for (let k = 0; k < 5; k++) {
+    const h = 0.9 + r() * 2.4;
+    part(g, oct, m, [r() * 2 - 1, h / 2, r() * 2 - 1], [0.45 + r() * 0.3, h, 0.45 + r() * 0.3], [(r() - 0.5) * 0.6, r() * 3, (r() - 0.5) * 0.6]);
+  }
+  return g;
+};
+const spires = (color: number, glow = 0): Maker => (r) => {
+  const g = new THREE.Group();
+  const m = mat(color, glow);
+  for (let k = 0; k < 3; k++) {
+    const h = 2.5 + r() * 3;
+    part(g, pyr, m, [k * 1.1 - 1.1, h / 2, r() - 0.5], [0.9, h, 0.9], [0, r() * 3, (r() - 0.5) * 0.2]);
+  }
+  return g;
+};
+const ruins = (color: number): Maker => (r) => {
+  const g = new THREE.Group();
+  const m = mat(color);
+  for (let k = 0; k < 3; k++) {
+    const h = 0.8 + r() * 2.6;
+    part(g, cyl, m, [k * 1.3 - 1.3, h / 2, r() - 0.5], [0.7, h, 0.7]);
+    if (r() < 0.5) part(g, box, m, [k * 1.3 - 1.3 + 0.6, 0.2, r() + 0.6], [1.4, 0.4, 0.6], [0, r() * 3, 0]);
+  }
+  return g;
+};
+const lanterns = (glow: number): Maker => (r) => {
+  const g = new THREE.Group();
+  const pole = mat(0x2b2118);
+  const light = mat(glow, glow);
+  for (let k = 0; k < 2; k++) {
+    const x = k * 1.6 - 0.8;
+    const h = 2.2 + r() * 1.2;
+    part(g, cyl, pole, [x, h / 2, 0], [0.12, h, 0.12]);
+    part(g, box, light, [x, h + 0.25, 0], [0.45, 0.55, 0.45]);
+    part(g, pyr, pole, [x, h + 0.65, 0], [0.6, 0.35, 0.6]);
+  }
+  return g;
+};
+const moonOrb = (color: number, glow: number): Maker => (r) => {
+  const g = new THREE.Group();
+  part(g, sph, mat(color, glow), [0, 3.4 + r(), 0], [2, 2, 2]);
+  part(g, cyl, mat(0x2b2118), [0, 1.2, 0], [0.18, 2.4, 0.18]);
+  return g;
+};
+
+// ── ハロウィン ──
+const jackOLantern: Maker = (r) => {
+  const g = new THREE.Group();
+  const body = mat(0xff7518, 0x3a1500);
+  const face = mat(0xffd60a, 0xffb703);
+  for (let k = 0; k < 2; k++) {
+    const s = 0.9 + r() * 0.7;
+    const x = k * 1.7 - 0.85;
+    part(g, sph, body, [x, s * 0.42, 0], [s * 1.2, s * 0.85, s * 1.2]);
+    part(g, cyl, mat(0x386641), [x, s * 0.9, 0], [0.12, 0.3, 0.12]);
+    // glowing eyes and mouth facing the board
+    part(g, pyr, face, [x - s * 0.2, s * 0.52, s * 0.55], [0.18, 0.2, 0.05], [0, 0, Math.PI]);
+    part(g, pyr, face, [x + s * 0.2, s * 0.52, s * 0.55], [0.18, 0.2, 0.05], [0, 0, Math.PI]);
+    part(g, box, face, [x, s * 0.3, s * 0.57], [s * 0.5, 0.1, 0.05]);
+  }
+  return g;
+};
+const candles: Maker = (r) => {
+  const g = new THREE.Group();
+  const wax = mat(0xf1e9d2);
+  const flame = mat(0xffb703, 0xff7b00);
+  for (let k = 0; k < 4; k++) {
+    const h = 0.6 + r() * 1.2;
+    const x = r() * 2 - 1;
+    const z = r() * 2 - 1;
+    part(g, cyl, wax, [x, h / 2, z], [0.25, h, 0.25]);
+    part(g, cone, flame, [x, h + 0.15, z], [0.14, 0.3, 0.14]);
+  }
+  return g;
+};
+const witchHat: Maker = (r) => {
+  const g = new THREE.Group();
+  const black = mat(0x1b1029);
+  part(g, cyl, black, [0, 0.06, 0], [2.6, 0.12, 2.6]);
+  part(g, cone, black, [0, 1.3, 0], [1.4, 2.5, 1.4], [0.15, 0, (r() - 0.5) * 0.3]);
+  part(g, cyl, mat(0x9d4edd, 0x3c096c), [0, 0.35, 0], [1.45, 0.3, 1.45]);
+  return g;
+};
+const cauldron: Maker = () => {
+  const g = new THREE.Group();
+  part(g, sph, mat(0x22223b), [0, 0.8, 0], [2, 1.6, 2]);
+  part(g, cyl, mat(0x70e000, 0x38b000), [0, 1.45, 0], [1.5, 0.12, 1.5]);
+  part(g, sph, mat(0x9ef01a, 0x38b000), [0.3, 1.6, 0.1], [0.4, 0.4, 0.4]);
+  part(g, sph, mat(0x9ef01a, 0x38b000), [-0.35, 1.55, -0.2], [0.3, 0.3, 0.3]);
+  return g;
+};
+const ghostDeco: Maker = (r) => {
+  const g = new THREE.Group();
+  const m = mat(0xf8f9fa, 0x444444, { transparent: true, opacity: 0.85 });
+  const y = 1.6 + r();
+  part(g, sph, m, [0, y, 0], [1.2, 1.2, 1.2]);
+  part(g, cone, m, [0, y - 0.8, 0], [1.2, 1.4, 1.2], [Math.PI, 0, 0]);
+  part(g, sph, mat(0x111111), [-0.22, y + 0.1, 0.5], [0.18, 0.25, 0.1]);
+  part(g, sph, mat(0x111111), [0.22, y + 0.1, 0.5], [0.18, 0.25, 0.1]);
+  return g;
+};
+
+/** ハロウィン: the props every stage gets while the season is on */
+const HALLOWEEN_SET: Maker[] = [jackOLantern, tombstones, witchHat, candles, pumpkins, deadTree, cauldron, ghostDeco];
+
 const SETS: Maker[][] = [
   [deck, coins], // grassland also gets the big dice from the world
   [cactus, pyramid, sandRocks, cactus],
@@ -392,6 +501,17 @@ const SETS: Maker[][] = [
   [gears, pipes, boltPile, gears],
   [mushrooms, swampTree, bubbles, mushrooms],
   [planet, voidShards, portalRing, voidShards],
+  // ── 危険度11〜20（・極）: new looks ──
+  [ruins(0xd4a373), crystalCluster(0xffd166, 0x7f5539), pyramid, lanterns(0xffb703)], // 砂漠・極: night desert
+  [crystalCluster(0x7bdff2, 0x3a0ca3), snowPine, spires(0xcaf0f8, 0x4361ee), crystalCluster(0xb388ff, 0x5a189a)], // 氷雪・極: aurora
+  [spires(0x1b1b1b, 0x6a040f), lavaRocks, crystalCluster(0xff0054, 0x9d0208), volcano], // 火山・極: obsidian
+  [tombstones, moonOrb(0xd00000, 0x6a040f), deadTree, lanterns(0xff0033)], // 墓地・極: blood moon
+  [spires(0x3c096c, 0x240046), crystalCluster(0xff006e, 0x7209b7), skullPile, obelisk], // 魔界・極: abyss
+  [cloud, moonOrb(0xffafcc, 0xff7b00), pillar, lanterns(0xffd166)], // 天空・極: sunset sky
+  [crystalCluster(0x00f5d4, 0x006d77), coral, spires(0x023047, 0x00b4d8), bubbles], // 深海・極: trench
+  [gears, crystalCluster(0x39ff14, 0x007f5f), pipes, lanterns(0x00e5ff)], // 機械・極: neon factory
+  [mushrooms, crystalCluster(0xb5179e, 0x560bad), swampTree, bubbles], // 毒沼・極: toxic
+  [crystalCluster(0xffd700, 0x7f5539), spires(0x0b0b0b, 0xb08900), planet, voidShards], // 混沌・極: cosmic gold
 ];
 
 /** positions along both sides of the board, on the tabletop */
@@ -400,10 +520,10 @@ const SPOTS: [number, number][] = [
   [-17, 0], [17, -3], [-18, -17], [18, -22], [-17.5, -33], [17.5, -38], [-16, -52], [16, -55],
 ];
 
-export function buildStageProps(theme: number, tableY: number, dice: (i: number, r: () => number) => THREE.Object3D): THREE.Group {
+export function buildStageProps(theme: number, tableY: number, dice: (i: number, r: () => number) => THREE.Object3D, halloween = false): THREE.Group {
   let seed = 42 + theme * 101;
   const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const set = SETS[Math.min(theme, SETS.length - 1)];
+  const set = halloween ? HALLOWEEN_SET : SETS[Math.min(theme, SETS.length - 1)];
   const group = new THREE.Group();
   SPOTS.forEach(([x, z], i) => {
     // a few board-game pieces (dice / coins) everywhere so it still feels like a tabletop

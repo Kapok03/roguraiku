@@ -15,7 +15,7 @@ import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/c
 import { DICE, UPGRADES } from '../src/config/balance';
 import { ENEMY_STATS, THREATS } from '../src/config/enemies';
 import { MAX_THREAT } from '../src/core/enemies';
-import { THEMES, themeIndex, themeOf } from '../src/core/themes';
+import { LOOKS, THEMES, lookIndex, themeIndex, themeOf } from '../src/core/themes';
 
 let fails = 0;
 function check(label: string, ok: boolean, info = '') {
@@ -765,6 +765,7 @@ for (const army of [false, true]) {
   sv.selectedThreat = 16;
   const g: any = new Game(makeRunConfig(sv, 1));
   check('危険度16 は天空の盤（6）の敵・ボスで遊ぶ', g.threat === 16 && g.theme === 6);
+  check('危険度11〜20: 盤の見た目は新しいもの（1〜10とは別の色）', LOOKS.length === 21 && lookIndex(16) === 16 && lookIndex(6) === 6 && LOOKS[16].tileA !== LOOKS[6].tileA && LOOKS[16].name === themeOf(16).name);
 }
 
 // ── 流星群 / 天変地異 ──

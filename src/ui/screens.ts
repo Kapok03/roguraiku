@@ -1,6 +1,6 @@
 import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, badgeColor, countedAchievements, fmtMinutes, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
-import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
+import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, mixedBossPool, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
@@ -24,13 +24,73 @@ const KIND_TAG: Record<string, string> = {
 
 /** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
 export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '' };
+/** 図鑑の敵の絞り込み（複数選択。同じ行の中はどれか、行どうしは全部を満たすもの） */
+export const enemyFilter = { type: new Set<string>(), stage: new Set<number>(), wave: new Set<string>() };
 
 function filterChips(group: 'research' | 'enemy', items: [string, string][]): string {
   const cur = uiFilter[group];
   return `<div class="filter-row">${items.map(([k, label]) => `<button class="chip-btn ${cur === k ? 'active' : ''}" data-filter="${group}:${k}">${label}</button>`).join('')}</div>`;
 }
 
-const ENEMY_FILTERS: [string, string][] = [['all', 'すべて'], ['ground', '地上'], ['flying', '飛行'], ['ranged', '遠距離'], ['special', '特殊能力'], ['boss', 'ボス']];
+const ENEMY_FILTERS: [string, string][] = [['ground', '地上'], ['flying', '飛行'], ['ranged', '遠距離'], ['special', '特殊能力'], ['boss', 'ボス']];
+/** ウェーブの区切り（出現し始めるウェーブ） */
+const WAVE_FILTERS: [string, string, number, number][] = [['w1', 'W1〜5', 1, 5], ['w6', 'W6〜10', 6, 10], ['w11', 'W11〜20', 11, 20], ['w21', 'W21〜30', 21, 30]];
+
+/** the wave an enemy first shows up in (bosses: the wave they lead) */
+function enemyWave(e: EnemyDef): number {
+  if (!e.boss) return e.fromWave;
+  if (e.kind === 'boss_lord') return 30;
+  const i = STAGE_BOSSES.findIndex((p) => p?.includes(e.kind));
+  return i >= 0 && STAGE_BOSSES[i]![1] === e.kind ? 20 : 10;
+}
+
+/** does an enemy appear on stage i (危険度11〜20 replay the same stages)? */
+function enemyOnStage(e: EnemyDef, i: number): boolean {
+  if (e.kind === 'boss_lord') return true;
+  if (e.boss) {
+    if (STAGE_BOSSES[i]?.includes(e.kind)) return true;
+    // 魔界 / 混沌 draw the bosses of earlier stages
+    return STAGE_BOSSES[i] === null && mixedBossPool(i).some((p) => p.includes(e.kind));
+  }
+  return e.themes ? e.themes.includes(i) : i === 0 || (THEMES[i].baseWeight > 0 && e.fromWave <= 30);
+}
+
+function enemyPasses(e: EnemyDef): boolean {
+  const f = enemyFilter;
+  if (f.type.size && ![...f.type].some((k) => enemyMatches(e, k))) return false;
+  if (f.stage.size && ![...f.stage].some((i) => enemyOnStage(e, i))) return false;
+  if (f.wave.size) {
+    const w = enemyWave(e);
+    if (!WAVE_FILTERS.some(([k, , lo, hi]) => f.wave.has(k) && w >= lo && w <= hi)) return false;
+  }
+  return true;
+}
+
+/** chip rows for the enemy codex (tap to toggle, 「すべて」 clears the row) */
+function enemyFilterHtml(): string {
+  const f = enemyFilter;
+  const row = (label: string, group: string, items: [string, string][], set: Set<string> | Set<number>) =>
+    `<div class="filter-row"><span class="filter-label">${label}</span><button class="chip-btn ${set.size ? '' : 'active'}" data-efilter="${group}:*">すべて</button>${items
+      .map(([k, l]) => `<button class="chip-btn ${(set as Set<string | number>).has(group === 'stage' ? Number(k) : k) ? 'active' : ''}" data-efilter="${group}:${k}">${l}</button>`)
+      .join('')}</div>`;
+  const stages = THEMES.map((t, i) => [String(i), t.name.replace('の盤', '')] as [string, string]);
+  return `<div class="enemy-filters">
+    ${row('種類', 'type', ENEMY_FILTERS, f.type)}
+    ${row('ステージ', 'stage', stages, f.stage)}
+    ${row('ウェーブ', 'wave', WAVE_FILTERS.map(([k, l]) => [k, l] as [string, string]), f.wave)}
+  </div>`;
+}
+
+/** toggle one chip (from main.ts) */
+export function toggleEnemyFilter(spec: string) {
+  const [group, key] = spec.split(':') as ['type' | 'stage' | 'wave', string];
+  const set = enemyFilter[group] as Set<string | number>;
+  if (key === '*') return set.clear();
+  const v = group === 'stage' ? Number(key) : key;
+  if (set.has(v)) set.delete(v);
+  else set.add(v);
+}
+
 function enemyMatches(e: EnemyDef, f: string): boolean {
   switch (f) {
     case 'ground': return !e.boss && !e.flying;
@@ -326,7 +386,7 @@ function codexTab(save: SaveData): string {
     return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${d.desc}${ok ? '' : '（研究で解放）'}</p></div></div>`;
   }).join('');
   const enemies = Object.values(ENEMIES)
-    .filter((e) => e.desc && enemyMatches(e, uiFilter.enemy))
+    .filter((e) => e.desc && enemyPasses(e))
     .map((e) => {
       const own = e.themes?.filter((t) => !THEMES[t].mix) ?? [];
       const stages = (own.length ? own : e.themes ?? []).map((t) => THEMES[t].name).join('・');
@@ -338,7 +398,7 @@ function codexTab(save: SaveData): string {
   return `${groups.map(([t, cs]) => `<div class="section-title">${t}</div><div class="codex-grid">${cs.map(card).join('')}</div>`).join('')}
     <div class="section-title">進化レシピ</div><div class="evo-recipes">${evoInfo}</div>
     <div class="section-title">ダイス</div><div class="codex-grid">${dice}</div>
-    <div class="section-title">敵</div>${filterChips('enemy', ENEMY_FILTERS)}<div class="codex-grid">${enemies || '<div class="up-eff">該当なし</div>'}</div>`;
+    <div class="section-title">敵</div>${enemyFilterHtml()}<div class="codex-grid">${enemies || '<div class="up-eff">該当なし</div>'}</div>`;
 }
 
 /** For researched evolutions: which skill level + partner card the offered card leads to. */
@@ -548,11 +608,15 @@ export function settingsHtml(save: SaveData): string {
       <h2>設定</h2>
       <div class="set-row"><span>効果音</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-range="sfx"></div>
       <div class="set-row"><span>BGM</span><input type="range" min="0" max="1" step="0.05" value="${s.bgm}" data-range="bgm"></div>
-      <div class="set-row"><span>画面の揺れ</span>${tog('shake', s.shake)}</div>
-      <div class="set-row"><span>ダメージ数値</span>${tog('numbers', s.numbers)}</div>
-      <div class="set-row"><span>サイコロの目の表示</span>${tog('faces', s.faces)}</div>
-      <div class="set-row"><span>直撃・会心などの文字</span>${tog('popups', s.popups)}</div>
+      <details class="set-group">
+        <summary><span>表示の設定</span><em>${[s.shake, s.numbers, s.faces, s.popups].filter(Boolean).length}/4 ON</em></summary>
+        <div class="set-row"><span>画面の揺れ</span>${tog('shake', s.shake)}</div>
+        <div class="set-row"><span>ダメージ数値</span>${tog('numbers', s.numbers)}</div>
+        <div class="set-row"><span>サイコロの目の表示</span>${tog('faces', s.faces)}</div>
+        <div class="set-row"><span>直撃・会心などの文字</span>${tog('popups', s.popups)}</div>
+      </details>
       <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
+      <div class="set-row"><span>シーズン<small class="set-sub">🎃 ハロウィン</small></span>${tog('season', s.season === 'halloween')}</div>
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
       ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} デバッグモード ON</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
       ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ゴールド編集モード ON</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}

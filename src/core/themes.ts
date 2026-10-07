@@ -71,6 +71,35 @@ export const THEMES: StageTheme[] = [
   },
 ];
 
+/** 危険度11〜20 (・極): same enemies as 1〜10, but each gets a new board look (index 11〜20 of LOOKS) */
+const HARD_LOOKS: StageTheme[] = [
+  { name: '砂漠の盤・極', tileA: '#3d3a5c', tileB: '#c9a227', border: '#1b1736', accent: '#ffd166', inner: '#2e2b4a', nest: '#7f5539', home: '#ffd166', homeAccent: '#b08900', bg: 0x0b0a1f, table: 0x6c63a8, portal: 0xffd166, baseWeight: 0.55 },
+  { name: '氷雪の盤・極', tileA: '#e0fbfc', tileB: '#7b9acc', border: '#240046', accent: '#b388ff', inner: '#c2dfe3', nest: '#3a0ca3', home: '#80ffdb', homeAccent: '#7209b7', bg: 0x070b24, table: 0x9fa8ff, portal: 0x80ffdb, baseWeight: 0.55 },
+  { name: '火山の盤・極', tileA: '#2b2b2b', tileB: '#0d0d0d', border: '#9d0208', accent: '#ff0054', inner: '#1b1b1b', nest: '#ff0054', home: '#ff5400', homeAccent: '#9d0208', bg: 0x0a0202, table: 0x7a2e2e, portal: 0xff0054, baseWeight: 0.5 },
+  { name: '墓地の盤・極', tileA: '#b5a8a8', tileB: '#5c3d46', border: '#3d0008', accent: '#ff0033', inner: '#8a7a7d', nest: '#6a040f', home: '#ff4d6d', homeAccent: '#a4133c', bg: 0x14030a, table: 0x8a5a66, portal: 0xff0033, baseWeight: 0.5 },
+  { name: '魔界の盤・極', tileA: '#1f1235', tileB: '#0b0616', border: '#ff006e', accent: '#ff4ecd', inner: '#160d26', nest: '#ff006e', home: '#e0aaff', homeAccent: '#ff006e', bg: 0x030008, table: 0x4a2f7a, portal: 0xff4ecd, baseWeight: 0.6, mix: true },
+  { name: '天空の盤・極', tileA: '#ffe5d9', tileB: '#ffb4a2', border: '#6d597a', accent: '#ffd166', inner: '#ffcdb2', nest: '#b56576', home: '#ffd166', homeAccent: '#e56b6f', bg: 0x2b1a33, table: 0xf2b8a2, portal: 0xff7b00, baseWeight: 0.5 },
+  { name: '深海の盤・極', tileA: '#0f4c5c', tileB: '#062a33', border: '#00f5d4', accent: '#00f5d4', inner: '#0b3a46', nest: '#012a4a', home: '#00f5d4', homeAccent: '#00b4d8', bg: 0x00080f, table: 0x2a5a6a, portal: 0x00f5d4, baseWeight: 0.45 },
+  { name: '機械の盤・極', tileA: '#22223b', tileB: '#0f0f1a', border: '#39ff14', accent: '#00e5ff', inner: '#1a1a2e', nest: '#00e5ff', home: '#39ff14', homeAccent: '#00e5ff', bg: 0x05050c, table: 0x3a3a5a, portal: 0x39ff14, baseWeight: 0.5 },
+  { name: '毒沼の盤・極', tileA: '#5a3d6b', tileB: '#2d1b3a', border: '#b5179e', accent: '#f72585', inner: '#45304f', nest: '#b5179e', home: '#c77dff', homeAccent: '#f72585', bg: 0x0d0414, table: 0x6b4a7a, portal: 0xf72585, baseWeight: 0.45 },
+  { name: '混沌の盤・極', tileA: '#1c1c1c', tileB: '#000000', border: '#ffd700', accent: '#ffd700', inner: '#141414', nest: '#ffd700', home: '#ffe066', homeAccent: '#b08900', bg: 0x000000, table: 0x6b5a2a, portal: 0xffd700, baseWeight: 0.45, mix: true },
+];
+
+/** every board look: 0〜10 = the stages, 11〜20 = their ・極 versions */
+export const LOOKS: StageTheme[] = [...THEMES, ...HARD_LOOKS];
+
+/** which board look a threat level is played on */
+export function lookIndex(threat: number): number {
+  const t = Math.max(0, Math.round(threat));
+  return t < LOOKS.length ? t : themeIndex(t);
+}
+
+/** ハロウィン: board / sky colours while the season is on */
+export const HALLOWEEN_LOOK: StageTheme = {
+  name: 'ハロウィン', tileA: '#f3e9dc', tileB: '#f4a259', border: '#1b1029', accent: '#ff7518', inner: '#e8d5c4',
+  nest: '#7b2cbf', home: '#ff9f1c', homeAccent: '#9d4edd', bg: 0x140a1f, table: 0x8c6a9c, portal: 0xff7518, baseWeight: 1,
+};
+
 /** stages of 危険度1〜10; 危険度11〜20 play them again as the stronger 「・極」 versions */
 const BASE_STAGES = THEMES.length - 1;
 

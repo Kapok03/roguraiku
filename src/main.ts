@@ -11,8 +11,8 @@ import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
 import { DebugInfo } from './ui/debugInfo';
-import { themeIndex, themeOf } from './core/themes';
-import { codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { lookIndex, themeIndex, themeOf } from './core/themes';
+import { toggleEnemyFilter, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -78,6 +78,7 @@ class App {
     this.world.facesEnabled = s.faces;
     this.world.popupsEnabled = s.popups;
     if (this.world.quality !== s.quality) this.world.setQuality(s.quality);
+    this.world.setSeason(s.season ?? 'none');
   }
 
   persist() {
@@ -100,7 +101,7 @@ class App {
 
   /** stage shown behind the hub = the one the next run will use */
   private hubTheme() {
-    return themeIndex(endlessActive(this.save) ? ENDLESS_THREAT : Math.min(this.save.selectedThreat, maxSelectableThreat(this.save)));
+    return lookIndex(endlessActive(this.save) ? ENDLESS_THREAT : Math.min(this.save.selectedThreat, maxSelectableThreat(this.save)));
   }
 
   /** 実績: mark newly reached ones and say so */
@@ -159,11 +160,18 @@ class App {
 
   private onClick(e: Event) {
     const el = (e.target as HTMLElement).closest(
-      '[data-act],[data-tab],[data-buy],[data-badge],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
+      '[data-act],[data-tab],[data-buy],[data-badge],[data-efilter],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
     ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
     const d = el.dataset;
+    if (d.efilter) {
+      toggleEnemyFilter(d.efilter);
+      audio.play('click');
+      if (this.mode === 'hub') this.refreshHub();
+      else if (this.screens.querySelector('[data-act=close-codex]')) this.rerender(codexPageHtml(this.save));
+      return;
+    }
     if (d.filter) {
       const [group, key] = d.filter.split(':') as ['research' | 'enemy', string];
       uiFilter[group] = key;
@@ -278,12 +286,19 @@ class App {
       if (d.toggle === 'numbers') s.numbers = !s.numbers;
       if (d.toggle === 'faces') s.faces = !s.faces;
       if (d.toggle === 'popups') s.popups = !s.popups;
+      if (d.toggle === 'season') {
+        s.season = s.season === 'halloween' ? 'none' : 'halloween';
+        this.toast(s.season === 'halloween' ? '🎃 ハロウィン仕様になりました' : 'シーズンをOFFにしました');
+      }
       if (d.toggle === 'quality') s.quality = s.quality === 'high' ? 'low' : 'high';
       this.applySettings();
       this.persist();
-      const on = d.toggle === 'quality' ? s.quality === 'high' : !!s[d.toggle as 'shake' | 'numbers' | 'faces' | 'popups'];
+      const on = d.toggle === 'quality' ? s.quality === 'high' : d.toggle === 'season' ? s.season === 'halloween' : !!s[d.toggle as 'shake' | 'numbers' | 'faces' | 'popups'];
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', String(on));
+      // the count in the folded 表示の設定 header
+      const em = this.screens.querySelector('.set-group summary em');
+      if (em) em.textContent = `${[s.shake, s.numbers, s.faces, s.popups].filter(Boolean).length}/4 ON`;
       audio.play('click');
       return;
     }
@@ -838,7 +853,7 @@ class App {
     this.runDice = resume?.dice ?? this.save.selectedDice;
     const dice = DICE_MAP[this.runDice] ?? DICE_TYPES[0];
     this.world.setDiceLook({ color: dice.color, pip: dice.pip, values: this.game.stats.faces });
-    this.world.setTheme(themeIndex(this.game.threat));
+    this.world.setTheme(lookIndex(this.game.threat));
     this.world.reset();
     this.world.menuMode = false;
     this.world.resize();
