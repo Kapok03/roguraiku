@@ -97,6 +97,21 @@ export function checkAchievements(save: SaveData, run?: RunProgress): Achievemen
   return fresh;
 }
 
+/** debug: count an achievement as reached (its reward can then be taken) */
+export function forceAchievement(save: SaveData, id: string): boolean {
+  if (!save.debug || achState(save, id) || !ACHIEVEMENTS.some((a) => a.id === id)) return false;
+  save.achievements ??= {};
+  save.achievements[id] = 1;
+  return true;
+}
+
+/** debug: back to not reached (it comes back on the next check if the condition is still met) */
+export function resetAchievement(save: SaveData, id: string): boolean {
+  if (!save.debug || !achState(save, id)) return false;
+  delete save.achievements![id];
+  return true;
+}
+
 /** take the reward of a reached achievement */
 export function claimAchievement(save: SaveData, id: string): number {
   const a = ACHIEVEMENTS.find((x) => x.id === id);

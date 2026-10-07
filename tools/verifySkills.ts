@@ -8,7 +8,7 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
-import { ACHIEVEMENTS, achDesc, achState, checkAchievements, claimAchievement } from '../src/core/achievements';
+import { ACHIEVEMENTS, achDesc, achState, checkAchievements, claimAchievement, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave } from '../src/core/meta';
 import { applyRunResult } from '../src/core/progress';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
@@ -1059,6 +1059,9 @@ for (const cat of [false, true]) {
   const r = ACHIEVEMENTS.find((a) => a.id === 'dmg1')!.reward;
   check(`実績: 「受け取る」で報酬 ${r} コイン（2回目は無し）`, claimAchievement(sv, 'dmg1') === r && sv.coins === r && claimAchievement(sv, 'dmg1') === 0 && achState(sv, 'dmg1') === 2);
   check('実績: 未達成のものは受け取れない', claimAchievement(sv, 'dmg3') === 0);
+  check('実績: デバッグ以外では「達成にする」は使えない', !forceAchievement(sv, 'dmg3') && achState(sv, 'dmg3') === 0);
+  const dsv: any = { ...newSave(), debug: true };
+  check('実績（デバッグ）: 「達成にする」で達成 → 受け取れる → 「−」で未達成に戻る', forceAchievement(dsv, 'clear20') && achState(dsv, 'clear20') === 1 && claimAchievement(dsv, 'clear20') > 0 && resetAchievement(dsv, 'clear20') && achState(dsv, 'clear20') === 0);
   // clear: by threat
   sv.maxThreatCleared = 3;
   const cl = checkAchievements(sv).map((a) => a.id);

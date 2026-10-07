@@ -1,4 +1,4 @@
-import { checkAchievements, claimAchievement, type RunProgress } from './core/achievements';
+import { checkAchievements, claimAchievement, forceAchievement, resetAchievement, type RunProgress } from './core/achievements';
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
@@ -157,7 +157,7 @@ class App {
 
   private onClick(e: Event) {
     const el = (e.target as HTMLElement).closest(
-      '[data-act],[data-tab],[data-buy],[data-claim],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
+      '[data-act],[data-tab],[data-buy],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
     ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
@@ -188,6 +188,21 @@ class App {
         this.persist();
         this.refreshMeta();
       } else audio.play('error');
+      return;
+    }
+    // debug: mark an achievement reached / not reached
+    if (d.achforce || d.achreset) {
+      const ok = d.achforce ? forceAchievement(this.save, d.achforce) : resetAchievement(this.save, d.achreset!);
+      if (ok) {
+        audio.play('click');
+        this.persist();
+        // redraw without re-checking, so a reset one stays reset until something changes
+        const body = this.screens.querySelector('.tabs-body');
+        const top = body?.scrollTop ?? 0;
+        this.screen(hubHtml(this.save, this.tab), '', false);
+        const nb = this.screens.querySelector('.tabs-body');
+        if (nb) nb.scrollTop = top;
+      }
       return;
     }
     if (d.claim) {

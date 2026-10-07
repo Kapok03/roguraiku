@@ -135,7 +135,8 @@ function achievementsTab(save: SaveData): string {
               <div class="ach-bar"><i style="width:${prog * 100}%"></i></div>
               <div class="ach-prog">${progTxt}</div>
             </div>
-            ${btn}
+            ${save.debug && st ? `<button class="btn-sub dbg-step" data-achreset="${a.id}" aria-label="未達成に戻す">−</button>` : ''}
+            ${save.debug && !st ? `<button class="btn-sub dbg-ach" data-achforce="${a.id}">達成にする</button>` : btn}
           </div>`;
         })
         .join('');

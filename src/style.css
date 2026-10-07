@@ -955,3 +955,4 @@ button {
 .up-row.ach-row.locked { opacity: 1; background: rgba(30, 18, 10, 0.92); }
 .up-row.ach-row.locked .up-name { color: #cbb9a8; }
 .up-row.ach-row.owned { background: rgba(58, 36, 14, 0.95); }
+.btn-sub.dbg-ach { flex: none; padding: 8px 10px; font-size: 12px; background: #06d6a0; color: #022c22; border-color: #06d6a0; }
