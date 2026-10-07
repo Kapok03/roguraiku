@@ -296,6 +296,9 @@ class App {
       case 'edit-coins':
         if (this.save.coinDebug) this.openCoinEditor();
         break;
+      case 'hp-ok':
+        this.submitHp();
+        break;
       case 'coins-ok':
         this.submitCoins();
         break;
@@ -507,6 +510,57 @@ class App {
     }
   }
 
+  /** debug: set the life to any number (the game stands still while the box is open) */
+  private openHpEditor() {
+    const g = this.game;
+    if (!g) return;
+    const wasStopped = this.gameStopped;
+    this.gameStopped = true;
+    this.hpEditResume = () => { this.gameStopped = wasStopped; };
+    const max = g.stats.wallMaxHp;
+    this.openModal(`
+      <h2>HPを変更</h2>
+      <p class="modal-text">今のHP ${fmt(Math.max(0, g.wallHp))} / 最大 ${fmt(max)}<br>好きな数字を入力（最大HPを超える数字は最大HPになる）${g.invincible ? '<br><b>※ 無敵ONの間はHPが最大に戻ります</b>' : ''}</p>
+      <input class="code-input" id="hp-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24" value="${Math.ceil(Math.max(0, g.wallHp))}">
+      <div class="coin-quick">${[['1', 1], ['10%', max * 0.1], ['30%', max * 0.3], ['50%', max * 0.5], ['最大', max]].map(([l, v]) => `<button class="chip-btn" data-hpset="${Math.max(1, Math.round(v as number))}">${l}</button>`).join('')}</div>
+      <div class="modal-actions">
+        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
+        <button class="btn-main gold" data-act="hp-ok">決定</button>
+      </div>`);
+    this.modalCancel = () => this.hpEditResume?.();
+    const input = document.getElementById('hp-input') as HTMLInputElement;
+    input.focus();
+    input.select();
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.submitHp();
+    });
+    for (const b of this.screens.querySelectorAll<HTMLElement>('[data-hpset]')) {
+      b.addEventListener('click', () => {
+        input.value = b.dataset.hpset!;
+        input.focus();
+      });
+    }
+  }
+
+  private submitHp() {
+    const g = this.game;
+    const input = document.getElementById('hp-input') as HTMLInputElement | null;
+    const v = parseAmount(input?.value ?? '');
+    if (!g || v === null || v <= 0) {
+      audio.play('error');
+      input?.classList.remove('wrong');
+      void input?.offsetWidth;
+      input?.classList.add('wrong');
+      return;
+    }
+    g.wallHp = Math.min(g.stats.wallMaxHp, v);
+    this.closeModal();
+    this.hpEditResume?.();
+    this.hpEditResume = null;
+    audio.play('buy');
+    this.toast(`HPを ${fmt(g.wallHp)} にしました`);
+  }
+
   private submitCoins() {
     const input = document.getElementById('coin-input') as HTMLInputElement | null;
     const v = parseAmount(input?.value ?? '');
@@ -555,6 +609,8 @@ class App {
   private dbgCollapsed = false;
   /** debug: the whole simulation is stopped (no steps, no throws, no clock) */
   private gameStopped = false;
+  /** restores the game-stop state after the HP editor closes */
+  private hpEditResume: (() => void) | null = null;
 
   /** debug: live numbers down the right side */
   private infoOn = false;
@@ -587,6 +643,7 @@ class App {
       <button data-dbg="kill">敵を全滅</button>
       <button data-dbg="level">レベルアップ</button>
       <button data-dbg="chest">宝箱</button>
+      <button data-dbg="hp">HPを変更</button>
       <button data-dbg="nolevel" class="${this.game.blockLevelUps ? 'on' : ''}">レベルアップ・宝箱停止 ${this.game.blockLevelUps ? 'ON' : 'OFF'}</button>
       <button data-dbg="cards">カードを選ぶ</button>
       <button data-dbg="spawn">敵を出現</button>
@@ -657,6 +714,9 @@ class App {
           break;
         case 'chest':
           g.debugChest();
+          break;
+        case 'hp':
+          this.openHpEditor();
           break;
         case 'level':
           g.debugLevelUp();
