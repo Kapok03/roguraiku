@@ -23,7 +23,7 @@ const KIND_TAG: Record<string, string> = {
 };
 
 /** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
-export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '' };
+export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '', badgeSeen: false };
 /** 図鑑の敵の絞り込み（複数選択。同じ行の中はどれか、行どうしは全部を満たすもの） */
 export const enemyFilter = { type: new Set<string>(), stage: new Set<number>(), wave: new Set<string>() };
 
@@ -189,10 +189,12 @@ function achievementsTab(save: SaveData): string {
         return `<div class="badge-detail pinned" style="--c:${badgeColor(sel)}">
           <div class="badge got big ${sel.rainbow ? 'rainbow' : ''}">${st ? icon(sel.icon, 30) : '<b>?</b>'}</div>
           <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
-          ${st === 1 && sel.hidden ? `<button class="btn-buy gold" data-claim="${sel.id}">${icon('coin', 14)}${fmt(sel.reward)}</button>` : ''}
+          ${st === 1 ? `<button class="btn-buy gold" data-claim="${sel.id}">${sel.reward ? `${icon('coin', 14)}${fmt(sel.reward)}` : T.claim}</button>` : ''}
         </div>`;
       })()
-    : `<div class="badge-detail hint-only">${T.tapHint}</div>`;
+    : uiFilter.badgeSeen
+      ? '' // once a badge has been tapped, an empty spot stays empty (no hint)
+      : `<div class="badge-detail hint-only">${T.tapHint}</div>`;
   const groups = (Object.keys(ACHIEVEMENT_TYPES) as AchievementType[])
     .map((type) => {
       const list = ACHIEVEMENTS.filter((a) => a.type === type && !a.hidden);

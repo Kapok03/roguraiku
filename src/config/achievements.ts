@@ -95,6 +95,7 @@ export const ACHIEVEMENT_TEXT = {
   toastClaim: '実績の報酬 +{coins} コイン',
   toastCode: 'バッジ「{name}」を手に入れた！', // コードでバッジを手に入れた時
   toastCodeOwned: 'バッジ「{name}」はもう持っています',
+  noUnclaimed: '受け取っていない報酬はありません', // 実績タブをもう一度押した時、受け取るものが無い場合
 };
 
 export const ACHIEVEMENTS: AchievementCfg[] = [

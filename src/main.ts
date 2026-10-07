@@ -182,6 +182,18 @@ class App {
       return;
     }
     if (d.tab) {
+      // 実績 tapped again while open: jump to the first reward still waiting
+      if (d.tab === 'achieve' && this.tab === 'achieve' && this.mode === 'hub') {
+        audio.play('click');
+        const row = this.screens.querySelector('.ach-row [data-claim]')?.closest('.ach-row') as HTMLElement | null;
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.remove('flash');
+          void row.offsetWidth;
+          row.classList.add('flash');
+        } else this.toast(ACHIEVEMENT_TEXT.noUnclaimed);
+        return;
+      }
       this.tab = d.tab as HubTab;
       audio.play('click');
       this.screen(hubHtml(this.save, this.tab), '', false);
@@ -218,11 +230,14 @@ class App {
     if (d.badge) {
       // バッジ: tap to show its details (tap again to close)
       uiFilter.badge = uiFilter.badge === d.badge ? '' : d.badge;
+      uiFilter.badgeSeen = true;
       audio.play('click');
       this.refreshHub();
       return;
     }
     if (d.claim) {
+      // taken from the badge details: close them afterwards
+      if (el.closest('.badge-detail')) uiFilter.badge = '';
       const got = claimAchievement(this.save, d.claim);
       if (got > 0 || this.save.achievements?.[d.claim] === 2) {
         audio.play('coin');
