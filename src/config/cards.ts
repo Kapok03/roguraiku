@@ -1,7 +1,14 @@
 /**
  * ═════════════════════════════════════════════════════════════════
- *  カード設定ファイル（スキル・進化・強化カードの数値はここで調整）
+ *  カード設定ファイル（スキル・進化・強化カードの名前・説明文・数値はここで調整）
  * ═════════════════════════════════════════════════════════════════
+ *
+ * ■ 全カード共通
+ *   name  : カードの名前
+ *   desc  : 説明文。{○○} の部分にはレベルに合わせた数値が自動で入る（{○○} を消せばその数字は表示されない）
+ *   一部のカードには「条件付きの文」（例：氷結の freeze）があり、条件を満たした時だけ desc の {freeze} の位置に入る。
+ *   rarity: 'common' | 'rare' | 'epic' | 'legendary'（出やすさ：common > rare > epic > legendary）
+ *   maxLv : 最大レベル（スキルの maxLv を上げる時は [ ] の配列も同じ数まで増やす）
  *
  * ■ スキル（SKILLS）
  *   [Lv1, Lv2, Lv3, Lv4, Lv5] の順に、そのレベルでの値を書く。
@@ -10,31 +17,46 @@
  *   最大レベルを増やしたら配列も同じ数まで増やす（足りないと最後の値が使われる）。
  *
  * ■ 進化（EVOS）
- *   進化カードを取った時に元のスキルへ上乗せされる値。
+ *   進化カードを取った時に元のスキルへ上乗せされる値。進化カードは最大Lv1・レジェンド固定。
  *
  * ■ 強化カード（STATS）
- *   per… は「1枚取るごとの効果」。2枚目以降も同じだけ加算される。
+ *   per… / …Pct は「1枚取るごとの効果」。2枚目以降も同じだけ加算される。
  *
- * ■ カードのレア度・最大レベル（CARD_SETTINGS）
- *   rarity: 'common' | 'rare' | 'epic' | 'legendary'（出やすさ：common > rare > epic > legendary）
+ * ■ 道具（ITEMS）
+ *   レベルアップでカードが無くなった時などに出るポーション・金貨袋。
  *
+ * 永久強化・ダイスの名前と説明文は config/balance.ts、敵は config/enemies.ts にある。
  * 変更後は `npm run dev` で確認、`npm test` で全スキルが説明文どおり動くか自動チェックできる。
  */
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+/** {key} を値に置き換える */
+export function fillText(tpl: string, vars: Record<string, string | number>): string {
+  return tpl.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
 
 export const SKILLS = {
   /** 雷撃ダイス：止まったダイスから近くの敵へ連鎖 */
   lightning: {
+    name: '雷撃ダイス', rarity: 'rare', maxLv: 5,
+    desc: '止まったダイスから雷が {targets}体 に連鎖（{mul}ダメージ）',
     targets: [2, 3, 4, 5, 5], // 連鎖する数
     mul: [0.37, 0.44, 0.51, 0.58, 0.65], // ダメージ倍率
     range: 6, // 次の敵へ飛べる距離(m)
   },
   /** 爆裂ダイス：着弾時に爆発 */
   explosion: {
+    name: '爆裂ダイス', rarity: 'rare', maxLv: 5,
+    desc: '着弾時に爆発（半径{radius}m / {mul}ダメージ）',
     radius: [2, 2.2, 2.4, 2.6, 2.8], // 爆発の半径(m)
     mul: [0.57, 0.69, 0.81, 0.93, 1.05], // ダメージ倍率
   },
   /** 氷結ダイス：当たった敵を減速、減速中は被ダメUP */
   frost: {
+    name: '氷結ダイス', rarity: 'rare', maxLv: 5,
+    desc: '当たった敵を {slow} 減速、減速中は被ダメージ +{vuln}{freeze}',
+    freeze: '、{chance}で凍結', // 条件付きの文（desc の {freeze} に入る）
     slow: [0.32, 0.39, 0.46, 0.53, 0.6], // 減速率（0.3 = 30%遅く）
     vulnPerLv: 0.06, // 減速中の被ダメージ +6% × Lv
     duration: 2.5, // 減速の秒数
@@ -43,12 +65,17 @@ export const SKILLS = {
   },
   /** 火炎ダイス：止まった場所が燃える */
   fire: {
+    name: '火炎ダイス', rarity: 'rare', maxLv: 5,
+    desc: '止まった場所が燃え上がる（毎秒 攻撃力×{dps}）',
     radius: [1.7, 1.9, 2.1, 2.3, 2.5], // 炎の半径(m)
     dpsMul: [1.45, 1.9, 2.35, 2.8, 3.25], // 毎秒ダメージ = 攻撃力 × これ
     duration: 3.2, // 燃える秒数
   },
   /** 毒ダイス：当たった敵に毒（スタックするほど強い） */
   poison: {
+    name: '毒ダイス', rarity: 'rare', maxLv: 5,
+    desc: '当たった敵に毒（最大{stacks}スタック）{spread}',
+    spread: '、倒すと周囲{count}体に感染', // 条件付きの文（desc の {spread} に入る）
     dpsMul: [0.52, 0.64, 0.76, 0.88, 1], // 1スタックの毎秒ダメージ = 攻撃力 × これ
     maxStacks: [3, 4, 5, 6, 7], // 最大スタック
     duration: 4, // 毒の秒数
@@ -58,17 +85,23 @@ export const SKILLS = {
   },
   /** 分裂ダイス：止まると小ダイスに分裂 */
   split: {
+    name: '分裂ダイス', rarity: 'rare', maxLv: 5,
+    desc: '止まると小ダイス{count}個に分裂（{mul}ダメージ）',
     count: [2, 2, 3, 3, 4], // 小ダイスの数
     mul: [0.55, 0.65, 0.75, 0.85, 0.95], // 小ダイスのダメージ倍率
   },
   /** ゾロ目：同時に投げたダイスの出目が揃うとダメージ倍率 */
   combo: {
+    name: 'ゾロ目', rarity: 'epic', maxLv: 5,
+    desc: '同時に投げたダイスの出目が揃うと ペア×{pair} / 3つ揃い×{triple}+衝撃波',
     pairMul: [1.95, 2.3, 2.65, 3, 3.35], // ペアの倍率
     tripleMul: [3, 3.6, 4.2, 4.8, 5.4], // 3つ揃いの倍率
     shockRadius: 3.2, // 3つ揃いの衝撃波の半径(m)
   },
   /** 重力ダイス：止まった地点に敵を引き寄せる */
   gravity: {
+    name: '重力ダイス', rarity: 'epic', maxLv: 5,
+    desc: '止まった地点に半径{radius}mの敵を引き寄せ圧縮（ボス・大型の敵は吸い込みにくい）',
     radius: [3.55, 3.9, 4.25, 4.6, 4.95], // 引き寄せる半径(m)
     mul: [0.55, 0.7, 0.85, 1, 1.15], // 最後の圧縮ダメージ倍率
     bossPull: 0.15, // ボスが引き寄せられる強さ（1 = 普通の敵と同じ）
@@ -76,12 +109,16 @@ export const SKILLS = {
   },
   /** 跳弾：着弾後に別の敵へ跳ねる */
   bounce: {
+    name: '跳弾', rarity: 'epic', maxLv: 5,
+    desc: '着弾後、{range}m以内の別の敵へ {hops}回 跳ねて追撃（{mul}ダメージ）',
     hops: [2, 3, 4, 5, 6], // 跳ねる回数
     mul: 0.85, // 跳ねた時のダメージ倍率
     range: 7, // 跳ねられる距離(m)
   },
   /** レーザー砲台：一直線上の敵を全て貫通 */
   turret: {
+    name: 'レーザー砲台', rarity: 'epic', maxLv: 5,
+    desc: '{interval}秒ごとに砲台がレーザーを発射。直線上の敵を全て貫通（攻撃力×{mul}、ウェーブごとに威力+{growth}%）、当たった敵は{slowTime}秒間 {slow}%減速',
     interval: [3.7, 3.2, 2.7, 2.2, 1.7], // 発射間隔(秒)
     mul: [3.3, 4.1, 4.9, 5.7, 6.5], // ダメージ = 攻撃力 × これ
     width: 0.55, // レーザーの太さ(m)
@@ -91,16 +128,22 @@ export const SKILLS = {
   },
   /** トゲの罠マス：自陣前の敵に毎秒ダメージ */
   thorns: {
+    name: 'トゲの罠マス', rarity: 'rare', maxLv: 5,
+    desc: '自陣から{range}m以内の敵に毎秒 攻撃力×{mul} のダメージ（ぬかるみマスと好相性）',
     dpsMul: [1.4, 2.3, 3, 3.8, 4.5], // 毎秒ダメージ = 攻撃力 × これ
     range: [4, 5, 6, 7, 8], // 自陣から何mまで
   },
   /** 呪いダイス：当たった敵は一定時間、全ての被ダメージUP */
   curse: {
+    name: '呪いダイス', rarity: 'rare', maxLv: 5,
+    desc: '当たった敵を{time}秒間呪い、全ての被ダメージ +{vuln}（雷撃・毒・レーザーと好相性）',
     vuln: [0.12, 0.16, 0.2, 0.25, 0.3], // 被ダメージ増加（0.2 = +20%）
     time: [3, 3.5, 4, 4.5, 5], // 呪いの秒数
   },
   /** 台風ダイス：止まった場所から敵の方へ台風が進み、押し戻しながら削る */
   typhoon: {
+    name: '台風ダイス', rarity: 'epic', maxLv: 5,
+    desc: '止まった場所から敵の方へ台風が進む（半径{radius}m・{time}秒）。敵を押し戻しながら毎秒{dps}ダメージ',
     radius: [1.6, 1.8, 2, 2.2, 2.5], // 台風の半径(m)
     dpsMul: [0.8, 1.1, 1.4, 1.7, 2.1], // 毎秒ダメージ = 出目ダメージ × これ
     time: [1.2, 1.4, 1.6, 1.8, 2.1], // 続く秒数
@@ -111,11 +154,15 @@ export const SKILLS = {
   },
   /** 誘爆ダイス：ダイスで倒した敵が爆発 */
   chain: {
+    name: '誘爆ダイス', rarity: 'rare', maxLv: 5,
+    desc: 'ダイスで倒した敵が爆発し、周り（半径{radius}m）に最大HPの{pct}のダメージ',
     hpPct: [0.15, 0.2, 0.25, 0.3, 0.4], // 爆発ダメージ = 倒した敵の最大HP × これ
     radius: [2, 2.2, 2.4, 2.6, 3], // 爆発の半径(m)
   },
   /** 兵士ダイス：止まったダイスが兵士になって近くの敵を攻撃 */
   soldier: {
+    name: '兵士ダイス', rarity: 'epic', maxLv: 5,
+    desc: '止まったダイスが{time}秒間兵士になり、近くの敵を攻撃（攻撃力×{mul}・最大{max}体）',
     mul: [0.6, 0.8, 1, 1.2, 1.5], // 1撃のダメージ = 攻撃力 × これ
     time: [4, 5, 6, 7, 8], // 兵士がいる秒数
     interval: 0.7, // 攻撃の間隔(秒)
@@ -124,6 +171,8 @@ export const SKILLS = {
   },
   /** 流星群：何回か投げるごとに隕石が降る */
   meteor: {
+    name: '流星群', rarity: 'epic', maxLv: 5,
+    desc: '{every}回投げるごとに隕石が{count}個、敵に降り注ぐ（攻撃力×{mul}）',
     every: [6, 5, 5, 4, 3], // 何投ごとに降るか
     count: [3, 3, 4, 4, 5], // 隕石の数
     mul: [2, 2.5, 3, 3.5, 4], // 1個のダメージ = 攻撃力 × これ
@@ -134,114 +183,249 @@ export const SKILLS = {
 
 export const EVOS = {
   /** 雷神の裁き（雷撃 + 早撃ち） */
-  thunder: { extraTargets: 5, extraRange: 3, landingBoltMul: 0.6 },
+  thunder: {
+    name: '雷神の裁き',
+    desc: '【進化】雷撃の連鎖数+{targets}・射程+{range}m、着弾時にも落雷',
+    extraTargets: 5, extraRange: 3, landingBoltMul: 0.6,
+  },
   /** メテオダイス（爆裂 + 巨大化） */
-  meteor: { extraRadius: 1.5, dmgMul: 2, fireLv: 3 },
+  meteor: {
+    name: 'メテオダイス',
+    desc: '【進化】爆発の範囲+{radius}m・威力×{mul}、跡地が燃える',
+    extraRadius: 1.5, dmgMul: 2, fireLv: 3,
+  },
   /** 絶対零度（氷結 + ライフアップ）：必ず凍結 */
-  zero: { frozenDmgMul: 1.5, freezeTime: 1.2 },
+  zero: {
+    name: '絶対零度',
+    desc: '【進化】当たった敵を必ず凍結、凍結中の敵は被ダメージ×{mul}',
+    frozenDmgMul: 1.5, freezeTime: 1.2,
+  },
   /** 無限分裂（分裂 + マルチスロー） */
-  mitosis: { extraDice: 1, dmgMul: 1.5, secondSplit: 2, shockRadius: 1.5, shockMul: 0.6 },
+  mitosis: {
+    name: '無限分裂',
+    desc: '【進化】小ダイスが+{extra}個、さらにもう一度{split}個に分裂し威力×{mul}。小ダイスが止まると小さな衝撃波',
+    extraDice: 1, dmgMul: 1.5, secondSplit: 2, shockRadius: 1.5, shockMul: 0.6,
+  },
   /** ジャックポット（ゾロ目 + イカサマ）：コイン = (base + ウェーブ) × コイン倍率 */
-  jackpot: { goldBase: 3 },
+  jackpot: {
+    name: 'ジャックポット',
+    desc: '【進化】ペアが3つ揃い扱いに。揃った衝撃波が敵に当たるとコイン獲得',
+    goldBase: 3,
+  },
   /** ブラックホール（重力 + ガラスの大砲） */
-  blackhole: { radiusMul: 1.6, duration: 1.6, dpsMul: 0.9, dmgMul: 2 }, // dmgMul: 重力ダイスの圧縮ダメージと継続ダメージの倍率
+  blackhole: {
+    name: 'ブラックホール',
+    desc: '【進化】重力の範囲×{mul}・ダメージ×{dmg}、吸い込んだ敵に継続ダメージ（ボス・大型の敵は吸い込みにくい）',
+    radiusMul: 1.6, duration: 1.6, dpsMul: 0.9, dmgMul: 2, // dmgMul: 重力ダイスの圧縮ダメージと継続ダメージの倍率
+  },
   /** 茨の要塞（トゲ + お守り） */
-  fortress: { extraRange: 4, dmgMul: 2, slow: 0.3 },
+  fortress: {
+    name: '茨の要塞',
+    desc: '【進化】トゲの罠の範囲+{range}m・威力×{mul}、罠の中の敵は{slow}減速',
+    extraRange: 4, dmgMul: 2, slow: 0.3,
+  },
   /** 煉獄（火炎 + ぬかるみマス） */
-  inferno: { radiusMul: 1.5, durationMul: 2, dmgMul: 1.5, sideFlames: true },
+  inferno: {
+    name: '煉獄',
+    desc: '【進化】炎の範囲×{radius}・持続×{dur}・威力×{mul}{side}',
+    side: '、さらに炎が左右に燃え広がる', // 条件付きの文（desc の {side} に入る）
+    radiusMul: 1.5, durationMul: 2, dmgMul: 1.5, sideFlames: true,
+  },
   /** 疫病（毒 + リジェネ） */
-  plague: { extraStacks: 5, dmgMul: 1.5, spreadCount: 4, spreadRange: 4.5 },
+  plague: {
+    name: '疫病',
+    desc: '【進化】毒の最大スタック+{stacks}・威力×{mul}、倒すと周囲{count}体に必ず感染',
+    extraStacks: 5, dmgMul: 1.5, spreadCount: 4, spreadRange: 4.5,
+  },
   /** ピンボール（跳弾 + 重量級）：跳ねても威力が落ちない */
-  pinball: { extraHops: 4, extraRange: 3 },
+  pinball: {
+    name: 'ピンボール',
+    desc: '【進化】跳ねる回数+{hops}・跳ねる距離+{range}m、跳ねても威力が落ちない',
+    extraHops: 4, extraRange: 3,
+  },
   /** メガレーザー（レーザー + 大きなポーチ） */
-  megalaser: { intervalMul: 0.5, widthMul: 2, dmgMul: 1.5 },
+  megalaser: {
+    name: 'メガレーザー',
+    desc: '【進化】レーザーの発射間隔×{interval}・太さ×{width}・威力×{mul}',
+    intervalMul: 0.5, widthMul: 2, dmgMul: 1.5,
+  },
   /** 死の宣告（呪い + 巨人殺し）：ボス・精鋭への呪いの効果が倍 */
-  doom: { bigMul: 2, extraTime: 2 },
+  doom: {
+    name: '死の宣告',
+    desc: '【進化】ボス・精鋭への呪いの効果×{mul}、呪いの時間+{time}秒',
+    bigMul: 2, extraTime: 2,
+  },
   /** 大嵐（台風 + 遠当て） */
-  storm: { radiusMul: 1.5, timeMul: 1.5, pushMul: 1.5, dmgMul: 1.5 },
+  storm: {
+    name: '大嵐',
+    desc: '【進化】台風の大きさ×{radius}・時間×{time}・押し戻し×{push}・威力×{mul}',
+    radiusMul: 1.5, timeMul: 1.5, pushMul: 1.5, dmgMul: 1.5,
+  },
   /** 連鎖爆破（誘爆 + 魔力増幅）：誘爆がさらに誘爆を呼ぶ */
-  chainblast: { maxDepth: 4, extraRadius: 1 },
+  chainblast: {
+    name: '連鎖爆破',
+    desc: '【進化】誘爆で倒した敵もさらに誘爆する（最大{depth}連鎖）、爆発の範囲+{radius}m',
+    maxDepth: 4, extraRadius: 1,
+  },
   /** ダイス軍団（兵士 + 水際の守り） */
-  army: { perDie: 2, timeMul: 1.5, dmgMul: 1.3, maxSoldiers: 12 },
+  army: {
+    name: 'ダイス軍団',
+    desc: '【進化】1個のダイスから兵士が{per}体、いる時間×{time}・威力×{mul}（最大{max}体）',
+    perDie: 2, timeMul: 1.5, dmgMul: 1.3, maxSoldiers: 12,
+  },
   /** 天変地異（流星群 + 会心の六） */
-  cataclysm: { countMul: 2, extraRadius: 1 },
+  cataclysm: {
+    name: '天変地異',
+    desc: '【進化】隕石の数×{count}・爆発の範囲+{radius}m',
+    countMul: 2, extraRadius: 1,
+  },
 };
 
 export const STATS = {
-  power: { atkPct: 25 }, // 研がれた角：攻撃力 +%
-  reload: { reloadPct: 15 }, // 早撃ち：装填速度 +%
-  stock: { stock: 1, reloadPct: 5 }, // 大きなポーチ：最大ストック + / 装填速度 +%
-  size: { sizePct: 20, atkPct: 10 }, // 巨大化：大きさ +% / ダメージ +%
-  pierce: { pierce: 1, rollDistPct: 25, rollDmgPct: 15 }, // 重量級：貫通 + / 転がる距離 +% / 転がりダメージ +%
-  wall: { lifePct: 40, healPct: 30 }, // ライフアップ：最大ライフ +% / 取得時に最大ライフの%回復
-  regen: { regenPct: 0.8 }, // リジェネ：毎秒 最大ライフの%回復
-  armor: { reducePct: 10 }, // お守り：ライフ減少 -%（重ねると掛け算）
-  xp: { xpPct: 20 }, // 学習：経験値 +%
-  greed: { goldPct: 30 }, // 強欲：コイン +%
-  loaded: { minFace: 1 }, // イカサマ：最低出目 +
-  multi: { dice: 1 }, // マルチスロー：1投の個数 +
-  six: { sixMulPct: 60 }, // 会心の六：出目6のダメージ +%（×(1+0.6×Lv)）
-  snake: { base: 5, perLv: 3 }, // 1の逆襲：出目1のダメージ ×(base + perLv×Lv)
-  moat: { slowPct: 25, maxSlowPct: 75, range: 8 }, // ぬかるみマス：減速 +%（最大）/ 自陣から何mまで
-  luck: { luck: 2, goldPct: 10 }, // 四つ葉：幸運 + / コイン +%
-  slayer: { dmgPct: 25 }, // 巨人殺し：ボス・精鋭へのダメージ +%
-  vampire: { healPct: 1.5, capBasePct: 1, capPerLvPct: 1 }, // 吸血の刻印：与ダメの%回復 / 毎秒の回復上限（最大ライフの base+perLv×Lv %）
-  shieldbreak: { dmgPct: 15 }, // シールド砕き：シールドへのダメージ +%
-  farshot: { dmgPct: 15, fromM: 20 }, // 遠当て：自陣から fromM m より遠い敵へのダメージ +%
-  closeguard: { dmgPct: 15, withinM: 12 }, // 水際の守り：自陣から withinM m 以内の敵へのダメージ +%
-  amplify: { dmgPct: 5 }, // 魔力増幅：スキルの効果ダメージ +%（雷撃・爆発・炎・毒・衝撃波・重力・レーザー・トゲ・分裂・跳弾）
-  glass: { atkPct: 70, lifeLossPct: 40 }, // ガラスの大砲：攻撃力 +% / 最大ライフ -%
-  crit: { chancePct: 10, mul: 2 }, // 会心：ダイスの攻撃が chancePct% の確率で mul 倍
-  adversity: { lifeBelowPct: 30, dmgPct: 30 }, // 逆境：ライフが lifeBelowPct% 以下の時 与ダメージ +%
-  antiair: { dmgPct: 20 }, // 対空：飛行の敵へのダメージ +%
-  armorpierce: { ignorePct: 25 }, // 鎧通し：敵の装甲（ダメージ軽減）を % 無視
-  hyena: { eliteChancePct: 50, chestChoices: 1 }, // ハイエナ：精鋭の出現率 +% / 宝箱の選択肢 +
+  power: {
+    name: '研がれた角', rarity: 'common', maxLv: 8,
+    desc: '攻撃力 +{atk}%（合計 +{total}%）',
+    atkPct: 25, // 攻撃力 +%
+  },
+  reload: {
+    name: '早撃ち', rarity: 'common', maxLv: 6,
+    desc: 'ダイス装填速度 +{reload}%（合計 +{total}%）',
+    reloadPct: 15, // 装填速度 +%
+  },
+  stock: {
+    name: '大きなポーチ', rarity: 'common', maxLv: 4,
+    desc: 'ダイスの最大ストック +{stock}、装填速度 +{reload}%（合計 ストック+{totalStock}・装填+{totalReload}%）',
+    stock: 1, reloadPct: 5, // 最大ストック + / 装填速度 +%
+  },
+  size: {
+    name: '巨大化', rarity: 'common', maxLv: 5,
+    desc: 'ダイスの大きさ +{size}%・ダメージ +{atk}%（合計 +{totalSize}%・+{totalAtk}%）',
+    sizePct: 20, atkPct: 10, // 大きさ +% / ダメージ +%
+  },
+  pierce: {
+    name: '重量級', rarity: 'common', maxLv: 5,
+    desc: '貫通 +{pierce}、転がる距離 +{dist}%、転がりダメージ +{dmg}%（合計 貫通+{totalPierce}・距離+{totalDist}%・+{totalDmg}%）。重い敵には残り貫通ぶん大ダメージ',
+    pierce: 1, rollDistPct: 25, rollDmgPct: 15, // 貫通 + / 転がる距離 +% / 転がりダメージ +%
+  },
+  wall: {
+    name: 'ライフアップ', rarity: 'common', maxLv: 5,
+    desc: '最大ライフ +{life}%（合計 +{total}%、取得時に回復）',
+    lifePct: 40, healPct: 30, // 最大ライフ +% / 取得時に最大ライフの%回復
+  },
+  regen: {
+    name: 'リジェネ', rarity: 'common', maxLv: 5,
+    desc: 'ライフが毎秒 最大ライフの{regen}% 回復',
+    regenPct: 0.8, // 毎秒 最大ライフの%回復
+  },
+  armor: {
+    name: 'お守り', rarity: 'common', maxLv: 4,
+    desc: '自陣に入られた時のライフ減少 -{reduce}%（合計 -{total}%）',
+    reducePct: 10, // ライフ減少 -%（重ねると掛け算）
+  },
+  xp: {
+    name: '学習', rarity: 'common', maxLv: 3,
+    desc: '獲得経験値 +{xp}%（合計 +{total}%）',
+    xpPct: 20, // 経験値 +%
+  },
+  greed: {
+    name: '強欲', rarity: 'common', maxLv: 3,
+    desc: '獲得コイン +{gold}%（合計 +{total}%）',
+    goldPct: 30, // コイン +%
+  },
+  loaded: {
+    name: 'イカサマ', rarity: 'rare', maxLv: 3,
+    desc: '最低出目 +{min}（{from}〜6が出る）',
+    minFace: 1, // 最低出目 +
+  },
+  multi: {
+    name: 'マルチスロー', rarity: 'epic', maxLv: 2,
+    desc: '1回の投擲でダイス +{dice}個（合計 +{total}個）',
+    dice: 1, // 1投の個数 +
+  },
+  six: {
+    name: '会心の六', rarity: 'rare', maxLv: 4,
+    desc: '出目6のダメージ ×{mul}',
+    sixMulPct: 60, // 出目6のダメージ +%（×(1+0.6×Lv)）
+  },
+  snake: {
+    name: '1の逆襲', rarity: 'rare', maxLv: 3,
+    desc: '出目1のダメージが ×{mul}（イカサマと相性最悪）',
+    base: 5, perLv: 3, // 出目1のダメージ ×(base + perLv×Lv)
+  },
+  moat: {
+    name: 'ぬかるみマス', rarity: 'rare', maxLv: 3,
+    desc: '自陣から{range}マス(m)以内の敵の移動速度 -{slow}%',
+    slowPct: 25, maxSlowPct: 75, range: 8, // 減速 +%（最大）/ 自陣から何mまで
+  },
+  luck: {
+    name: '四つ葉', rarity: 'rare', maxLv: 3,
+    desc: 'レアカードが出やすくなる（幸運+{luck}）、コイン +{gold}%',
+    luck: 2, goldPct: 10, // 幸運 + / コイン +%
+  },
+  slayer: {
+    name: '巨人殺し', rarity: 'rare', maxLv: 4,
+    desc: 'ボス・精鋭へのダメージ +{dmg}%（合計 +{total}%）',
+    dmgPct: 25, // ボス・精鋭へのダメージ +%
+  },
+  vampire: {
+    name: '吸血の刻印', rarity: 'epic', maxLv: 2,
+    desc: '与えたダメージの{heal}%ぶんライフを回復（毎秒 最大ライフの{cap}%まで）',
+    healPct: 1.5, capBasePct: 1, capPerLvPct: 1, // 与ダメの%回復 / 毎秒の回復上限（最大ライフの base+perLv×Lv %）
+  },
+  shieldbreak: {
+    name: 'シールド砕き', rarity: 'common', maxLv: 5,
+    desc: '敵のシールドへのダメージ +{dmg}%（合計 +{total}%）',
+    dmgPct: 15, // シールドへのダメージ +%
+  },
+  farshot: {
+    name: '遠当て', rarity: 'common', maxLv: 5,
+    desc: '自陣から{range}mより遠くの敵へのダメージ +{dmg}%（合計 +{total}%）',
+    dmgPct: 15, fromM: 20, // 自陣から fromM m より遠い敵へのダメージ +%
+  },
+  closeguard: {
+    name: '水際の守り', rarity: 'common', maxLv: 5,
+    desc: '自陣から{range}m以内の敵へのダメージ +{dmg}%（合計 +{total}%）',
+    dmgPct: 15, withinM: 12, // 自陣から withinM m 以内の敵へのダメージ +%
+  },
+  amplify: {
+    name: '魔力増幅', rarity: 'rare', maxLv: 5,
+    desc: '雷撃・爆発・炎・毒などスキルの効果ダメージ +{dmg}%（合計 +{total}%）',
+    dmgPct: 5, // スキルの効果ダメージ +%（雷撃・爆発・炎・毒・衝撃波・重力・レーザー・トゲ・分裂・跳弾）
+  },
+  glass: {
+    name: 'ガラスの大砲', rarity: 'epic', maxLv: 1,
+    desc: '攻撃力 +{atk}%、ただし最大ライフ -{life}%',
+    atkPct: 70, lifeLossPct: 40, // 攻撃力 +% / 最大ライフ -%
+  },
+  crit: {
+    name: '会心', rarity: 'rare', maxLv: 5,
+    desc: 'ダイスの攻撃が{chance}%の確率で会心（ダメージ×{mul}）',
+    chancePct: 10, mul: 2, // ダイスの攻撃が chancePct% の確率で mul 倍
+  },
+  adversity: {
+    name: '逆境', rarity: 'rare', maxLv: 3,
+    desc: 'ライフが{life}%以下の時、与えるダメージ +{dmg}%',
+    lifeBelowPct: 30, dmgPct: 30, // ライフが lifeBelowPct% 以下の時 与ダメージ +%
+  },
+  antiair: {
+    name: '対空', rarity: 'common', maxLv: 5,
+    desc: '飛行の敵へのダメージ +{dmg}%（合計 +{total}%）',
+    dmgPct: 20, // 飛行の敵へのダメージ +%
+  },
+  armorpierce: {
+    name: '鎧通し', rarity: 'rare', maxLv: 4,
+    desc: '敵の装甲（ダメージ軽減）を{ignore}%無視する',
+    ignorePct: 25, // 敵の装甲（ダメージ軽減）を % 無視
+  },
+  hyena: {
+    name: 'ハイエナ', rarity: 'epic', maxLv: 2,
+    desc: '精鋭（宝箱持ち）の出現率 +{elite}%、宝箱の選択肢 +{choices}',
+    eliteChancePct: 50, chestChoices: 1, // 精鋭の出現率 +% / 宝箱の選択肢 +
+  },
 };
 
-/** カードのレア度と最大レベル（maxLv を上げる時はスキルの配列も増やす） */
-export const CARD_SETTINGS: Record<string, { rarity: 'common' | 'rare' | 'epic' | 'legendary'; maxLv: number }> = {
-  power: { rarity: 'common', maxLv: 8 }, // 研がれた角
-  reload: { rarity: 'common', maxLv: 6 }, // 早撃ち
-  stock: { rarity: 'common', maxLv: 4 }, // 大きなポーチ
-  size: { rarity: 'common', maxLv: 5 }, // 巨大化
-  pierce: { rarity: 'common', maxLv: 5 }, // 重量級
-  wall: { rarity: 'common', maxLv: 5 }, // ライフアップ
-  regen: { rarity: 'common', maxLv: 5 }, // リジェネ
-  armor: { rarity: 'common', maxLv: 4 }, // お守り
-  xp: { rarity: 'common', maxLv: 3 }, // 学習
-  greed: { rarity: 'common', maxLv: 3 }, // 強欲
-  loaded: { rarity: 'rare', maxLv: 3 }, // イカサマ
-  multi: { rarity: 'epic', maxLv: 2 }, // マルチスロー
-  six: { rarity: 'rare', maxLv: 4 }, // 会心の六
-  snake: { rarity: 'rare', maxLv: 3 }, // 1の逆襲
-  moat: { rarity: 'rare', maxLv: 3 }, // ぬかるみマス
-  luck: { rarity: 'rare', maxLv: 3 }, // 四つ葉
-  slayer: { rarity: 'rare', maxLv: 4 }, // 巨人殺し
-  vampire: { rarity: 'epic', maxLv: 2 }, // 吸血の刻印
-  shieldbreak: { rarity: 'common', maxLv: 5 }, // シールド砕き
-  farshot: { rarity: 'common', maxLv: 5 }, // 遠当て
-  closeguard: { rarity: 'common', maxLv: 5 }, // 水際の守り
-  amplify: { rarity: 'rare', maxLv: 5 }, // 魔力増幅
-  crit: { rarity: 'rare', maxLv: 5 }, // 会心
-  adversity: { rarity: 'rare', maxLv: 3 }, // 逆境
-  antiair: { rarity: 'common', maxLv: 5 }, // 対空
-  armorpierce: { rarity: 'rare', maxLv: 4 }, // 鎧通し
-  hyena: { rarity: 'epic', maxLv: 2 }, // ハイエナ
-  glass: { rarity: 'epic', maxLv: 1 }, // ガラスの大砲
-  lightning: { rarity: 'rare', maxLv: 5 }, // 雷撃ダイス
-  frost: { rarity: 'rare', maxLv: 5 }, // 氷結ダイス
-  thorns: { rarity: 'rare', maxLv: 5 }, // トゲの罠マス
-  explosion: { rarity: 'rare', maxLv: 5 }, // 爆裂ダイス
-  fire: { rarity: 'rare', maxLv: 5 }, // 火炎ダイス
-  split: { rarity: 'rare', maxLv: 5 }, // 分裂ダイス
-  combo: { rarity: 'epic', maxLv: 5 }, // ゾロ目
-  poison: { rarity: 'rare', maxLv: 5 }, // 毒ダイス
-  bounce: { rarity: 'epic', maxLv: 5 }, // 跳弾
-  turret: { rarity: 'epic', maxLv: 5 }, // レーザー砲台
-  gravity: { rarity: 'epic', maxLv: 5 }, // 重力ダイス
-  curse: { rarity: 'rare', maxLv: 5 }, // 呪いダイス
-  typhoon: { rarity: 'epic', maxLv: 5 }, // 台風ダイス
-  chain: { rarity: 'rare', maxLv: 5 }, // 誘爆ダイス
-  soldier: { rarity: 'epic', maxLv: 5 }, // 兵士ダイス
-  meteor: { rarity: 'epic', maxLv: 5 }, // 流星群
+/** レベルアップで出る道具（ライフ回復・コイン） */
+export const ITEMS = {
+  u_heal: { name: 'ポーション', desc: 'ライフを最大ライフの{heal}%回復', healPct: 40 }, // healPct: 回復量（最大ライフの%）
+  u_gold: { name: '金貨袋', desc: 'コインを獲得（ウェーブに応じて増加）' },
 };

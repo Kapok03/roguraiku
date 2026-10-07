@@ -4,6 +4,9 @@
  * ═════════════════════════════════════════════════════════════════
  *
  * ■ 永久強化（タイトル画面の「強化」タブ）
+ *   name   : 名前
+ *   effect : 効果の文。{v} = 今のレベル × perLv、{total} = 基本値 + {v}（参謀・魔導回路）、{sec} = sec の値
+ *   before : まだ1つも買っていない時に表示する文（無ければ effect を使う）
  *   必要コインの決め方は2通り（好きな方を使う）：
  *   ① 式：必要コイン = baseCost × growth ^ (今のレベル)
  *     例) baseCost 12・growth 1.1 → Lv0→1: 12, Lv10→11: 31, Lv50→51: 1,409, Lv100→101: 165,654
@@ -14,11 +17,17 @@
  *   perLv  : 1レベルあたりの効果（下のコメントの単位。攻撃力なら「+5%」）
  *   reqWave: そのウェーブをクリアすると購入可能になる（無ければ最初から）
  *   reqClear: その危険度をクリアすると購入可能になる（無ければ条件なし）
+ *   sec    : 秒数（無敵の構えの無敵時間）
  *
  * ■ 研究（カード・ダイスの解放）
  *   cost: 必要コイン / reqWave: 研究できるようになるウェーブ（クリア）
  *   reqClear: その危険度をクリアすると研究できる（無ければ条件なし。reqWave と両方書くと両方必要）
- *      例) d_chaos: { cost: 12000, reqWave: 20, reqClear: 3 }
+ *      例) d_chaos: { ..., cost: 12000, reqWave: 20, reqClear: 3 }
+ *
+ * ■ ダイス（DICE）
+ *   ダイスの名前・説明文と研究コスト。
+ *
+ * カードの名前・説明文・レア度・最大レベルは config/cards.ts にある。
  *
  * 数字の区切りに _ を使えます（10_000_000 = 1000万）。
  * 変更後は `npm run dev` で確認、`npm run build` で反映。
@@ -32,6 +41,11 @@ export interface ResearchCfg {
 }
 
 export interface UpgradeCfg {
+  name: string;
+  /** 効果の文（{v} {total} {sec} が数値に置き換わる） */
+  effect: string;
+  /** 未購入の時の文 */
+  before?: string;
   maxLv: number;
   baseCost: number;
   growth: number;
@@ -40,31 +54,116 @@ export interface UpgradeCfg {
   perLv: number;
   reqWave?: number;
   reqClear?: number;
+  /** 秒数（無敵の構え） */
+  sec?: number;
+}
+
+/** ダイス1種類分の設定（cost を書くと研究が必要になる） */
+export interface DiceCfg {
+  name: string;
+  desc: string;
+  cost?: number;
+  reqWave?: number;
+  reqClear?: number;
 }
 
 export const UPGRADES: Record<string, UpgradeCfg> = {
-  m_atk: { maxLv: 200, baseCost: 30, growth: 1.11, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557] }, // 投擲訓練：攻撃力 +%
-  m_reload: { maxLv: 20, baseCost: 90, growth: 1.5, perLv: 4 }, // 装填機構：装填速度 +%
-  m_stock: { maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1, costs: [350, 1200, 7500] }, // ダイス袋：最大ストック +
-  m_crit: { maxLv: 15, baseCost: 150, growth: 1.22, perLv: 5, reqWave: 5 ,costs: [150, 300, 450, 750, 1200, 1500, 2700, 4800, 7200, 12500, 23000, 54000, 72900, 148_000, 256_000] }, // 六の目修行：出目6のダメージ +5%
-  m_size: { maxLv: 5, baseCost: 160, growth: 1.25, perLv: 4, reqWave: 6, costs: [180, 540, 3200, 8900, 65536]}, // 大型ダイス：ダイスの大きさ +%
-  m_multi: { maxLv: 1, baseCost: 3000, growth: 1, perLv: 1, reqWave: 15 }, // 二刀流の極意：1投の個数 +
-  m_shield: { maxLv: 20, baseCost: 40_000, growth: 1.18, perLv: 5, reqClear: 2 }, // 盾砕きの技：シールドへのダメージ +%
-  m_hp: { maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3 }, // ライフ上限：最大ライフ +%
-  m_regen: { maxLv: 15, baseCost: 35, growth: 2, perLv: 0.15 }, // 回復の加護：毎秒回復（最大ライフの%）
-  m_armor: { maxLv: 10, baseCost: 300, growth: 2.5, perLv: 3, reqWave: 4 }, // 守りの心得：ライフ減少 -%
-  m_revive: { maxLv: 1, baseCost: 10_000_000, growth: 1, perLv: 1 }, // 不屈の魂：（復活回数）
-  m_gold: { maxLv: 200, baseCost: 30, growth: 1.11, perLv: 4 ,costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557]}, // 徴税官：獲得コイン +%
-  m_xp: { maxLv: 15, baseCost: 80, growth: 1.85, perLv: 6 }, // 戦術書庫：獲得経験値 +%
-  m_luck: { maxLv: 10, baseCost: 260, growth: 2.28, perLv: 1, reqWave: 5 }, // 幸運のお守り：幸運 +
-  m_reroll: { maxLv: 5, baseCost: 200, growth: 1.8, perLv: 1, reqWave: 3 ,costs: [200, 500, 1200, 9500, 65500]}, // 作戦会議：リロール回数 +
-  m_banish: { maxLv: 3, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000]}, // 禁書指定：除外回数 +
-  m_choice: { maxLv: 1, baseCost: 10_000, growth: 1, perLv: 1, reqWave: 8 }, // 参謀：選択肢 +
-  m_slot: { maxLv: 2, baseCost: 1500, growth: 2.5, perLv: 1, reqWave: 12 ,costs: [10_000, 500_000]}, // 魔導回路：スキル枠 +
-  m_auto: { maxLv: 1, baseCost: 800, growth: 1, perLv: 1, reqWave: 3 }, // 自動装填手：（ON/OFF）
-  m_start: { maxLv: 3, baseCost: 1000, growth: 2.2, perLv: 1, reqWave: 6, costs: [1000, 30_000, 200_000] }, // 先行投資：開始時レベルアップ +
-  m_pick: { maxLv: 1, baseCost: 5_000_000, growth: 1, perLv: 1, reqClear: 10 }, // 英雄の選択：（ON/OFF）
-  m_chest: { maxLv: 3, baseCost: 20_000, growth: 3, perLv: 50, reqWave: 10 }, // 宝箱の目利き：宝箱でスキル・進化素材が出やすい +%（Lv3で進化に必要なスキルがLv4に）
+  m_atk: {
+    name: '投擲訓練', effect: '攻撃力 +{v}%',
+    maxLv: 200, baseCost: 30, growth: 1.11, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 攻撃力 +%
+  },
+  m_reload: {
+    name: '装填機構', effect: '装填速度 +{v}%',
+    maxLv: 20, baseCost: 90, growth: 1.5, perLv: 4, // 装填速度 +%
+  },
+  m_stock: {
+    name: 'ダイス袋', effect: '最大ストック +{v}',
+    maxLv: 3, baseCost: 100, growth: 2.6, perLv: 1, costs: [350, 1200, 7500], // 最大ストック +
+  },
+  m_crit: {
+    name: '六の目修行', effect: '出目6のダメージ +{v}%',
+    maxLv: 15, baseCost: 150, growth: 1.22, perLv: 5, reqWave: 5 ,costs: [150, 300, 450, 750, 1200, 1500, 2700, 4800, 7200, 12500, 23000, 54000, 72900, 148_000, 256_000], // 出目6のダメージ +5%
+  },
+  m_size: {
+    name: '大型ダイス', effect: 'ダイスの大きさ +{v}%',
+    maxLv: 5, baseCost: 160, growth: 1.25, perLv: 4, reqWave: 6, costs: [180, 540, 3200, 8900, 65536], // ダイスの大きさ +%
+  },
+  m_critc: {
+    name: '会心の極意', effect: 'ダイスの会心率 +{v}%（会心でダメージ×2）', before: 'ダイスの攻撃がたまに会心（ダメージ×2）になる',
+    maxLv: 10, baseCost: 1500, growth: 1.7, perLv: 2, reqWave: 8, // 会心率 +%（会心カードと加算）
+  },
+  m_multi: {
+    name: '二刀流の極意', effect: '最初から1投で2個', before: '最初から1投で2個投げる（巨大サイコロには無効）',
+    maxLv: 1, baseCost: 3000, growth: 1, perLv: 1, reqWave: 15, // 1投の個数 +
+  },
+  m_shield: {
+    name: '盾砕きの技', effect: '敵のシールドへのダメージ +{v}%',
+    maxLv: 20, baseCost: 40_000, growth: 1.18, perLv: 5, reqClear: 2, // シールドへのダメージ +%
+  },
+  m_hp: {
+    name: 'ライフ上限', effect: '最大ライフ +{v}%',
+    maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3, // 最大ライフ +%
+  },
+  m_regen: {
+    name: '回復の加護', effect: '毎秒 最大ライフの{v}%回復',
+    maxLv: 15, baseCost: 35, growth: 2, perLv: 0.15, // 毎秒回復（最大ライフの%）
+  },
+  m_armor: {
+    name: '守りの心得', effect: 'ライフ減少 -{v}%',
+    maxLv: 10, baseCost: 300, growth: 2.5, perLv: 3, reqWave: 4, // ライフ減少 -%
+  },
+  m_guard: {
+    name: '無敵の構え', effect: 'ダメージを受けると{sec}秒間無敵（1ランに{v}回）', before: 'ダメージを受けると数秒間無敵になる（1ランに数回）',
+    maxLv: 3, baseCost: 5000, growth: 10, perLv: 1, sec: 3, reqWave: 10, costs: [5000, 50_000, 500_000], // 無敵になれる回数 + / sec: 無敵の秒数
+  },
+  m_revive: {
+    name: '不屈の魂', effect: 'ライフが0になっても1ランに{v}回 全回復して復活', before: 'ライフが0になっても1回だけ全回復して復活する',
+    maxLv: 1, baseCost: 10_000_000, growth: 1, perLv: 1, // （復活回数）
+  },
+  m_gold: {
+    name: '徴税官', effect: '獲得コイン +{v}%',
+    maxLv: 200, baseCost: 30, growth: 1.11, perLv: 4 ,costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 獲得コイン +%
+  },
+  m_xp: {
+    name: '戦術書庫', effect: '獲得経験値 +{v}%',
+    maxLv: 15, baseCost: 80, growth: 1.85, perLv: 6, // 獲得経験値 +%
+  },
+  m_luck: {
+    name: '幸運のお守り', effect: '幸運 +{v}（レアカード出現率UP）',
+    maxLv: 10, baseCost: 260, growth: 2.28, perLv: 1, reqWave: 5, // 幸運 +
+  },
+  m_reroll: {
+    name: '作戦会議', effect: 'リロール {v}回/ラン',
+    maxLv: 5, baseCost: 200, growth: 1.8, perLv: 1, reqWave: 3 ,costs: [200, 500, 1200, 9500, 65500], // リロール回数 +
+  },
+  m_banish: {
+    name: '禁書指定', effect: '除外 {v}回/ラン（そのカードは二度と出ない）',
+    maxLv: 3, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000], // 除外回数 +
+  },
+  m_choice: {
+    name: '参謀', effect: 'カード選択肢 {total}枚', before: 'カード選択肢を増やす',
+    maxLv: 1, baseCost: 10_000, growth: 1, perLv: 1, reqWave: 8, // 選択肢 +
+  },
+  m_slot: {
+    name: '魔導回路', effect: 'スキル枠 {total}',
+    maxLv: 2, baseCost: 1500, growth: 2.5, perLv: 1, reqWave: 12 ,costs: [10_000, 500_000], // スキル枠 +
+  },
+  m_auto: {
+    name: '自動装填手', effect: 'ストック満タン時に自動投擲', before: 'ストック満タン時に自動で投擲',
+    maxLv: 1, baseCost: 800, growth: 1, perLv: 1, reqWave: 3, // （ON/OFF）
+  },
+  m_start: {
+    name: '先行投資', effect: '開始時に {v}回 レベルアップ',
+    maxLv: 3, baseCost: 1000, growth: 2.2, perLv: 1, reqWave: 6, costs: [1000, 30_000, 200_000], // 開始時レベルアップ +
+  },
+  m_pick: {
+    name: '英雄の選択', effect: 'ゲーム開始時に全スキルから1つ選べる', before: 'ゲーム開始時に全スキルから好きなものを1つ選んで始められる',
+    maxLv: 1, baseCost: 5_000_000, growth: 1, perLv: 1, reqClear: 10, // （ON/OFF）
+  },
+  m_chest: {
+    name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）、Lv3で進化に必要なスキルがLv4に', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる',
+    maxLv: 3, baseCost: 20_000, growth: 3, perLv: 50, reqWave: 10, // 宝箱でスキル・進化素材が出やすい +%（Lv3で進化に必要なスキルがLv4に）
+  },
 };
 
 /** 研究：カード（レベルアップの選択肢に出るようになる） */
@@ -117,13 +216,41 @@ export const RESEARCH: Record<string, ResearchCfg> = {
   evo_cataclysm: { cost: 7500, reqWave: 18 }, // 天変地異
 };
 
-/** 研究：ダイス */
-export const DICE_RESEARCH: Record<string, ResearchCfg> = {
-  d_twin: { cost: 800, reqWave: 6 }, // 双子のダイス
-  d_gold: { cost: 1200, reqWave: 12 }, // 黄金のダイス
-  d_chaos: { cost: 12000, reqWave: 20 }, // 混沌のダイス
-  d_giant: { cost: 4500, reqWave: 15 }, // 巨大サイコロ
-  d_jackpot: { cost: 2000, reqWave: 12 }, // 一発勝負のダイス
+/**
+ * ダイス（キャラクター）の名前・説明と研究
+ *   cost / reqWave / reqClear を書いたダイスは研究が必要（書き方は研究と同じ）。無ければ最初から使える。
+ *   ダイスの性能（出目や倍率）は src/core/meta.ts の DICE_TYPES にある。説明文を変えたら性能も合わせて変える。
+ */
+export const DICE: Record<string, DiceCfg> = {
+  d_basic: {
+    name: '職人のダイス',
+    desc: '癖のない標準的なダイス。',
+  },
+  d_twin: {
+    name: '双子のダイス',
+    desc: '最初から1投で2個。ただしダイスの大きさ -40%。ゾロ目と好相性。',
+    cost: 800, reqWave: 6,
+  },
+  d_gold: {
+    name: '黄金のダイス',
+    desc: 'コイン+60%・経験値+15%。攻撃力 -20%。稼ぎ用。',
+    cost: 1200, reqWave: 12,
+  },
+  d_chaos: {
+    name: '混沌のダイス',
+    desc: '出目が 0,0,1,4,8,12。選択肢+1、最大ライフ -30%。',
+    cost: 12000, reqWave: 20,
+  },
+  d_jackpot: {
+    name: '一発勝負のダイス',
+    desc: '出目が 0,0,0,0,0,50。大きさ+50%・攻撃力+100%。このダイスの時だけイカサマがLv4まで上がる（Lv4で出目は0か50だけ）。',
+    cost: 2000, reqWave: 12,
+  },
+  d_giant: {
+    name: '巨大サイコロ',
+    desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
+    cost: 4500, reqWave: 15,
+  },
 };
 
 /** ウェーブ初クリアのボーナスコイン（wave: 何ウェーブ目、reward: もらえるコイン） */

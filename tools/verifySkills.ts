@@ -8,6 +8,8 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
+import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS } from '../src/config/cards';
+import { DICE, UPGRADES } from '../src/config/balance';
 
 let fails = 0;
 function check(label: string, ok: boolean, info = '') {
@@ -773,6 +775,44 @@ for (const cat of [false, true]) {
   check('研究 reqClear: 危険度3未クリアでは研究不可 → クリア後に研究可（カード・ダイス両方）', !before[0] && !before[1] && after[0] && after[1], `${before} → ${after}`);
   cu.reqClear = keep[0];
   du.reqClear = keep[1];
+}
+
+// ── 会心の極意 / 無敵の構え / 設定ファイルの名前・レア度 ──
+{
+  const sc = snapshot(30);
+  sc.upgrades.m_critc = 5;
+  sc.upgrades.m_start = 0;
+  const gc: any = new Game(makeRunConfig(sc, 1));
+  check('会心の極意 Lv5: 会心率 +10%（会心×2）', near(gc.stats.critChance, 0.1) && gc.stats.critMul === 2, `${gc.stats.critChance}`);
+  gc.debugCard('crit', 1);
+  check('会心の極意 + 会心カードLv1: 会心率が加算される（10% + 10%）', near(gc.stats.critChance, 0.2), `${gc.stats.critChance}`);
+
+  const sg = snapshot(30);
+  sg.upgrades.m_guard = 2;
+  sg.upgrades.m_start = 0;
+  const g: any = new Game(makeRunConfig(sg, 1));
+  g.stats.autoThrow = false;
+  g.spawnQueue = [];
+  const sec = META_MAP.m_guard ? g.stats.guardTime : 0;
+  const hp0 = g.wallHp;
+  let guards = 0;
+  g.hurtWall(10);
+  for (const e of g.drainEvents()) if (e.t === 'guard') guards++;
+  const hp1 = g.wallHp;
+  g.hurtWall(50);
+  check(`無敵の構え: ダメージを受けると${sec}秒間 無敵（その間はダメージ0）`, near(hp1, hp0 - 10) && near(g.wallHp, hp1) && guards === 1 && g.guardT > 0, `hp ${hp0}→${hp1}→${g.wallHp}`);
+  for (let i = 0; i < Math.ceil(sec * 60) + 2; i++) { g.spawnQueue = []; g.step(1 / 60); }
+  check('無敵の構え: 時間が切れると再びダメージを受ける', g.guardT === 0 && g.hurtWall(5) === 5);
+  for (let i = 0; i < Math.ceil(sec * 60) + 2; i++) { g.spawnQueue = []; g.step(1 / 60); }
+  const hp2 = g.wallHp;
+  g.hurtWall(5);
+  check('無敵の構え Lv2: 1ランに2回まで（3回目は無敵にならない）', g.guardsUsed === 2 && g.guardT === 0 && near(g.wallHp, hp2 - 5), `used ${g.guardsUsed}`);
+
+  check('設定: 強化カードの名前・レア度・最大Lvは STATS から', CARD_MAP.power.name === STATS.power.name && CARD_MAP.power.rarity === STATS.power.rarity && CARD_MAP.power.maxLv === STATS.power.maxLv);
+  check('設定: スキルの名前・レア度・最大Lvは SKILLS から', CARD_MAP.lightning.name === SKILLS.lightning.name && CARD_MAP.lightning.maxLv === SKILLS.lightning.maxLv);
+  check('設定: 進化・道具の名前は EVOS / ITEMS から', CARD_MAP.evo_thunder.name === EVO_CFG.thunder.name && CARD_MAP.u_heal.name === ITEMS.u_heal.name && CARD_MAP.u_heal.desc(1).includes(String(ITEMS.u_heal.healPct)));
+  check('設定: 永久強化・ダイスの名前と説明は balance.ts から', META_MAP.m_atk.name === UPGRADES.m_atk.name && DICE_TYPES.every((d) => d.name === DICE[d.id].name && d.desc === DICE[d.id].desc));
+  check('設定: 全カードに説明文がある', CARDS.every((c) => c.desc(1).length > 0), CARDS.filter((c) => !c.desc(1)).map((c) => c.id).join());
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

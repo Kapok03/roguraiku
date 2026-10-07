@@ -148,6 +148,7 @@ export class Hud {
     this.hpLag.style.width = `${r * 100}%`;
     this.hpText.textContent = `${fmt(hp)} / ${fmt(max)}`;
     this.hpBar.classList.toggle('low', r < 0.3);
+    this.hpBar.classList.toggle('guard', g.guardT > 0);
     if (hp < this.lastHp - 0.5) this.hurtT = 0.25;
     this.lastHp = hp;
     this.hurtT -= dt;

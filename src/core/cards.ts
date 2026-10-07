@@ -1,20 +1,27 @@
 import type { RunStats, SkillId, EvoId } from './stats';
 import { RESEARCH, type ResearchCfg } from '../config/balance';
-import { CARD_SETTINGS, EVOS, SKILLS, STATS as ST } from '../config/cards';
-import { CARD_TEXT, fillText } from '../config/texts';
+import { EVOS, ITEMS, SKILLS, STATS as ST, fillText, type Rarity } from '../config/cards';
 
-/** a card's description: the template from config/texts.ts with its numbers filled in */
+/** a card's entry in config/cards.ts (name / desc / rarity / maxLv + its numbers) */
+function cardCfg(id: string): Record<string, unknown> | undefined {
+  const tables = [SKILLS, ST, ITEMS] as unknown as Record<string, Record<string, unknown>>[];
+  for (const t of tables) if (t[id]) return t[id];
+  if (id.startsWith('evo_')) return (EVOS as unknown as Record<string, Record<string, unknown>>)[id.slice(4)];
+  return undefined;
+}
+
+/** a card's description: the desc template from config/cards.ts with its numbers filled in */
 function cardText(id: string, vars: (sub: (key: string, v: Record<string, string | number>) => string) => Record<string, string | number>): string {
-  const t = CARD_TEXT[id];
-  if (!t) return '';
-  const sub = (key: string, v: Record<string, string | number>) => fillText(t[key] ?? '', v);
+  const t = cardCfg(id);
+  if (!t || typeof t.desc !== 'string') return '';
+  const sub = (key: string, v: Record<string, string | number>) => fillText(typeof t[key] === 'string' ? (t[key] as string) : '', v);
   return fillText(t.desc, vars(sub));
 }
 
 /** tidy number for card text (0.8 / 1.5 / 2) */
 const num = (v: number) => String(Math.round(v * 100) / 100);
 
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type { Rarity };
 export type CardKind = 'stat' | 'skill' | 'evo' | 'util';
 
 export interface CardDef {
@@ -24,7 +31,7 @@ export interface CardDef {
   rarity: Rarity;
   kind: CardKind;
   maxLv: number;
-  /** description of the card at level `lv` (the level you'd reach by picking it) — built from config/texts.ts */
+  /** description of the card at level `lv` (the level you'd reach by picking it) — built from config/cards.ts */
   desc: (lv: number) => string;
   /** numbers that go into the {placeholders} of the description template */
   vars: (lv: number, sub: (key: string, v: Record<string, string | number>) => string) => Record<string, string | number>;
@@ -237,7 +244,7 @@ export const CARDS: CardDef[] = ([
   {
     id: 'crit', name: '会心', icon: 'crit', rarity: 'rare', kind: 'stat', maxLv: 5,
     vars: (lv) => ({ chance: lv * ST.crit.chancePct, mul: ST.crit.mul }),
-    apply: (s, lv) => { s.critChance = Math.min(1, (ST.crit.chancePct / 100) * lv); s.critMul = ST.crit.mul; },
+    apply: (s, lv) => { s.critChance = Math.min(1, s.critChance + (ST.crit.chancePct / 100) * lv); s.critMul = ST.crit.mul; },
     tags: ['gamble'],
   },
   {
@@ -465,7 +472,7 @@ export const CARDS: CardDef[] = ([
   // ───────────── UTIL (fallback, always available) ─────────────
   {
     id: 'u_heal', name: 'ポーション', icon: 'plus', rarity: 'common', kind: 'util', maxLv: 999,
-    vars: () => ({}),
+    vars: () => ({ heal: ITEMS.u_heal.healPct }),
   },
   {
     id: 'u_gold', name: '金貨袋', icon: 'coin', rarity: 'common', kind: 'util', maxLv: 999,
@@ -473,15 +480,15 @@ export const CARDS: CardDef[] = ([
   },
 ] as Omit<CardDef, 'desc'>[]).map((c) => ({ ...c, desc: (lv: number) => cardText(c.id, (sub) => c.vars(lv, sub)) }) as CardDef);
 
-// research costs / waves come from config/balance.ts, rarity / max level from config/cards.ts
+// research costs / waves come from config/balance.ts; name, rarity and max level from config/cards.ts
 for (const c of CARDS) {
   if (RESEARCH[c.id]) c.unlock = { ...RESEARCH[c.id] };
-  if (CARD_TEXT[c.id]) c.name = CARD_TEXT[c.id].name;
-  const cs = CARD_SETTINGS[c.id];
-  if (cs) {
-    c.rarity = cs.rarity;
-    c.maxLv = cs.maxLv;
-  }
+  const cs = cardCfg(c.id);
+  if (!cs) continue;
+  if (typeof cs.name === 'string') c.name = cs.name;
+  if (c.kind === 'util' || c.kind === 'evo') continue;
+  if (typeof cs.rarity === 'string') c.rarity = cs.rarity as Rarity;
+  if (typeof cs.maxLv === 'number') c.maxLv = cs.maxLv;
 }
 export { EVOS };
 

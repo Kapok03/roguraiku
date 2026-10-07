@@ -1152,6 +1152,10 @@ class App {
         this.world.addShake(0.5);
         audio.play('chest');
         break;
+      case 'guard':
+        this.hud.bannerShow('無敵の構え！', `${e.time}秒間 ダメージを受けない（残り${e.left}回）`, false);
+        audio.play('chest', 0.6);
+        break;
       case 'overtime':
         this.hud.bannerShow('増援接近！', '時間切れ — 次のウェーブが押し寄せる', true);
         break;

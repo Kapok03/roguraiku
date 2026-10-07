@@ -194,6 +194,8 @@ button {
   text-shadow: 0 1px 2px #000;
 }
 .hpbar.low i:not(.lag) { animation: pulse 0.6s infinite alternate; }
+.hpbar.guard { box-shadow: 0 0 0 2px #ffd166, 0 0 14px #ffd166; }
+.hpbar.guard i:not(.lag) { background: linear-gradient(90deg, #ffe08a, #ffd166) !important; }
 @keyframes pulse { to { filter: brightness(1.6); } }
 .xp-row { display: flex; align-items: center; gap: 6px; }
 .lvl { font-size: 11px; font-weight: 900; color: var(--gold); min-width: 34px; }

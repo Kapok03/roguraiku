@@ -8,6 +8,7 @@ const P: Record<string, string> = {
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   hammer: '<path d="m15 12-8.4 8.4a2 2 0 0 1-2.8-2.8L12.2 9"/><path d="M17.6 15.2 22 10.8"/><path d="m20.9 11.9-6.8-6.8a2 2 0 0 0-1.4-.6H9.4l2.3 2.3a2 2 0 0 1 .6 1.4V12l2.9 2.9a2 2 0 0 0 1.4.6h1.6"/>',
   shieldx: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  guard: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 7v5l3 2"/>',
   bow: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',
   crit: '<path d="M12 2l2.4 6.6L21 9l-5 4.6L17.5 21 12 17.3 6.5 21 8 13.6 3 9l6.6-.4z"/><path d="M12 8v5"/>',
   plane: '<path d="M2 16l20-6-20-6 3 6z"/><path d="M5 10h8"/>',

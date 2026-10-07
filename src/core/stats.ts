@@ -80,6 +80,9 @@ export interface RunStats {
   chestEye: number;
   /** extra max level for イカサマ (一発勝負のダイス) */
   loadedExtraLv: number;
+  /** 無敵の構え: times per run that taking damage grants guardTime seconds of invincibility */
+  guards: number;
+  guardTime: number;
   /** max healing per second from vampirism (fraction of max life) */
   vampCap: number;
   /** giant dice: exactly one die per throw, multi-throw never offered */
@@ -133,6 +136,8 @@ export function baseStats(): RunStats {
     chestExtra: 0,
     chestEye: 0,
     loadedExtraLv: 0,
+    guards: 0,
+    guardTime: 0,
     vampCap: 0,
     singleDie: false,
     startPick: false,

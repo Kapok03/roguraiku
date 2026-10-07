@@ -5,7 +5,7 @@ import {
 } from './enemies';
 import { THEMES, themeIndex } from './themes';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, type CardDef } from './cards';
-import { EVOS, SKILLS, STATS } from '../config/cards';
+import { EVOS, ITEMS, SKILLS, STATS } from '../config/cards';
 import { UPGRADES } from '../config/balance';
 import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
@@ -214,6 +214,7 @@ export type GameEvent =
   | { t: 'gold'; amount: number }
   | { t: 'gameover' }
   | { t: 'lastStand' }
+  | { t: 'guard'; time: number; left: number }
   | { t: 'victory' };
 
 export interface RunConfig {
@@ -250,6 +251,7 @@ export interface RunCheckpoint {
   dmgBySource: Partial<Record<DamageSource, number>>;
   time: number;
   revivesUsed?: number;
+  guardsUsed?: number;
 }
 
 export interface Offer {
@@ -314,6 +316,9 @@ export class Game {
   private volleyId = 1;
   /** 不屈の魂 revives spent this run */
   revivesUsed = 0;
+  /** 無敵の構え: uses spent this run, and seconds of invincibility left */
+  guardsUsed = 0;
+  guardT = 0;
   /** vampirism healing still allowed this second */
   private vampLeft = 0;
   /** last wave fully survived (what "reached" means for unlocks and records) */
@@ -351,6 +356,7 @@ export class Game {
       this.dmgBySource = { ...r.dmgBySource };
       this.time = r.time;
       this.revivesUsed = r.revivesUsed ?? 0;
+      this.guardsUsed = r.guardsUsed ?? 0;
     }
     this.startWave(r ? r.wave : 1);
     const pick = !r && this.stats.startPick ? this.startPickCards() : [];
@@ -386,6 +392,7 @@ export class Game {
       dmgBySource: { ...this.dmgBySource },
       time: this.time,
       revivesUsed: this.revivesUsed,
+      guardsUsed: this.guardsUsed,
     };
   }
 
@@ -1204,8 +1211,7 @@ export class Game {
           e.state = 'wall';
           if (e.def.kamikaze) {
             // one big blast, then it's gone (no reward)
-            const dmg = e.dps * (1 - s.armor);
-            this.wallHp -= dmg;
+            const dmg = this.hurtWall(e.dps * (1 - s.armor));
             e.alive = false;
             this.emit({ t: 'selfdestruct', x: e.x, z: e.z, dmg });
             this.emit({ t: 'wallhit', dmg, x: e.x });
@@ -1242,9 +1248,8 @@ export class Game {
     }
 
     if (wallDmg > 0) {
-      const dmg = wallDmg * (1 - s.armor);
-      this.wallHp -= dmg;
-      this.emit({ t: 'wallhit', dmg, x: wallX });
+      const dmg = this.hurtWall(wallDmg * (1 - s.armor));
+      if (dmg > 0) this.emit({ t: 'wallhit', dmg, x: wallX });
     }
 
     // separation
@@ -1444,9 +1449,8 @@ export class Game {
       p.z = p.sz * (1 - k) + (WALL_Z - 0.3) * k;
       p.y = p.sy + (1.0 - p.sy) * k + 6 * k * (1 - k);
       if (k >= 1) {
-        const dmg = p.dmg * (1 - this.stats.armor);
-        this.wallHp -= dmg;
-        this.emit({ t: 'wallhit', dmg, x: p.x });
+        const dmg = this.hurtWall(p.dmg * (1 - this.stats.armor));
+        if (dmg > 0) this.emit({ t: 'wallhit', dmg, x: p.x });
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
@@ -1551,6 +1555,7 @@ export class Game {
     this.updateMeteors(dt);
     this.updateProjectiles(dt);
 
+    if (this.guardT > 0) this.guardT = Math.max(0, this.guardT - dt);
     if (this.invincible) this.wallHp = this.stats.wallMaxHp;
     if (this.wallHp <= 0 && this.revivesUsed < this.stats.revives) {
       // 不屈の魂: back to full life, the nearest attackers are thrown back
@@ -1654,6 +1659,18 @@ export class Game {
   }
 
   // ───────────────────────────── cards ─────────────────────────────
+  /** life loss from enemies: nothing while 無敵の構え is active; the first hit after that may start it. returns the damage dealt */
+  private hurtWall(dmg: number): number {
+    if (dmg <= 0 || this.guardT > 0) return 0;
+    this.wallHp -= dmg;
+    if (this.guardsUsed < this.stats.guards && this.wallHp > 0) {
+      this.guardsUsed++;
+      this.guardT = this.stats.guardTime;
+      this.emit({ t: 'guard', time: this.stats.guardTime, left: this.stats.guards - this.guardsUsed });
+    }
+    return dmg;
+  }
+
   /** a card's max level in this run (一発勝負のダイス lets イカサマ go one higher) */
   maxLvOf(c: CardDef): number {
     return c.maxLv + (c.id === 'loaded' ? this.stats.loadedExtraLv : 0);
@@ -1745,7 +1762,7 @@ export class Game {
     if (this.phase !== 'choice' || !this.offer) return;
     const card = CARD_MAP[id];
     if (!card) return;
-    if (id === 'u_heal') this.healWall(this.stats.wallMaxHp * 0.4);
+    if (id === 'u_heal') this.healWall(this.stats.wallMaxHp * (ITEMS.u_heal.healPct / 100));
     else if (id === 'u_gold') {
       const g = (15 + this.wave * 6) * this.stats.goldMul;
       this.gold += g;

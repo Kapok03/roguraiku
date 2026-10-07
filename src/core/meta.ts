@@ -1,9 +1,8 @@
 import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
 import { CARDS, CARD_MAP } from './cards';
-import { STATS } from '../config/cards';
-import { DICE_TEXT, UPGRADE_TEXT, fillText } from '../config/texts';
-import { CLEAR_REWARD, DICE_RESEARCH, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
+import { STATS, fillText } from '../config/cards';
+import { CLEAR_REWARD, DICE, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
 
 export interface MetaUpgrade {
   id: string;
@@ -28,27 +27,28 @@ const n = (v: number) => String(Math.round(v * 100) / 100);
 /** base value for upgrades whose text shows a total (参謀: 3 cards, 魔導回路: 4 slots) */
 const TOTAL_BASE: Record<string, number> = { m_choice: 3, m_slot: 4 };
 
-/** effect text from config/texts.ts with the level's numbers filled in */
+/** effect text from config/balance.ts with the level's numbers filled in */
 function upgradeEffect(id: string, lv: number): string {
-  const t = UPGRADE_TEXT[id];
-  if (!t) return '';
+  const t = U[id];
   if (lv === 0 && t.before) return t.before;
-  const v = lv * U[id].perLv;
-  return fillText(t.effect, { v: n(v), total: n((TOTAL_BASE[id] ?? 0) + v) });
+  const v = lv * t.perLv;
+  return fillText(t.effect, { v: n(v), total: n((TOTAL_BASE[id] ?? 0) + v), sec: n(t.sec ?? 0) });
 }
 
-/** how each upgrade changes the run stats; costs / levels / per-level values live in config/balance.ts, texts in config/texts.ts */
+/** how each upgrade changes the run stats; costs / levels / per-level values live in config/balance.ts, texts too */
 const APPLY: Record<string, Pick<MetaUpgrade, 'icon' | 'group' | 'apply'>> = {
   m_atk: { icon: 'sword', group: 'attack', apply: (s, lv) => { s.atk *= 1 + (U.m_atk.perLv / 100) * lv; } },
   m_reload: { icon: 'timer', group: 'attack', apply: (s, lv) => { s.reloadTime /= 1 + (U.m_reload.perLv / 100) * lv; } },
   m_stock: { icon: 'bag', group: 'attack', apply: (s, lv) => { s.maxStock += U.m_stock.perLv * lv; } },
   m_crit: { icon: 'crown', group: 'attack', apply: (s, lv) => { s.sixMul *= 1 + (U.m_crit.perLv / 100) * lv; } },
   m_size: { icon: 'expand', group: 'attack', apply: (s, lv) => { s.size *= 1 + (U.m_size.perLv / 100) * lv; } },
+  m_critc: { icon: 'crit', group: 'attack', apply: (s, lv) => { s.critChance = Math.min(1, s.critChance + (U.m_critc.perLv / 100) * lv); } },
   m_multi: { icon: 'multi', group: 'attack', apply: (s, lv) => { s.dicePerThrow += U.m_multi.perLv * lv; } },
   m_shield: { icon: 'hammer', group: 'attack', apply: (s, lv) => { s.shieldDmg *= 1 + (U.m_shield.perLv / 100) * lv; } },
   m_hp: { icon: 'heart', group: 'defense', apply: (s, lv) => { s.wallMaxHp *= 1 + (U.m_hp.perLv / 100) * lv; } },
   m_regen: { icon: 'plus', group: 'defense', apply: (s, lv) => { s.regen += (U.m_regen.perLv / 100) * lv; } },
   m_armor: { icon: 'shield', group: 'defense', apply: (s, lv) => { s.armor = 1 - (1 - s.armor) * (1 - (U.m_armor.perLv / 100) * lv); } },
+  m_guard: { icon: 'guard', group: 'defense', apply: (s, lv) => { s.guards += U.m_guard.perLv * lv; s.guardTime = U.m_guard.sec ?? 3; } },
   m_revive: { icon: 'heart', group: 'defense', apply: (s, lv) => { s.revives += U.m_revive.perLv * lv; } },
   m_gold: { icon: 'coin', group: 'economy', apply: (s, lv) => { s.goldMul *= 1 + (U.m_gold.perLv / 100) * lv; } },
   m_xp: { icon: 'book', group: 'economy', apply: (s, lv) => { s.xpMul *= 1 + (U.m_xp.perLv / 100) * lv; } },
@@ -65,7 +65,7 @@ const APPLY: Record<string, Pick<MetaUpgrade, 'icon' | 'group' | 'apply'>> = {
 
 export const META_UPGRADES: MetaUpgrade[] = Object.entries(U).map(([id, c]) => ({
   id,
-  name: UPGRADE_TEXT[id]?.name ?? id,
+  name: c.name,
   maxLv: c.maxLv,
   baseCost: c.baseCost,
   growth: c.growth,
@@ -125,8 +125,11 @@ export const DICE_TYPES: DiceType[] = [
 ];
 
 for (const d of DICE_TYPES) {
-  if (DICE_RESEARCH[d.id]) d.unlock = { ...DICE_RESEARCH[d.id] };
-  if (DICE_TEXT[d.id]) Object.assign(d, DICE_TEXT[d.id]);
+  const c = DICE[d.id];
+  if (!c) continue;
+  d.name = c.name;
+  d.desc = c.desc;
+  if (c.cost !== undefined) d.unlock = { cost: c.cost, reqWave: c.reqWave, reqClear: c.reqClear };
 }
 
 export const DICE_MAP: Record<string, DiceType> = Object.fromEntries(DICE_TYPES.map((d) => [d.id, d]));

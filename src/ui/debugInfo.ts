@@ -90,6 +90,7 @@ export class DebugInfo {
       ${row('被ダメ軽減', `${Math.round(s.armor * 100)}%`)}
       ${row('ぬかるみ', `-${Math.round(s.moatSlow * 100)}%`)}
       ${row('復活', `${Math.max(0, s.revives - g.revivesUsed)}/${s.revives}`)}
+      ${row('無敵', `${Math.max(0, s.guards - g.guardsUsed)}/${s.guards}${g.guardT > 0 ? ` (${g.guardT.toFixed(1)}s)` : ''}`)}
       ${sec('盤上の敵')}
       ${row('数 / 合計HP', `${alive.length} / ${fmt(hpSum)}`)}
       ${row('最大HP', fmt(alive.reduce((a, e) => Math.max(a, e.maxHp), 0)))}
