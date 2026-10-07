@@ -8,7 +8,7 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
-import { ACHIEVEMENTS, achDesc, achHiddenFor, achState, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, forceAchievement, resetAchievement } from '../src/core/achievements';
+import { ACHIEVEMENTS, achDesc, achHiddenFor, achState, countedAchievements, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave } from '../src/core/meta';
 import { applyRunResult } from '../src/core/progress';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
@@ -1056,7 +1056,18 @@ for (const cat of [false, true]) {
   const devSave: any = { ...newSave(), debug: true };
   const got = checkAchievements(devSave).map((a) => a.id);
   check('隠し実績「開発者の鍵」: 開発者モードONで自動で手に入る', got.includes('dev') && !achHiddenFor(devSave, dev), got.join());
-  check('隠し実績: 取る前は一覧にも合計数にも入らない / 取ると入る', !visibleAchievements(sv).includes(dev) && visibleAchievements(sv).length === ACHIEVEMENTS.length - 1 && visibleAchievements(devSave).includes(dev));
+  const hiddenN = ACHIEVEMENTS.filter((a) => a.hidden).length;
+  check('隠し実績: 取る前はバッジ一覧に出ない / 取ると出る / 合計数には取っても入らない', !visibleAchievements(sv).includes(dev) && visibleAchievements(sv).length === ACHIEVEMENTS.length - hiddenN && visibleAchievements(devSave).includes(dev) && !countedAchievements().includes(dev));
+  check(`実績の数: ${ACHIEVEMENTS.length}個（種類は${new Set(ACHIEVEMENTS.map((a) => a.type)).size}）`, ACHIEVEMENTS.length >= 100);
+  // codes
+  const cs: any = { ...newSave() };
+  const r1 = redeemCode(cs, 'THXSPT');
+  const r2 = redeemCode(cs, 'thxspt');
+  const r3 = redeemCode(cs, 'thxea');
+  check('コード「thxspt」: サポーターバッジ（説明「支援者限定」）、2回目は「もう持っている」', r1?.fresh === true && r1.a.id === 'supporter' && r1.a.desc === '支援者限定' && r2?.fresh === false && achState(cs, 'supporter') === 2);
+  check('コード「thxea」: アーリーアクセスバッジ（説明「早期アクセス限定」）', r3?.fresh === true && r3.a.desc === '早期アクセス限定');
+  check('コードのバッジ: 合計数に入らず、取るとバッジ一覧に出る', !countedAchievements().some((a) => a.type === 'code') && visibleAchievements(cs).some((a) => a.id === 'supporter') && !visibleAchievements(sv).some((a) => a.type === 'code'));
+  check('コードのバッジ: 普通には達成しない / 違うコードは無効', !checkAchievements({ ...newSave(), debug: true } as any).some((a) => a.type === 'code') && redeemCode(cs, 'nope') === null);
   check('報酬0の実績は受け取り済みになる（赤い点が残らない）', achState(devSave, 'dev') === 2 && unclaimedCount({ ...newSave(), achievements: { dev: 2 } } as any) === 0);
   // a run in progress counts toward lifetime goals
   const run = { damage: 150_000, maxHit: 1200, kills: 30, bosses: 1, evos: 1, level: 21, wave: 11, endless: false };

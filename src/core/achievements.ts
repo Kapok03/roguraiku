@@ -1,10 +1,10 @@
-import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, type AchievementCfg, type AchievementType } from '../config/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, type AchievementCfg, type AchievementType } from '../config/achievements';
 import { fillText } from '../config/cards';
 import { fmt } from './format';
 import { themeOf } from './themes';
 import type { SaveData } from './meta';
 
-export { ACHIEVEMENTS, ACHIEVEMENT_TYPES };
+export { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES };
 export type { AchievementCfg, AchievementType };
 
 /** what the current run has done so far (counted before it is added to the lifetime totals) */
@@ -72,6 +72,8 @@ export function achValue(save: SaveData, type: AchievementType, run?: RunProgres
       return Math.floor(save.playTime / 60);
     case 'debug':
       return save.debug ? 1 : 0;
+    case 'code':
+      return 0; // only ever given by redeemCode
   }
 }
 
@@ -80,9 +82,25 @@ export function achDone(save: SaveData, a: AchievementCfg, run?: RunProgress): b
   return achValue(save, a.type, run) >= a.target;
 }
 
-/** achievements the player can see: hidden ones only once reached */
+/** badges on the wall: hidden ones only once reached */
 export function visibleAchievements(save: SaveData): AchievementCfg[] {
   return ACHIEVEMENTS.filter((a) => !a.hidden || achState(save, a.id) > 0);
+}
+
+/** what the "n / total" counts: hidden badges never count, even once reached */
+export function countedAchievements(): AchievementCfg[] {
+  return ACHIEVEMENTS.filter((a) => !a.hidden);
+}
+
+/** コード入力: the badge for this code, and whether it was new */
+export function redeemCode(save: SaveData, code: string): { a: AchievementCfg; fresh: boolean } | null {
+  const c = code.trim().toLowerCase();
+  const a = ACHIEVEMENTS.find((x) => x.type === 'code' && x.code && x.code.toLowerCase() === c);
+  if (!a) return null;
+  if (achState(save, a.id)) return { a, fresh: false };
+  save.achievements ??= {};
+  save.achievements[a.id] = a.reward > 0 ? 1 : 2;
+  return { a, fresh: true };
 }
 
 /** a hidden achievement shows nothing about itself until it is reached */
@@ -101,7 +119,7 @@ export function checkAchievements(save: SaveData, run?: RunProgress): Achievemen
   const fresh: AchievementCfg[] = [];
   for (const a of ACHIEVEMENTS) {
     if (achState(save, a.id) === 1 && a.reward <= 0) save.achievements[a.id] = 2; // nothing to take
-    if (achState(save, a.id)) continue;
+    if (achState(save, a.id) || a.type === 'code') continue;
     if (achDone(save, a, run)) {
       // nothing to take → straight to "taken" (no claim button / red dot)
       save.achievements[a.id] = a.reward > 0 ? 1 : 2;

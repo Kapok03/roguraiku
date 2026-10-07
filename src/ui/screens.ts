@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, countedAchievements, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
 import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
@@ -7,6 +7,7 @@ import {
 } from '../core/meta';
 import { affordable, freeGold, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
+import { fillText } from '../config/cards';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
 import { skillPips } from './hud';
@@ -75,7 +76,7 @@ export function hubHtml(save: SaveData, tab: HubTab): string {
     ['upgrade', 'up', '強化', aff.up],
     ['research', 'book', '研究', aff.res],
     ['codex', 'cards', '図鑑', false],
-    ['achieve', 'trophy', '実績', unclaimedCount(save) > 0],
+    ['achieve', 'trophy', ACHIEVEMENT_TEXT.tabName, unclaimedCount(save) > 0],
   ];
   return `
   <div class="wrap">
@@ -109,9 +110,11 @@ function tabBody(save: SaveData, tab: HubTab): string {
 
 /** 実績: badge wall (tap one to see it) + the list grouped by what it counts */
 function achievementsTab(save: SaveData): string {
-  // 隠し実績: not counted or shown anywhere until reached, then only on the badge wall
+  // 隠し実績: never counted; on the badge wall only once reached
+  const T = ACHIEVEMENT_TEXT;
   const shown = visibleAchievements(save);
-  const done = shown.filter((a) => achState(save, a.id) > 0).length;
+  const counted = countedAchievements();
+  const done = counted.filter((a) => achState(save, a.id) > 0).length;
   const sel = shown.find((a) => a.id === uiFilter.badge) ?? null;
   const badges = shown.map((a) => {
     const st = achState(save, a.id);
@@ -124,11 +127,11 @@ function achievementsTab(save: SaveData): string {
         const hid = achHiddenFor(save, sel);
         return `<div class="badge-detail" style="--c:${ACHIEVEMENT_TYPES[sel.type].color}">
           <div class="badge got big">${st ? icon(sel.icon, 30) : '<b>?</b>'}</div>
-          <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? '隠し実績 ・ ' : ''}${st ? '獲得済み' : '未獲得'}${sel.reward && !hid ? ` ・ 報酬 ${fmt(sel.reward)}コイン` : ''}</em></div>
+          <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
           ${st === 1 && sel.hidden ? `<button class="btn-buy gold" data-claim="${sel.id}">${icon('coin', 14)}${fmt(sel.reward)}</button>` : ''}
         </div>`;
       })()
-    : '<div class="badge-detail hint-only">バッジをタップすると説明が見られます</div>';
+    : `<div class="badge-detail hint-only">${T.tapHint}</div>`;
   const groups = (Object.keys(ACHIEVEMENT_TYPES) as AchievementType[])
     .map((type) => {
       const list = ACHIEVEMENTS.filter((a) => a.type === type && !a.hidden);
@@ -140,12 +143,12 @@ function achievementsTab(save: SaveData): string {
           // ステージ / 隠し: reached or not; everything else: a progress bar
           const yesNo = a.type === 'clear' || a.type === 'debug';
           const prog = yesNo ? (st ? 1 : 0) : Math.min(1, Math.max(0, v) / Math.max(1, a.target));
-          const progTxt = yesNo ? (st ? '達成済み' : '未達成') : `${fmt(Math.max(0, Math.min(v, a.target)))} / ${fmt(a.target)}`;
+          const progTxt = yesNo ? (st ? T.reached : T.notReached) : `${fmt(Math.max(0, Math.min(v, a.target)))} / ${fmt(a.target)}`;
           const btn = st === 2
-            ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>`
+            ? `<button class="btn-buy done" disabled>${icon('check', 16)}${T.done}</button>`
             : st === 1
-              ? `<button class="btn-buy gold" data-claim="${a.id}">${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : '受け取る'}</button>`
-              : `<button class="btn-buy" disabled>${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : '未達成'}</button>`;
+              ? `<button class="btn-buy gold" data-claim="${a.id}">${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : T.claim}</button>`
+              : `<button class="btn-buy" disabled>${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : T.notYet}</button>`;
           return `
           <div class="up-row ach-row ${st ? 'owned' : 'locked'}">
             <div class="badge ${st ? 'got' : ''}" style="--c:${ACHIEVEMENT_TYPES[a.type].color}">${st ? icon(a.icon, 22) : '<b>?</b>'}</div>
@@ -164,7 +167,7 @@ function achievementsTab(save: SaveData): string {
     })
     .join('');
   return `
-    <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('trophy', 14)} バッジ <b style="color:var(--text)">${done} / ${shown.length}</b> 獲得。実績を達成するとバッジが手に入り、「受け取る」で報酬のコインがもらえます。</div>
+    <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('trophy', 14)} ${fillText(T.header, { n: `<b style="color:var(--text)">${done}`, total: `${counted.length}</b>` })}</div>
     <div class="badge-wall">${badges}</div>
     ${detail}
     ${groups}`;

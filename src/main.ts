@@ -1,4 +1,5 @@
-import { checkAchievements, claimAchievement, forceAchievement, resetAchievement, type RunProgress } from './core/achievements';
+import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, forceAchievement, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
+import { fillText } from './config/cards';
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
@@ -108,7 +109,8 @@ class App {
     if (!fresh.length) return;
     this.persist();
     audio.play('chest');
-    this.toast(`実績達成：「${fresh[0].name}」${fresh.length > 1 ? ` ほか${fresh.length - 1}件` : ''}`);
+    const T = ACHIEVEMENT_TEXT;
+    this.toast(fillText(T.toastReached, { name: fresh[0].name }) + (fresh.length > 1 ? fillText(T.toastMore, { n: fresh.length - 1 }) : ''));
   }
 
   showHub() {
@@ -216,7 +218,7 @@ class App {
       const got = claimAchievement(this.save, d.claim);
       if (got > 0 || this.save.achievements?.[d.claim] === 2) {
         audio.play('coin');
-        if (got > 0) this.toast(`実績の報酬 +${fmt(got)} コイン`);
+        if (got > 0) this.toast(fillText(ACHIEVEMENT_TEXT.toastClaim, { coins: fmt(got) }));
         this.persist();
         this.refreshHub();
       }
@@ -630,6 +632,7 @@ class App {
   private submitCode() {
     const input = document.getElementById('code-input') as HTMLInputElement | null;
     const code = (input?.value ?? '').trim().toLowerCase();
+    const badge = code === 'kapok' || code === 'kapokm' ? null : redeemCode(this.save, code);
     if (code === 'kapokm') {
       // gold-only debug: nothing else changes
       this.save.coinDebug = true;
@@ -638,6 +641,14 @@ class App {
       audio.play('victory');
       this.toast('ゴールド編集モードON：メニューのゴールドをタップで編集');
       this.screen(settingsHtml(this.save), 'dim', false);
+    } else if (badge) {
+      // コードで手に入る隠しバッジ（config/achievements.ts の code）
+      const r = badge;
+      this.persist();
+      this.closeModal();
+      audio.play(r.fresh ? 'victory' : 'click');
+      const T = ACHIEVEMENT_TEXT;
+      this.toast(fillText(r.fresh ? T.toastCode : T.toastCodeOwned, { name: r.a.name }));
     } else if (code === 'kapok') {
       this.save.debug = true;
       this.persist();
