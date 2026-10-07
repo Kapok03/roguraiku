@@ -93,16 +93,16 @@ export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
   evo_thunder: { cost: 4500, reqWave: 10 }, // 雷神の裁き
   evo_meteor: { cost: 4500, reqWave: 10 }, // メテオダイス
   evo_zero: { cost: 6000, reqWave: 12 }, // 絶対零度
-  evo_mitosis: { cost: 18500, reqWave: 14 }, // 無限分裂
+  evo_mitosis: { cost: 18500, reqWave: 30 }, // 無限分裂
   evo_jackpot: { cost: 10000, reqWave: 16 }, // ジャックポット
-  evo_blackhole: { cost: 22500, reqWave: 18 }, // ブラックホール
+  evo_blackhole: { cost: 22500, reqWave: 30 }, // ブラックホール
   evo_fortress: { cost: 5800, reqWave: 11 }, // 茨の要塞
   evo_inferno: { cost: 6200, reqWave: 12 }, // 煉獄
   evo_plague: { cost: 4600, reqWave: 13 }, // 疫病
   evo_pinball: { cost: 12800, reqWave: 14 }, // ピンボール
   evo_megalaser: { cost: 6200, reqWave: 15 }, // メガレーザー
   evo_doom: { cost: 6000, reqWave: 15 }, // 死の宣告
-  evo_storm: { cost: 6500, reqWave: 16 }, // 大嵐
+  evo_storm: { cost: 6500, reqWave: 30 }, // 大嵐
   evo_chainblast: { cost: 6000, reqWave: 15 }, // 連鎖爆破
   evo_army: { cost: 7000, reqWave: 17 }, // ダイス軍団
   evo_cataclysm: { cost: 7500, reqWave: 18 }, // 天変地異
