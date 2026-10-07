@@ -90,7 +90,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_critc: {
     name: '会心の極意', effect: 'ダイスの会心率 +{v}%（会心でダメージ×2）', before: 'ダイスの攻撃がたまに会心（ダメージ×2）になる',
-    maxLv: 10, baseCost: 1500, growth: 1.7, perLv: 2, reqWave: 8, // 会心率 +%（会心カードと加算）
+    maxLv: 10, baseCost: 1500, growth: 1.7, perLv: 1, reqWave: 8, // 会心率 +%（会心カードと加算）
   },
   m_multi: {
     name: '二刀流の極意', effect: '最初から1投で2個', before: '最初から1投で2個投げる（巨大サイコロには無効）',
@@ -244,12 +244,12 @@ export const DICE: Record<string, DiceCfg> = {
   d_jackpot: {
     name: '一発勝負のダイス',
     desc: '出目が 0,0,0,0,0,50。大きさ+50%・攻撃力+100%。このダイスの時だけイカサマがLv4まで上がる（Lv4で出目は0か50だけ）。',
-    cost: 2000, reqWave: 12,
+    cost: 8000, reqWave: 12,
   },
   d_giant: {
     name: '巨大サイコロ',
     desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
-    cost: 4500, reqWave: 15,
+    cost: 14500, reqWave: 15,
   },
 };
 

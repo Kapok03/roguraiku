@@ -400,7 +400,7 @@ export const STATS = {
   crit: {
     name: '会心', rarity: 'rare', maxLv: 5,
     desc: 'ダイスの攻撃が{chance}%の確率で会心（ダメージ×{mul}）',
-    chancePct: 10, mul: 2, // ダイスの攻撃が chancePct% の確率で mul 倍
+    chancePct: 5, mul: 2, // ダイスの攻撃が chancePct% の確率で mul 倍
   },
   adversity: {
     name: '逆境', rarity: 'rare', maxLv: 3,
@@ -410,7 +410,7 @@ export const STATS = {
   antiair: {
     name: '対空', rarity: 'common', maxLv: 5,
     desc: '飛行の敵へのダメージ +{dmg}%（合計 +{total}%）',
-    dmgPct: 20, // 飛行の敵へのダメージ +%
+    dmgPct: 10, // 飛行の敵へのダメージ +%
   },
   armorpierce: {
     name: '鎧通し', rarity: 'rare', maxLv: 4,
