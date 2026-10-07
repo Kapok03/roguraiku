@@ -822,8 +822,69 @@ for (const cat of [false, true]) {
   check('設定: 強化カードの名前・レア度・最大Lvは STATS から', CARD_MAP.power.name === STATS.power.name && CARD_MAP.power.rarity === STATS.power.rarity && CARD_MAP.power.maxLv === STATS.power.maxLv);
   check('設定: スキルの名前・レア度・最大Lvは SKILLS から', CARD_MAP.lightning.name === SKILLS.lightning.name && CARD_MAP.lightning.maxLv === SKILLS.lightning.maxLv);
   check('設定: 進化・道具の名前は EVOS / ITEMS から', CARD_MAP.evo_thunder.name === EVO_CFG.thunder.name && CARD_MAP.u_heal.name === ITEMS.u_heal.name && CARD_MAP.u_heal.desc(1).includes(String(ITEMS.u_heal.healPct)));
-  check('設定: 永久強化・ダイスの名前と説明は balance.ts から', META_MAP.m_atk.name === UPGRADES.m_atk.name && DICE_TYPES.every((d) => d.name === DICE[d.id].name && d.desc === DICE[d.id].desc));
+  check('設定: 永久強化・ダイスの名前と説明は balance.ts から', META_MAP.m_atk.name === UPGRADES.m_atk.name && DICE_TYPES.every((d) => d.name === DICE[d.id].name && d.desc === DICE[d.id].desc.replace('{bonus}', String(DICE[d.id].bonusLv ?? 0)) && !d.desc.includes('{')));
   check('設定: 全カードに説明文がある', CARDS.every((c) => c.desc(1).length > 0), CARDS.filter((c) => !c.desc(1)).map((c) => c.id).join());
+}
+
+// ── 一発勝負のダイス: 50 で 分裂・誘爆・呪い ──
+{
+  const mk = () => {
+    const sv = snapshot(30);
+    sv.upgrades.m_start = 0;
+    sv.research.d_jackpot = true;
+    sv.selectedDice = 'd_jackpot';
+    const g: any = new Game(makeRunConfig(sv, 1));
+    while (g.phase === 'choice' && g.offer) g.choose(g.offer.cards[0]);
+    g.pendingLevelUps = 0;
+    g.spawnQueue = [];
+    g.enemies = [];
+    g.invincible = true;
+    g.stats.autoThrow = false;
+    return g;
+  };
+  const BL = DICE.d_jackpot.bonusLv ?? 3;
+  const die = (g: any, value: number, x = 0, z = -20) => ({
+    id: g.nextId++, volley: 999, phase: 'roll', x, y: 0, z, sx: x, sy: 0, sz: z, tx: x, tz: z, t: 0, dur: 0.3, arc: 1, dirX: 0, dirZ: -1, v: 0,
+    face: value ? 6 : 1, value, mul: 1, combo: 0, size: 0.01, pierce: 0, hit: new Set<number>(), mini: 0, hops: 0, settleT: 0,
+    turret: false, spin: 0, rollDist: 0, traveled: 0, bodyHit: 0,
+  });
+  check(`一発勝負のダイス: 50の時の分裂・誘爆・呪いは Lv${BL}`, mk().stats.jackpotBonusLv === BL && setup().stats.jackpotBonusLv === 0);
+  // 呪い
+  const g1 = mk();
+  const e1 = dummy(g1, 'grunt', 0, -20);
+  g1.impact(die(g1, 50), 1, 'impact');
+  const e2 = dummy(g1, 'grunt', 0, -26);
+  g1.impact(die(g1, 0, 0, -26), 1, 'impact');
+  check(`50: 当たった敵が呪われる（Lv${BL}: ${SK.curseTime(BL)}秒・被ダメ+${Math.round(SK.curseVuln(BL) * 100)}%）/ 0では呪われない`, near(e1.curseT, SK.curseTime(BL)) && near(e1.curseMul, 1 + SK.curseVuln(BL)) && e2.curseT === 0, `${e1.curseT} / ${e2.curseT}`);
+  // 誘爆
+  const g2 = mk();
+  const a = dummy(g2, 'grunt', 0, -20, 50);
+  const b = dummy(g2, 'grunt', 1, -20);
+  g2.impact(die(g2, 50), 1, 'impact');
+  const want = 50 * SK.chainPct(BL) * g2.stats.skillDmg;
+  check(`50: 倒した敵が誘爆（Lv${BL}: 最大HPの${Math.round(SK.chainPct(BL) * 100)}%）`, !a.alive && near(1e9 - b.hp, want), `${(1e9 - b.hp).toFixed(1)} / ${want.toFixed(1)}`);
+  const g3 = mk();
+  const c = dummy(g3, 'grunt', 0, -20, 1);
+  const cc = dummy(g3, 'grunt', 1, -20);
+  g3.damage(c, 10, 'impact');
+  check('誘爆: 50以外で倒した敵は爆発しない（スキル無し）', !c.alive && cc.hp === 1e9);
+  // 分裂
+  const g4 = mk();
+  const d50 = die(g4, 50);
+  g4.dice.push(d50);
+  g4.settle(d50);
+  const minis50 = g4.dice.filter((d: any) => d.mini === 1).length;
+  const g5 = mk();
+  const d0 = die(g5, 0);
+  g5.dice.push(d0);
+  g5.settle(d0);
+  check(`50: 止まると分裂（Lv${BL}: 小ダイス${SK.splitCount(BL)}個）/ 0では分裂しない`, minis50 === SK.splitCount(BL) && g5.dice.filter((d: any) => d.mini === 1).length === 0, `${minis50}`);
+  // 持っているスキルの方が高ければそちら
+  const g6 = mk();
+  g6.debugCard('curse', 5);
+  const e6 = dummy(g6, 'grunt', 0, -20);
+  g6.impact(die(g6, 50), 1, 'impact');
+  check('50: 呪いを高いLvで持っていればそのLv', near(e6.curseMul, 1 + SK.curseVuln(5)));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

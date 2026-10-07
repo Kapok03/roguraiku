@@ -25,7 +25,7 @@
  *      例) d_chaos: { ..., cost: 12000, reqWave: 20, reqClear: 3 }
  *
  * ■ ダイス（DICE）
- *   ダイスの名前・説明文と研究コスト。
+ *   ダイスの名前・説明文と研究コスト。説明文の {bonus} には bonusLv が入る。
  *
  * カードの名前・説明文・レア度・最大レベルは config/cards.ts にある。
  *
@@ -62,6 +62,8 @@ export interface UpgradeCfg {
 export interface DiceCfg {
   name: string;
   desc: string;
+  /** 一発勝負のダイス：50が出た時に付く 分裂・誘爆・呪い のレベル（持っているスキルの方が高ければそちら） */
+  bonusLv?: number;
   cost?: number;
   reqWave?: number;
   reqClear?: number;
@@ -243,7 +245,8 @@ export const DICE: Record<string, DiceCfg> = {
   },
   d_jackpot: {
     name: '一発勝負のダイス',
-    desc: '出目が 0,0,0,0,0,50。大きさ+50%・攻撃力+100%。イカサマが出やすく（出現率×6）、このダイスの時だけLv4まで上がる（Lv4で出目は0か50だけ）。',
+    desc: '出目が 0,0,0,0,0,50。50が出ると分裂・誘爆・呪い（Lv{bonus}）の効果が付く。大きさ+50%・攻撃力+100%。イカサマが出やすく（出現率×6）、このダイスの時だけLv4まで上がる（Lv4で出目は0か50だけ）。',
+    bonusLv: 3, // 50が出た時の 分裂・誘爆・呪い のLv
     cost: 8000, reqWave: 12,
   },
   d_giant: {

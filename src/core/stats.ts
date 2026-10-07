@@ -82,6 +82,8 @@ export interface RunStats {
   loadedExtraLv: number;
   /** how much more often イカサマ shows up in level-up / chest offers (一発勝負のダイス) */
   loadedOfferMul: number;
+  /** 一発勝負のダイス: a die showing 50 gets 分裂・誘爆・呪い at this level (0 = off) */
+  jackpotBonusLv: number;
   /** 無敵の構え: times per run that taking damage grants guardTime seconds of invincibility */
   guards: number;
   guardTime: number;
@@ -139,6 +141,7 @@ export function baseStats(): RunStats {
     chestEye: 0,
     loadedExtraLv: 0,
     loadedOfferMul: 1,
+    jackpotBonusLv: 0,
     guards: 0,
     guardTime: 0,
     vampCap: 0,

@@ -318,6 +318,10 @@ export class Game {
   revivesUsed = 0;
   /** 無敵の構え: uses spent this run, and seconds of invincibility left */
   guardsUsed = 0;
+  /** the die whose hit is being dealt right now (誘爆 needs to know if it was a 50) */
+  private hittingDie: Die | null = null;
+  /** level of the 誘爆 blast going off right now (a 50's bonus blast keeps its level down the chain) */
+  private chainLv = 0;
   guardT = 0;
   /** vampirism healing still allowed this second */
   private vampLeft = 0;
@@ -652,12 +656,23 @@ export class Game {
     }
   }
 
+  /** 一発勝負のダイス: does this die carry 分裂・誘爆・呪い (it shows 50, the top face)? */
+  private isJackpotDie(d: Die | null | undefined): boolean {
+    return !!d && this.stats.jackpotBonusLv > 0 && !d.mini && d.value >= 50;
+  }
+
+  /** skill level for this die: the owned level, or the 50-face bonus if that is higher */
+  private dieSkillLv(skill: 'split' | 'chain' | 'curse', d: Die | null | undefined): number {
+    const own = this.stats.skills[skill] ?? 0;
+    return this.isJackpotDie(d) ? Math.max(own, this.stats.jackpotBonusLv) : own;
+  }
+
   dieDamage(d: Die): number {
     const s = this.stats;
     let m = d.value * d.mul;
     if (d.face === 6) m *= s.sixMul;
     if (d.face === 1) m *= s.oneMul;
-    if (d.mini) m *= SK.splitMul(s.skills.split ?? 1) * (s.evos.evo_mitosis ? EVOS.mitosis.dmgMul : 1);
+    if (d.mini) m *= SK.splitMul(s.skills.split || s.jackpotBonusLv || 1) * (s.evos.evo_mitosis ? EVOS.mitosis.dmgMul : 1);
     return s.atk * m;
   }
 
@@ -714,9 +729,9 @@ export class Game {
     if (e.hp <= 0) this.kill(e);
   }
 
-  private onDieHit(e: Enemy) {
+  private onDieHit(e: Enemy, d?: Die) {
     const s = this.stats;
-    const cl = s.skills.curse ?? 0;
+    const cl = this.dieSkillLv('curse', d);
     if (cl) {
       // 死の宣告: bosses and elites take the curse twice as hard
       const big = s.evos.evo_doom && (e.def.boss || e.elite);
@@ -848,15 +863,19 @@ export class Game {
 
   /** 誘爆: an enemy killed by a die blows up (連鎖爆破: and the blasts set off more blasts) */
   private chainExplode(e: Enemy) {
-    const lv = this.stats.skills.chain ?? 0;
+    // 一発勝負のダイス: a kill by a 50 explodes even without the skill
+    const lv = e.lastSrc === 'chain' ? this.chainLv || (this.stats.skills.chain ?? 0) : this.dieSkillLv('chain', this.hittingDie);
     if (!lv || e.swept || !e.lastSrc) return;
     const chained = e.lastSrc === 'chain';
     if (!DIE_SOURCES.has(e.lastSrc) && !(chained && this.stats.evos.evo_chainblast)) return;
     if (chained && this.chainDepth >= EVOS.chainblast.maxDepth) return;
     const r = SK.chainRadius(lv) + (this.stats.evos.evo_chainblast ? EVOS.chainblast.extraRadius : 0);
     this.chainDepth++;
+    const prevLv = this.chainLv;
+    this.chainLv = lv;
     this.emit({ t: 'chainboom', x: e.x, z: e.z, r });
     this.aoe(e.x, e.z, r, e.maxHp * SK.chainPct(lv), 'chain');
+    this.chainLv = prevLv;
     this.chainDepth--;
   }
 
@@ -897,8 +916,10 @@ export class Game {
         // direct hit: landing right on top of an enemy rewards precise aim
         const direct = !d.mini && (src === 'impact' || src === 'hop') && (e.id === d.bodyHit || dist <= 0.4 * d.size + e.radius * 0.6);
         if (direct) this.emit({ t: 'direct', id: e.id, x: e.x, y: e.y, z: e.z });
+        this.hittingDie = d;
         this.damage(e, dmg * (direct ? 2 : 1), d.turret ? 'turret' : src);
-        this.onDieHit(e);
+        this.hittingDie = null;
+        this.onDieHit(e, d);
       }
     }
     if (d.mini) return;
@@ -1066,7 +1087,7 @@ export class Game {
   /** spawn the small dice of 分裂ダイス (and 無限分裂's second generation) */
   private splitDie(d: Die) {
     const s = this.stats;
-    const sl = s.skills.split ?? 0;
+    const sl = d.mini === 0 ? this.dieSkillLv('split', d) : (s.skills.split ?? 0);
     if (sl && (d.mini === 0 || (d.mini === 1 && s.evos.evo_mitosis))) {
       const n = d.mini === 1 ? EVOS.mitosis.secondSplit : SK.splitCount(sl) + (s.evos.evo_mitosis ? EVOS.mitosis.extraDice : 0);
       // keep splitting light: past the cap the small dice hit on the spot instead of flying out as new dice
@@ -1150,8 +1171,10 @@ export class Game {
             d.hit.add(e.id);
             // heavy targets get crushed: leftover pierce turns into damage
             const crush = (e.def.heavy ? 1 + 0.4 * Math.min(6, Math.max(0, d.pierce)) : 1) * this.stats.rollMul;
+            this.hittingDie = d;
             this.damage(e, this.dieDamage(d) * crush, d.turret ? 'turret' : d.mini ? 'mini' : 'roll');
-            this.onDieHit(e);
+            this.hittingDie = null;
+            this.onDieHit(e, d);
             d.pierce -= e.def.heavy ? 2 : 1;
             d.v *= 0.85;
             if (d.pierce < 0) break;
