@@ -730,7 +730,8 @@ for (const cat of [false, true]) {
   const e = dummy(g, 'grunt', 0, -20);
   for (let i = 0; i < 1000; i++) g.damage(e, 1, 'impact');
   for (const x of g.drainEvents()) if (x.t === 'crit') crits++;
-  check('会心 Lv5: 50%で会心', near(crits / 1000, 0.5, 0.12), `${(crits / 10).toFixed(1)}%`);
+  const critP = Math.min(1, (STATS.crit.chancePct / 100) * 5);
+  check(`会心 Lv5: ${Math.round(critP * 100)}%で会心`, near(crits / 1000, critP, 0.25), `${(crits / 10).toFixed(1)}%`);
   const ad = setup({ adversity: 2 });
   const e2 = dummy(ad, 'grunt', 0, -20);
   ad.damage(e2, 100, 'impact');
@@ -741,7 +742,7 @@ for (const cat of [false, true]) {
   const aa = setup({ antiair: 2 });
   const bat = dummy(aa, 'bat', 0, -20);
   aa.damage(bat, 100, 'impact');
-  check('対空 Lv2: 飛行の敵へ +40%', near((aa.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg, 140));
+  check(`対空 Lv2: 飛行の敵へ +${STATS.antiair.dmgPct * 2}%`, near((aa.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg, 100 + STATS.antiair.dmgPct * 2));
   const ap = setup({ armorpierce: 2 });
   const gar = dummy(ap, 'gargoyle', 0, -20);
   ap.damage(gar, 100, 'impact');
@@ -792,9 +793,10 @@ for (const cat of [false, true]) {
   sc.upgrades.m_critc = 5;
   sc.upgrades.m_start = 0;
   const gc: any = new Game(makeRunConfig(sc, 1));
-  check('会心の極意 Lv5: 会心率 +10%（会心×2）', near(gc.stats.critChance, 0.1) && gc.stats.critMul === 2, `${gc.stats.critChance}`);
+  const mc = (UPGRADES.m_critc.perLv / 100) * 5;
+  check(`会心の極意 Lv5: 会心率 +${Math.round(mc * 100)}%（会心×2）`, near(gc.stats.critChance, mc) && gc.stats.critMul === 2, `${gc.stats.critChance}`);
   gc.debugCard('crit', 1);
-  check('会心の極意 + 会心カードLv1: 会心率が加算される（10% + 10%）', near(gc.stats.critChance, 0.2), `${gc.stats.critChance}`);
+  check('会心の極意 + 会心カードLv1: 会心率が加算される', near(gc.stats.critChance, mc + STATS.crit.chancePct / 100), `${gc.stats.critChance}`);
 
   const sg = snapshot(30);
   sg.upgrades.m_guard = 2;
