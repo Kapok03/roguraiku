@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, countedAchievements, fmtMinutes, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, badgeColor, countedAchievements, fmtMinutes, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
 import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
@@ -118,14 +118,14 @@ function achievementsTab(save: SaveData): string {
   const sel = shown.find((a) => a.id === uiFilter.badge) ?? null;
   const badges = shown.map((a) => {
     const st = achState(save, a.id);
-    const col = ACHIEVEMENT_TYPES[a.type].color;
+    const col = badgeColor(a);
     return `<button class="badge ${st ? 'got' : ''} ${a.rainbow ? 'rainbow' : ''} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? icon(a.icon, 22) : '<b>?</b>'}</button>`;
   }).join('');
   const detail = sel
     ? (() => {
         const st = achState(save, sel.id);
         const hid = achHiddenFor(save, sel);
-        return `<div class="badge-detail pinned" style="--c:${ACHIEVEMENT_TYPES[sel.type].color}">
+        return `<div class="badge-detail pinned" style="--c:${badgeColor(sel)}">
           <div class="badge got big ${sel.rainbow ? 'rainbow' : ''}">${st ? icon(sel.icon, 30) : '<b>?</b>'}</div>
           <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
           ${st === 1 && sel.hidden ? `<button class="btn-buy gold" data-claim="${sel.id}">${icon('coin', 14)}${fmt(sel.reward)}</button>` : ''}
@@ -152,7 +152,7 @@ function achievementsTab(save: SaveData): string {
               : `<button class="btn-buy" disabled>${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : T.notYet}</button>`;
           return `
           <div class="up-row ach-row ${st ? 'owned' : 'locked'}">
-            <div class="badge ${st ? 'got' : ''}" style="--c:${ACHIEVEMENT_TYPES[a.type].color}">${st ? icon(a.icon, 22) : '<b>?</b>'}</div>
+            <div class="badge ${st ? 'got' : ''}" style="--c:${badgeColor(a)}">${st ? icon(a.icon, 22) : '<b>?</b>'}</div>
             <div class="up-info">
               <div class="up-name">${a.name}</div>
               <div class="up-eff">${achDesc(a)}</div>

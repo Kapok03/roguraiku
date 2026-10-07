@@ -109,6 +109,11 @@ export function achHiddenFor(save: SaveData, a: AchievementCfg): boolean {
   return !!a.hidden && !achState(save, a.id);
 }
 
+/** badge colour: its own colour if set, otherwise its type's */
+export function badgeColor(a: AchievementCfg): string {
+  return a.color ?? ACHIEVEMENT_TYPES[a.type].color;
+}
+
 /** description with its numbers filled in */
 export function achDesc(a: AchievementCfg): string {
   return fillText(a.desc, { n: fmt(a.target), stage: a.type === 'clear' ? themeOf(a.target).name : '', time: fmtMinutes(a.target) });

@@ -16,6 +16,7 @@
  *   hidden : true にすると隠し実績（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
  *   code   : type が code の時、コード入力欄にこの文字を入れると手に入る（大文字・小文字も区別する）
  *   rainbow: true にするとバッジの枠が虹色になる
+ *   color  : このバッジだけの色（例 color: '#ffd700'）。書かなければ ACHIEVEMENT_TYPES の type ごとの色になる
  *
  * 数字の区切りに _ を使えます（1_000_000 = 100万）。
  */
@@ -38,7 +39,7 @@ export type AchievementType =
   | 'debug' // 開発者モードをONにした（target は 1）
   | 'code'; // コード入力で手に入る（code に入力する文字を書く）
 
-/** 実績タブの見出しとバッジの色（type ごと） */
+/** 実績タブの見出しとバッジの色（type ごと。'#rrggbb' の形。1つずつ変えたい時は各実績の color） */
 export const ACHIEVEMENT_TYPES: Record<AchievementType, { label: string; color: string }> = {
   clear: { label: 'ステージ', color: '#e63946' },
   wave: { label: 'ウェーブ', color: '#f4a261' },
@@ -71,6 +72,8 @@ export interface AchievementCfg {
   code?: string;
   /** バッジの枠を虹色にする */
   rainbow?: boolean;
+  /** このバッジだけの色（'#ff0000' など。無ければ type の色） */
+  color?: string;
 }
 
 /** 実績タブ・バッジの画面の文字（{n} {total} {name} {coins} の部分には数字や名前が入る） */
@@ -116,7 +119,7 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'clear17', type: 'clear', target: 17, name: '極・深海', desc: '{stage}をクリアする', reward: 450_000, icon: 'flag' },
   { id: 'clear18', type: 'clear', target: 18, name: '極・機械', desc: '{stage}をクリアする', reward: 700_000, icon: 'flag' },
   { id: 'clear19', type: 'clear', target: 19, name: '極・毒沼', desc: '{stage}をクリアする', reward: 1_000_000, icon: 'flag' },
-  { id: 'clear20', type: 'clear', target: 20, name: 'ダイスの王', desc: '{stage}をクリアする', reward: 2_000_000, icon: 'crown' },
+  { id: 'clear20', type: 'clear', target: 20, name: 'ダイスの王', desc: '{stage}をクリアする', reward: 2_000_000, icon: 'crown', color: '#ffd700' },
   // ウェーブ
   { id: 'wave5', type: 'wave', target: 5, name: '最初の一歩', desc: 'ウェーブ{n}に到達する', reward: 50, icon: 'waves' },
   { id: 'wave10', type: 'wave', target: 10, name: '防衛線', desc: 'ウェーブ{n}に到達する', reward: 100, icon: 'waves' },
