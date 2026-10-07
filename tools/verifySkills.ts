@@ -8,7 +8,7 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
-import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, badgeColor, achDesc, achHiddenFor, achState, countedAchievements, fmtMinutes, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, resetAchievement } from '../src/core/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, badgeColor, achDesc, achHiddenFor, achState, countedAchievements, fmtMinutes, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, claimAllAchievements, forceAllAchievements, resetAllAchievements, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave } from '../src/core/meta';
 import { applyRunResult } from '../src/core/progress';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
@@ -1094,6 +1094,15 @@ for (const cat of [false, true]) {
   }
   check('実績: デバッグ以外では「達成にする」は使えない', !forceAchievement(sv, 'dmg3') && achState(sv, 'dmg3') === 0);
   const dsv: any = { ...newSave(), debug: true };
+  {
+    const ds: any = { ...newSave(), debug: true, achievements: { supporter: 2 } };
+    const n = forceAllAchievements(ds);
+    const normal = ACHIEVEMENTS.filter((a) => !a.hidden);
+    check(`実績（デバッグ）: 全部達成にする（${normal.length}件・隠しは入手しない）`, n === normal.length && normal.every((a) => achState(ds, a.id) === 1) && achState(ds, 'dev') === 0 && achState(ds, 'earlyaccess') === 0);
+    const m = resetAllAchievements(ds);
+    check('実績（デバッグ）: 全部無かったことに（隠しバッジは残る）', m === normal.length && normal.every((a) => achState(ds, a.id) === 0) && achState(ds, 'supporter') === 2);
+    check('実績: デバッグ以外では一括操作できない', forceAllAchievements({ ...newSave() } as any) === 0);
+  }
   check('実績（デバッグ）: 「達成にする」で達成 → 受け取れる → 「−」で未達成に戻る', forceAchievement(dsv, 'clear20') && achState(dsv, 'clear20') === 1 && claimAchievement(dsv, 'clear20') > 0 && resetAchievement(dsv, 'clear20') && achState(dsv, 'clear20') === 0);
   // clear: by threat
   sv.maxThreatCleared = 3;

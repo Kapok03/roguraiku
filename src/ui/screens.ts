@@ -233,6 +233,7 @@ function achievementsTab(save: SaveData): string {
     .join('');
   return `
     <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('trophy', 14)} ${fillText(T.header, { n: `<b style="color:var(--text)">${done}`, total: `${counted.length}</b>` })}</div>
+    ${save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="ach-force-all">${icon('chip', 14)}全部達成にする</button><button class="btn-sub" data-act="ach-reset-all">全部無かったことに</button></div>` : ''}
     <div class="badge-wall">${badges}</div>
     ${(() => {
       const wait = ACHIEVEMENTS.filter((a) => achState(save, a.id) === 1);

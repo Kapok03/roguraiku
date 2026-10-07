@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
+import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, forceAllAchievements, resetAllAchievements, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
 import { fillText } from './config/cards';
 import './style.css';
 import { audio } from './audio';
@@ -318,6 +318,22 @@ class App {
       return;
     }
     switch (d.act) {
+      // debug: all normal achievements reached / undone (hidden badges untouched)
+      case 'ach-force-all':
+      case 'ach-reset-all': {
+        const n = d.act === 'ach-force-all' ? forceAllAchievements(this.save) : resetAllAchievements(this.save);
+        audio.play('click');
+        this.toast(d.act === 'ach-force-all' ? `${n}件を達成にしました（隠しは除く）` : `${n}件を未達成に戻しました（隠しは除く）`);
+        uiFilter.badge = '';
+        this.persist();
+        // redraw without re-checking, so undone ones stay undone
+        const body = this.screens.querySelector('.tabs-body');
+        const top = body?.scrollTop ?? 0;
+        this.screen(hubHtml(this.save, this.tab), '', false);
+        const nb = this.screens.querySelector('.tabs-body');
+        if (nb) nb.scrollTop = top;
+        break;
+      }
       case 'claim-all': {
         const [n, coins] = claimAllAchievements(this.save);
         if (n > 0) {

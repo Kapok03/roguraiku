@@ -170,6 +170,22 @@ export function resetAchievement(save: SaveData, id: string): boolean {
   return true;
 }
 
+/** debug: every normal achievement reached at once (hidden ones are left alone); returns how many changed */
+export function forceAllAchievements(save: SaveData): number {
+  if (!save.debug) return 0;
+  let n = 0;
+  for (const a of ACHIEVEMENTS) if (!a.hidden && forceAchievement(save, a.id)) n++;
+  return n;
+}
+
+/** debug: every normal achievement back to not reached (hidden ones are kept) */
+export function resetAllAchievements(save: SaveData): number {
+  if (!save.debug) return 0;
+  let n = 0;
+  for (const a of ACHIEVEMENTS) if (!a.hidden && resetAchievement(save, a.id)) n++;
+  return n;
+}
+
 /** take the reward of a reached achievement */
 export function claimAchievement(save: SaveData, id: string): number {
   const a = ACHIEVEMENTS.find((x) => x.id === id);

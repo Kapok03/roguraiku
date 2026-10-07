@@ -1015,3 +1015,5 @@ button {
 /* the tier mark in the corner (I〜VIII) */
 .badge[data-tier]::before { content: attr(data-tier); position: absolute; bottom: -4px; right: -4px; min-width: 15px; padding: 0 3px; border-radius: 7px; font: 900 9px/14px var(--font); color: #2b1600; background: var(--frame, #ffd166); border: 1px solid rgba(0, 0, 0, 0.35); text-align: center; }
 .badge.big[data-tier]::before { font-size: 11px; line-height: 17px; min-width: 20px; }
+.dbg-ach-all { display: flex; gap: 8px; margin: 6px 0; }
+.dbg-ach-all .btn-sub { flex: 1; padding: 8px 6px; font-size: 12px; }
