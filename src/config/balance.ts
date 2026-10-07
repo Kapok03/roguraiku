@@ -266,14 +266,14 @@ export const DICE: Record<string, DiceCfg> = {
   d_giant: {
     name: '巨大サイコロ',
     desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
-    cost: 14500, reqWave: 15,
+    cost: 9000, reqWave: 18,
   },
   d_tiny: {
     name: '豆粒ダイス',
     desc: 'とても小さい（大きさ -{size}%）。そのかわり攻撃力 +{atk}%。狙った敵にしっかり当てよう。',
     sizeMul: 0.35, // 大きさの倍率（0.35 = 35%の大きさ）
     atkMul: 3, // 攻撃力の倍率（3 = 3倍）
-    cost: 6000, reqWave: 12,
+    cost: 12000, reqWave: 25,
   },
 };
 
