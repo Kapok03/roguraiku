@@ -115,9 +115,9 @@ export const UPGRADE_TEXT: Record<string, { name: string; effect: string; before
 /** ダイス（キャラクター）の名前と説明 */
 export const DICE_TEXT: Record<string, { name: string; desc: string }> = {
   d_basic: { name: '職人のダイス', desc: '癖のない標準的なダイス。' },
-  d_twin: { name: '双子のダイス', desc: '最初から1投で2個。ただし攻撃力 -40%。ゾロ目と好相性。' },
+  d_twin: { name: '双子のダイス', desc: '最初から1投で2個。ただしダイスの大きさ -40%。ゾロ目と好相性。' },
   d_gold: { name: '黄金のダイス', desc: 'コイン+60%・経験値+15%。攻撃力 -20%。稼ぎ用。' },
   d_chaos: { name: '混沌のダイス', desc: '出目が 0,0,1,4,8,12。選択肢+1、最大ライフ -30%。' },
-  d_jackpot: { name: '一発勝負のダイス', desc: '出目が 0,0,0,0,0,50。当たれば特大、外れれば0。' },
+  d_jackpot: { name: '一発勝負のダイス', desc: '出目が 0,0,0,0,0,50。大きさ+50%・攻撃力+100%。このダイスの時だけイカサマがLv4まで上がる（Lv4で出目は0か50だけ）。' },
   d_giant: { name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。' },
 };

@@ -78,6 +78,8 @@ export interface RunStats {
   chestExtra: number;
   /** 宝箱の目利き level (title upgrade) */
   chestEye: number;
+  /** extra max level for イカサマ (一発勝負のダイス) */
+  loadedExtraLv: number;
   /** max healing per second from vampirism (fraction of max life) */
   vampCap: number;
   /** giant dice: exactly one die per throw, multi-throw never offered */
@@ -130,6 +132,7 @@ export function baseStats(): RunStats {
     eliteChanceMul: 1,
     chestExtra: 0,
     chestEye: 0,
+    loadedExtraLv: 0,
     vampCap: 0,
     singleDie: false,
     startPick: false,

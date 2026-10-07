@@ -295,9 +295,9 @@ export function debugCardsHtml(g: Game): string {
     return `
       <div class="up-row dbg-card ${lv ? 'owned' : ''}">
         <div class="up-ico r-${c.rarity}">${icon(c.icon, 20)}</div>
-        <div class="up-info"><div class="up-name">${c.name}<em>Lv ${lv}/${c.maxLv}</em></div><div class="up-eff">${c.desc(Math.max(1, lv))}</div></div>
+        <div class="up-info"><div class="up-name">${c.name}<em>Lv ${lv}/${g.maxLvOf(c)}</em></div><div class="up-eff">${c.desc(Math.max(1, lv))}</div></div>
         <button class="btn-sub dbg-step" data-dbgcard="${c.id}" data-delta="-1" ${lv <= 0 ? 'disabled' : ''}>−</button>
-        <button class="btn-buy dbg-step" data-dbgcard="${c.id}" data-delta="1" ${lv >= c.maxLv ? 'disabled' : ''}>＋</button>
+        <button class="btn-buy dbg-step" data-dbgcard="${c.id}" data-delta="1" ${lv >= g.maxLvOf(c) ? 'disabled' : ''}>＋</button>
       </div>`;
   };
   return `

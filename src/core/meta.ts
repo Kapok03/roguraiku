@@ -101,8 +101,8 @@ export const DICE_TYPES: DiceType[] = [
     apply: () => {},
   },
   {
-    id: 'd_twin', name: '双子のダイス', desc: '最初から1投で2個。ただし攻撃力 -40%。ゾロ目と好相性。', color: 0xffd6e8, pip: '#8a1c4a',
-    apply: (s) => { s.dicePerThrow += 1; s.atk *= 0.6; },
+    id: 'd_twin', name: '双子のダイス', desc: '最初から1投で2個。ただしダイスの大きさ -40%。ゾロ目と好相性。', color: 0xffd6e8, pip: '#8a1c4a',
+    apply: (s) => { s.dicePerThrow += 1; s.size *= 0.6; },
   },
   {
     id: 'd_gold', name: '黄金のダイス', desc: 'コイン+60%・経験値+15%。攻撃力 -20%。稼ぎ用。', color: 0xffd166, pip: '#7f4f24',
@@ -113,8 +113,9 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.faces = [0, 0, 1, 4, 8, 12]; s.choices += 1; s.wallMaxHp *= 0.7; },
   },
   {
-    id: 'd_jackpot', name: '一発勝負のダイス', desc: '出目が 0,0,0,0,0,50。当たれば特大、外れれば0。', color: 0xc1121f, pip: '#ffd60a',
-    apply: (s) => { s.faces = [0, 0, 0, 0, 0, 50]; },
+    id: 'd_jackpot', name: '一発勝負のダイス', desc: '出目が 0,0,0,0,0,50。大きさ+50%・攻撃力+100%。このダイスの時だけイカサマがLv4まで上がる。', color: 0xc1121f, pip: '#ffd60a',
+    // イカサマ can go one level higher with this dice: Lv4 = only the faces 0 and 50 are left
+    apply: (s) => { s.faces = [0, 0, 0, 0, 0, 50]; s.size *= 1.5; s.atk *= 2; s.loadedExtraLv += 1; },
   },
   {
     id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',

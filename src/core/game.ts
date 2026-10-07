@@ -1621,7 +1621,7 @@ export class Game {
   debugCard(id: string, delta: number) {
     const c = CARD_MAP[id];
     if (!c || c.kind === 'util') return;
-    const lv = Math.max(0, Math.min(c.maxLv, (this.owned[id] ?? 0) + delta));
+    const lv = Math.max(0, Math.min(this.maxLvOf(c), (this.owned[id] ?? 0) + delta));
     this.setCardLevel(id, lv);
   }
 
@@ -1654,6 +1654,11 @@ export class Game {
   }
 
   // ───────────────────────────── cards ─────────────────────────────
+  /** a card's max level in this run (一発勝負のダイス lets イカサマ go one higher) */
+  maxLvOf(c: CardDef): number {
+    return c.maxLv + (c.id === 'loaded' ? this.stats.loadedExtraLv : 0);
+  }
+
   /** a card some owned skill needs to evolve */
   private isEvoPartner(id: string): boolean {
     return CARDS.some((c) => c.kind === 'evo' && c.evo!.partner === id && (this.owned[c.evo!.skill] ?? 0) > 0 && !this.owned[c.id]);
@@ -1662,7 +1667,7 @@ export class Game {
   private eligible(c: CardDef): boolean {
     const lv = this.owned[c.id] ?? 0;
     if (c.kind === 'util') return false;
-    if (lv >= c.maxLv) return false;
+    if (lv >= this.maxLvOf(c)) return false;
     if (this.banished.has(c.id)) return false;
     if (c.unlock && !this.cfg.unlocked.has(c.id)) return false;
     if (c.requires && !c.requires(this.owned, this.stats, this.threat)) return false;
