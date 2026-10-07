@@ -142,7 +142,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_banish: {
     name: '禁書指定', effect: '除外 {v}回/ラン（そのカードは二度と出ない）',
-    maxLv: 3, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000], // 除外回数 +
+    maxLv: 5, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000, 240000, 1500000], // 除外回数 +
   },
   m_choice: {
     name: '参謀', effect: 'カード選択肢 {total}枚', before: 'カード選択肢を増やす',
@@ -238,7 +238,7 @@ export const DICE: Record<string, DiceCfg> = {
       every: 5, // 何秒ごとに穴が開くか
       time: 4, // 穴が開いている秒数
       radius: 1.3, // Lv1 の穴の半径(m)
-      radiusPerLv: 0.06, // レベル1つごとに半径 +m
+      radiusPerLv: 0.05, // レベル1つごとに半径 +m
       maxRadius: 3.2, // 半径の上限(m)
       fallSize: 0.5, // Lv1 で落ちる敵の大きさ（当たり判定の半径。ゴブリン0.5・オーク0.85・ゴーレム0.95）
       fallSizePerLv: 0.025, // レベル1つごとに落ちる敵の大きさ +
