@@ -117,6 +117,10 @@ export class World {
   quality: 'high' | 'low' = 'high';
   shakeEnabled = true;
   numbersEnabled = true;
+  /** settings: the number shown where a die lands */
+  facesEnabled = true;
+  /** settings: 直撃!・会心!・ゾロ目! and the other little words */
+  popupsEnabled = true;
   menuMode = true;
 
   hpBars: HpBars;
@@ -1080,7 +1084,7 @@ export class World {
         const s = e.size;
         this.particles.spawn(e.x, 0.1, e.z, 0xb08968, e.mini ? 3 : 8, 3, 0.16 * s, 0.45, 12, 2);
         this.ring(e.x, e.z, 0.75 * s + 0.6, 0xffffff, 0.3);
-        if (!e.mini) {
+        if (!e.mini && this.facesEnabled) {
           const cls = e.combo === 3 ? 'face face-triple' : e.combo === 2 ? 'face face-pair' : e.face === 6 ? 'face face-six' : e.face === 1 ? 'face face-one' : 'face';
           this.texts.add(String(e.value), e.x, 0.9, e.z + 0.6, cls, 0.6, 1.2, 0.75);
         }
@@ -1114,7 +1118,7 @@ export class World {
       case 'pitfall':
         // 落とし穴: a puff of dust as something drops in
         this.particles.spawn(e.x, 0.3, e.z, 0x9c6644, e.die ? 6 : 12, 2.5, 0.2, 0.5, 6, 2);
-        if (!e.die) this.texts.add('落下!', e.x, 2.2, e.z, 'direct', 0.6, 1.4, 0.8);
+        if (!e.die) this.popupsEnabled && this.texts.add('落下!', e.x, 2.2, e.z, 'direct', 0.6, 1.4, 0.8);
         break;
       case 'chainboom':
         // 誘爆: a quick red-orange pop
@@ -1127,7 +1131,7 @@ export class World {
         this.addShake(0.2);
         break;
       case 'crit':
-        this.texts.add('会心!', e.x, e.y + 2.8, e.z, 'direct', 0.6, 1.6, 0.8);
+        this.popupsEnabled && this.texts.add('会心!', e.x, e.y + 2.8, e.z, 'direct', 0.6, 1.6, 0.8);
         break;
       case 'soldierhit':
         this.particles.spawn(e.tx, 0.9, e.tz, 0x7dd3fc, 5, 3, 0.12, 0.25, 4, 2);
@@ -1156,7 +1160,7 @@ export class World {
         break;
       case 'shieldbreak':
         this.particles.spawn(e.x, e.y + 1, e.z, 0x8ecae6, 10, 4, 0.16, 0.45, 5, 2);
-        this.texts.add('シールド破壊', e.x, e.y + 2.4, e.z, 'combo', 0.7, 1.1, 0.7);
+        this.popupsEnabled && this.texts.add('シールド破壊', e.x, e.y + 2.4, e.z, 'combo', 0.7, 1.1, 0.7);
         break;
       case 'sweep':
         // the boss falls and takes the whole board with it
@@ -1187,7 +1191,7 @@ export class World {
       }
       case 'block':
         this.particles.spawn(e.x, e.y + 1, e.z, 0x8ecae6, 8, 3, 0.14, 0.35, 4, 2);
-        this.texts.add('ガード!', e.x, e.y + 2.4, e.z, 'combo', 0.8, 1.2, 0.7);
+        this.popupsEnabled && this.texts.add('ガード!', e.x, e.y + 2.4, e.z, 'combo', 0.8, 1.2, 0.7);
         break;
       case 'blink':
         this.particles.spawn(e.x, 0.6, e.z0, 0xc77dff, 10, 2.5, 0.16, 0.45, 2, 2);
@@ -1199,13 +1203,13 @@ export class World {
         break;
       case 'revive':
         this.particles.spawn(e.x, 0.8, e.z, 0x80ffdb, 18, 3, 0.16, 0.7, -2, 3);
-        this.texts.add('復活!', e.x, 2.6, e.z, 'combo', 0.9, 1.4, 0.8);
+        this.popupsEnabled && this.texts.add('復活!', e.x, 2.6, e.z, 'combo', 0.9, 1.4, 0.8);
         break;
       case 'direct':
-        this.texts.add('直撃!', e.x, e.y + 2.6, e.z, 'direct', 0.6, 1.8, 0.9);
+        this.popupsEnabled && this.texts.add('直撃!', e.x, e.y + 2.6, e.z, 'direct', 0.6, 1.8, 0.9);
         break;
       case 'combo':
-        this.texts.add(e.kind === 3 ? '3つ揃い!!' : 'ゾロ目!', e.x, 3.2, e.z, e.kind === 3 ? 'combo combo-3' : 'combo', 1.1, 1.6, 1);
+        this.popupsEnabled && this.texts.add(e.kind === 3 ? '3つ揃い!!' : 'ゾロ目!', e.x, 3.2, e.z, e.kind === 3 ? 'combo combo-3' : 'combo', 1.1, 1.6, 1);
         break;
       case 'wallhit':
         if (Math.random() < 0.3) this.particles.spawn(e.x, 0.6, -0.3, 0xff6b6b, 3, 2, 0.15, 0.4, 10, 2);

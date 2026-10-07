@@ -164,7 +164,7 @@ export interface SaveData {
   milestones: Record<string, boolean>;
   selectedDice: string;
   selectedThreat: number;
-  settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; quality: 'high' | 'low' };
+  settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; faces: boolean; popups: boolean; quality: 'high' | 'low' };
   seenTutorial: boolean;
   /** endless mode selected in the hub (unlocked by clearing 危険度5) */
   endless?: boolean;
@@ -206,7 +206,7 @@ export function newSave(): SaveData {
     milestones: {},
     selectedDice: 'd_basic',
     selectedThreat: 0,
-    settings: { sfx: 0.8, bgm: 0.5, shake: true, numbers: true, quality: 'high' },
+    settings: { sfx: 0.8, bgm: 0.5, shake: true, numbers: true, faces: true, popups: true, quality: 'high' },
     seenTutorial: false,
   };
 }

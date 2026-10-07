@@ -73,6 +73,8 @@ class App {
     audio.setVolumes(s.sfx, s.bgm);
     this.world.shakeEnabled = s.shake;
     this.world.numbersEnabled = s.numbers;
+    this.world.facesEnabled = s.faces;
+    this.world.popupsEnabled = s.popups;
     if (this.world.quality !== s.quality) this.world.setQuality(s.quality);
   }
 
@@ -228,10 +230,12 @@ class App {
       const s = this.save.settings;
       if (d.toggle === 'shake') s.shake = !s.shake;
       if (d.toggle === 'numbers') s.numbers = !s.numbers;
+      if (d.toggle === 'faces') s.faces = !s.faces;
+      if (d.toggle === 'popups') s.popups = !s.popups;
       if (d.toggle === 'quality') s.quality = s.quality === 'high' ? 'low' : 'high';
       this.applySettings();
       this.persist();
-      const on = d.toggle === 'shake' ? s.shake : d.toggle === 'numbers' ? s.numbers : s.quality === 'high';
+      const on = d.toggle === 'quality' ? s.quality === 'high' : !!s[d.toggle as 'shake' | 'numbers' | 'faces' | 'popups'];
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', String(on));
       audio.play('click');

@@ -475,6 +475,8 @@ export function settingsHtml(save: SaveData): string {
       <div class="set-row"><span>BGM</span><input type="range" min="0" max="1" step="0.05" value="${s.bgm}" data-range="bgm"></div>
       <div class="set-row"><span>画面の揺れ</span>${tog('shake', s.shake)}</div>
       <div class="set-row"><span>ダメージ数値</span>${tog('numbers', s.numbers)}</div>
+      <div class="set-row"><span>サイコロの目の表示</span>${tog('faces', s.faces)}</div>
+      <div class="set-row"><span>直撃・会心などの文字</span>${tog('popups', s.popups)}</div>
       <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
       ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} デバッグモード ON</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
