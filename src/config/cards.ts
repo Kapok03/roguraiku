@@ -211,11 +211,12 @@ export const EVOS = {
     desc: '【進化】小ダイスが+{extra}個、さらにもう一度{split}個に分裂し威力×{mul}。小ダイスが止まると小さな衝撃波',
     extraDice: 1, dmgMul: 1.5, secondSplit: 2, shockRadius: 1.5, shockMul: 0.6,
   },
-  /** ジャックポット（ゾロ目 + イカサマ）：コイン = (base + ウェーブ) × コイン倍率 */
+  /** ジャックポット（ゾロ目 + イカサマ）：コイン = (goldBase + ウェーブ) × goldMul × コイン倍率 */
   jackpot: {
     name: 'ジャックポット',
     desc: '【進化】ペアが3つ揃い扱いに。揃った衝撃波が敵に当たるとコイン獲得',
     goldBase: 3,
+    goldMul: 0.75, // コインの量の倍率（1 = 以前と同じ、0.75 = 25%少なめ）
   },
   /** ブラックホール（重力 + ガラスの大砲） */
   blackhole: {

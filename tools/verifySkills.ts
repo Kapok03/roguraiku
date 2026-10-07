@@ -230,6 +230,7 @@ for (const [lv, jp] of [[1, false], [5, false], [5, true]] as const) {
     run(g0, 1, (e) => {
       if (e.t === 'gold') gold0 += e.amount;
     });
+    check(`ジャックポット: コインは (${EVOS.jackpot.goldBase}+ウェーブ)×${EVOS.jackpot.goldMul}×コイン倍率`, EVOS.jackpot.goldMul < 1);
     check('ジャックポット: 敵に当たらなければコインなし', gold0 === 0, `gold ${gold0}`);
   }
   if (!jp) {

@@ -1055,7 +1055,7 @@ export class Game {
         const hits = this.aoe(d.x, d.z, SKILLS.combo.shockRadius, this.dieDamage(d), 'shock');
         this.emit({ t: 'shock', x: d.x, z: d.z, r: SKILLS.combo.shockRadius });
         if (this.stats.evos.evo_jackpot && hits > 0) {
-          const g = (EVOS.jackpot.goldBase + this.wave) * this.stats.goldMul;
+          const g = (EVOS.jackpot.goldBase + this.wave) * EVOS.jackpot.goldMul * this.stats.goldMul;
           this.gold += g;
           this.emit({ t: 'gold', amount: g });
         }
