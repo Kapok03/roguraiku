@@ -1,5 +1,5 @@
 import type { RunStats, SkillId, EvoId } from './stats';
-import { RESEARCH } from '../config/balance';
+import { RESEARCH, type ResearchCfg } from '../config/balance';
 import { CARD_SETTINGS, EVOS, SKILLS, STATS as ST } from '../config/cards';
 import { CARD_TEXT, fillText } from '../config/texts';
 
@@ -30,7 +30,7 @@ export interface CardDef {
   vars: (lv: number, sub: (key: string, v: Record<string, string | number>) => string) => Record<string, string | number>;
   apply?: (s: RunStats, lv: number) => void;
   /** undefined → available from the beginning */
-  unlock?: { cost: number; reqWave: number };
+  unlock?: ResearchCfg;
   /** extra condition for appearing in offers */
   requires?: (owned: Record<string, number>, s: RunStats, threat: number) => boolean;
   evo?: { skill: SkillId; partner: string };

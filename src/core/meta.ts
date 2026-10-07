@@ -3,7 +3,7 @@ import { baseStats, type RunStats } from './stats';
 import { CARDS, CARD_MAP } from './cards';
 import { STATS } from '../config/cards';
 import { DICE_TEXT, UPGRADE_TEXT, fillText } from '../config/texts';
-import { CLEAR_REWARD, DICE_RESEARCH, UPGRADES as U, WAVE_BONUS } from '../config/balance';
+import { CLEAR_REWARD, DICE_RESEARCH, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
 
 export interface MetaUpgrade {
   id: string;
@@ -90,7 +90,7 @@ export interface DiceType {
   desc: string;
   color: number;
   pip: string;
-  unlock?: { cost: number; reqWave: number };
+  unlock?: ResearchCfg;
   apply: (s: RunStats) => void;
   startCards?: Record<string, number>;
 }
@@ -214,7 +214,8 @@ export interface ResearchItem {
   name: string;
   icon: string;
   cost: number;
-  reqWave: number;
+  reqWave?: number;
+  reqClear?: number;
   desc: string;
   rarity?: string;
 }
@@ -224,15 +225,15 @@ export function researchList(): ResearchItem[] {
   for (const c of CARDS) {
     if (!c.unlock) continue;
     items.push({
-      id: c.id, kind: 'card', name: c.name, icon: c.icon, cost: c.unlock.cost, reqWave: c.unlock.reqWave,
+      id: c.id, kind: 'card', name: c.name, icon: c.icon, cost: c.unlock.cost, reqWave: c.unlock.reqWave, reqClear: c.unlock.reqClear,
       desc: c.desc(1), rarity: c.rarity,
     });
   }
   for (const d of DICE_TYPES) {
     if (!d.unlock) continue;
-    items.push({ id: d.id, kind: 'dice', name: d.name, icon: 'dice', cost: d.unlock.cost, reqWave: d.unlock.reqWave, desc: d.desc });
+    items.push({ id: d.id, kind: 'dice', name: d.name, icon: 'dice', cost: d.unlock.cost, reqWave: d.unlock.reqWave, reqClear: d.unlock.reqClear, desc: d.desc });
   }
-  items.sort((a, b) => a.reqWave - b.reqWave || a.cost - b.cost);
+  items.sort((a, b) => (a.reqClear ?? 0) - (b.reqClear ?? 0) || (a.reqWave ?? 0) - (b.reqWave ?? 0) || a.cost - b.cost);
   return items;
 }
 

@@ -156,10 +156,22 @@ export function undoResearch(save: SaveData, id: string): boolean {
   return true;
 }
 
+/** a research still behind its wave / threat-clear requirement (debug mode ignores both) */
+export function researchLocked(save: SaveData, it: { reqWave?: number; reqClear?: number }): boolean {
+  if (save.debug) return false;
+  if (!waveReqMet(save, it.reqWave)) return true;
+  return it.reqClear !== undefined && save.maxThreatCleared < it.reqClear;
+}
+
+/** what is still needed to unlock (wave first, then threat) */
+export function reqText(save: SaveData, it: { reqWave?: number; reqClear?: number }, verb: string): string {
+  return !waveReqMet(save, it.reqWave) ? `ウェーブ${it.reqWave}クリアで${verb}` : `危険度${it.reqClear}クリアで${verb}`;
+}
+
 export function canResearch(save: SaveData, id: string): boolean {
   const it = researchList().find((r) => r.id === id);
   if (!it || save.research[id]) return false;
-  return waveReqMet(save, it.reqWave) && affordable(save, it.cost);
+  return !researchLocked(save, it) && affordable(save, it.cost);
 }
 
 export function buyResearch(save: SaveData, id: string): boolean {

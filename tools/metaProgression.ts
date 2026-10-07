@@ -5,7 +5,7 @@
  */
 import { Game } from '../src/core/game';
 import { META_UPGRADES, metaCost, newSave, researchList, type SaveData } from '../src/core/meta';
-import { applyRunResult, buyResearch, buyUpgrade, canResearch, makeRunConfig, metaLocked, upgradeCost } from '../src/core/progress';
+import { applyRunResult, buyResearch, buyUpgrade, canResearch, makeRunConfig, metaLocked, researchLocked, upgradeCost } from '../src/core/progress';
 import { PROFILES, playRun } from './bot';
 
 const prof = PROFILES[process.argv[2] ?? 'normal'];
@@ -31,7 +31,7 @@ function spend(save: SaveData): string[] {
       if (!best || score < best.score) best = { id: m.id, kind: 'up', score, cost };
     }
     for (const r of researchList()) {
-      if (save.research[r.id] || save.bestWave < r.reqWave) continue;
+      if (save.research[r.id] || researchLocked(save, r)) continue;
       const score = r.cost / (r.kind === 'dice' ? 0.15 : 0.6);
       if (!best || score < best.score) best = { id: r.id, kind: 'res', score, cost: r.cost };
     }

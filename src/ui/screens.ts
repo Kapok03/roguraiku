@@ -4,7 +4,7 @@ import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
-import { affordable, freeGold, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, waveReqMet, type RunReward } from '../core/progress';
+import { affordable, freeGold, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
@@ -61,9 +61,9 @@ export function threatDesc(t: number): string {
 export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
   const up = META_UPGRADES.some((m) => {
     const lv = save.upgrades[m.id] ?? 0;
-    return lv < m.maxLv && waveReqMet(save, m.reqWave) && affordable(save, metaCost(m, lv));
+    return lv < m.maxLv && !metaLocked(save, m.id) && affordable(save, metaCost(m, lv));
   });
-  const res = researchList().some((r) => !save.research[r.id] && waveReqMet(save, r.reqWave) && affordable(save, r.cost));
+  const res = researchList().some((r) => !save.research[r.id] && !researchLocked(save, r) && affordable(save, r.cost));
   return { up, res };
 }
 
@@ -177,7 +177,7 @@ export function upgradeTab(save: SaveData): string {
           const lv = save.upgrades[m.id] ?? 0;
           const max = lv >= m.maxLv;
           const locked = metaLocked(save, m.id);
-          const lockTxt = !waveReqMet(save, m.reqWave) ? `ウェーブ${m.reqWave}クリアで解放` : `危険度${m.reqClear}クリアで解放`;
+          const lockTxt = reqText(save, m, '解放');
           const cost = metaCost(m, lv);
           const eff = max ? m.effect(lv) : lv === 0 ? `<b>${m.effect(1)}</b>` : `${m.effect(lv)} → <b>${m.effect(lv + 1)}</b>`;
           return `
@@ -209,7 +209,7 @@ export function researchTab(save: SaveData): string {
   const open = items.filter((r) => !save.research[r.id]);
   const done = items.filter((r) => save.research[r.id]);
   const row = (r: (typeof items)[number], owned: boolean) => {
-    const locked = !waveReqMet(save, r.reqWave);
+    const locked = researchLocked(save, r);
     const c = r.kind === 'card' ? CARD_MAP[r.id] : null;
     const rar = r.kind === 'dice' ? 'r-dice' : `r-${r.rarity}`;
     const tag = c ? KIND_TAG[c.kind] : '<span class="tag tag-stat">ダイス</span>';
@@ -218,7 +218,7 @@ export function researchTab(save: SaveData): string {
         <div class="up-ico ${rar}">${icon(locked && !owned ? 'lock' : r.icon, 22)}</div>
         <div class="up-info">
           <div class="up-name">${r.name}${tag}</div>
-          <div class="up-eff">${locked && !owned ? `<span class="req">ウェーブ${r.reqWave}クリアで研究可能</span><br>` : ''}${r.desc}</div>
+          <div class="up-eff">${locked && !owned ? `<span class="req">${reqText(save, r, '研究可能')}</span><br>` : ''}${r.desc}</div>
         </div>
         ${owned && save.debug ? `<button class="btn-sub dbg-step" data-unresearch="${r.id}" aria-label="研究を取り消す">−</button>` : ''}
         ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || !affordable(save, r.cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
@@ -427,7 +427,7 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
     .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
     .map(([k, v]) => `<div class="dmg-row"><span>${SRC_LABEL[k] ?? k}</span><div class="bar"><i style="width:${((v ?? 0) / total) * 100}%"></i></div><em><b>${fmt(v ?? 0)}</b> ${Math.round(((v ?? 0) / total) * 100)}%</em></div>`)
     .join('');
-  const canResearch = researchList().filter((r) => !save.research[r.id] && save.bestWave >= r.reqWave);
+  const canResearch = researchList().filter((r) => !save.research[r.id] && !researchLocked({ ...save, debug: false }, r));
   const affordable = canResearch.filter((r) => r.cost <= save.coins);
   const mm = Math.floor(timeSec / 60);
   const ss = Math.floor(timeSec % 60).toString().padStart(2, '0');

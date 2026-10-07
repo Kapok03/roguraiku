@@ -17,10 +17,19 @@
  *
  * ■ 研究（カード・ダイスの解放）
  *   cost: 必要コイン / reqWave: 研究できるようになるウェーブ（クリア）
+ *   reqClear: その危険度をクリアすると研究できる（無ければ条件なし。reqWave と両方書くと両方必要）
+ *      例) d_chaos: { cost: 12000, reqWave: 20, reqClear: 3 }
  *
  * 数字の区切りに _ を使えます（10_000_000 = 1000万）。
  * 変更後は `npm run dev` で確認、`npm run build` で反映。
  */
+
+/** 研究1件分の設定 */
+export interface ResearchCfg {
+  cost: number;
+  reqWave?: number;
+  reqClear?: number;
+}
 
 export interface UpgradeCfg {
   maxLv: number;
@@ -59,7 +68,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
 };
 
 /** 研究：カード（レベルアップの選択肢に出るようになる） */
-export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
+export const RESEARCH: Record<string, ResearchCfg> = {
   armor: { cost: 420, reqWave: 3 }, // お守り
   greed: { cost: 350, reqWave: 4 }, // 強欲
   six: { cost: 800, reqWave: 5 }, // 会心の六
@@ -109,7 +118,7 @@ export const RESEARCH: Record<string, { cost: number; reqWave: number }> = {
 };
 
 /** 研究：ダイス */
-export const DICE_RESEARCH: Record<string, { cost: number; reqWave: number }> = {
+export const DICE_RESEARCH: Record<string, ResearchCfg> = {
   d_twin: { cost: 800, reqWave: 6 }, // 双子のダイス
   d_gold: { cost: 1200, reqWave: 12 }, // 黄金のダイス
   d_chaos: { cost: 12000, reqWave: 20 }, // 混沌のダイス

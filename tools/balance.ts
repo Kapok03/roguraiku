@@ -22,7 +22,7 @@ function snapshot(level: number): SaveData {
     m_slot: Math.min(2, Math.floor(level / 16)), m_start: Math.min(3, Math.floor(level / 10)),
   };
   s.bestWave = Math.min(30, level * 1.3);
-  for (const r of researchList()) if (r.reqWave <= s.bestWave) s.research[r.id] = true;
+  for (const r of researchList()) if ((r.reqWave ?? 0) <= s.bestWave) s.research[r.id] = true;
   return s;
 }
 

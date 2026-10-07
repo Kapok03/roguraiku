@@ -4,8 +4,8 @@
  */
 import { Game, type GameEvent } from '../src/core/game';
 import { CARDS, CARD_MAP, EVOS, SK } from '../src/core/cards';
-import { META_MAP } from '../src/core/meta';
-import { affordable, freeGold } from '../src/core/progress';
+import { DICE_TYPES, META_MAP } from '../src/core/meta';
+import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
 
@@ -757,6 +757,22 @@ for (const cat of [false, true]) {
   plain.debugCard('reload', 1);
   plain.pendingChests = 1;
   check('  （目利きなしではLv5が必要）', !plain.eligible(CARD_MAP.evo_thunder));
+}
+
+// ── 研究の reqClear（危険度クリア条件） ──
+{
+  const cu = CARD_MAP.explosion.unlock!;
+  const du = DICE_TYPES.find((d) => d.id === 'd_twin')!.unlock!;
+  const keep = [cu.reqClear, du.reqClear];
+  cu.reqClear = 3;
+  du.reqClear = 3;
+  const sv: any = { ...snapshot(30), research: {}, coins: 1e9, maxThreatCleared: 2 };
+  const before = [canResearch(sv, 'explosion'), canResearch(sv, 'd_twin')];
+  sv.maxThreatCleared = 3;
+  const after = [canResearch(sv, 'explosion'), canResearch(sv, 'd_twin')];
+  check('研究 reqClear: 危険度3未クリアでは研究不可 → クリア後に研究可（カード・ダイス両方）', !before[0] && !before[1] && after[0] && after[1], `${before} → ${after}`);
+  cu.reqClear = keep[0];
+  du.reqClear = keep[1];
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
