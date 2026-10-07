@@ -122,7 +122,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_revive: {
     name: '不屈の魂', effect: 'ライフが0になっても1ランに{v}回 全回復して復活', before: 'ライフが0になっても1回だけ全回復して復活する',
-    maxLv: 1, baseCost: 10_000_000, growth: 1, perLv: 1, // （復活回数）
+    maxLv: 1, baseCost: 100_000, growth: 1, perLv: 1, // （復活回数）
   },
   m_gold: {
     name: '徴税官', effect: '獲得コイン +{v}%',
@@ -142,7 +142,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_banish: {
     name: '禁書指定', effect: '除外 {v}回/ラン（そのカードは二度と出ない）',
-    maxLv: 5, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000, 240000, 1500000], // 除外回数 +
+    maxLv: 5, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000, 240_000, 500_000], // 除外回数 +
   },
   m_choice: {
     name: '参謀', effect: 'カード選択肢 {total}枚', before: 'カード選択肢を増やす',
@@ -162,7 +162,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_pick: {
     name: '英雄の選択', effect: 'ゲーム開始時に全スキルから1つ選べる', before: 'ゲーム開始時に全スキルから好きなものを1つ選んで始められる',
-    maxLv: 1, baseCost: 5_000_000, growth: 1, perLv: 1, reqClear: 10, // （ON/OFF）
+    maxLv: 1, baseCost: 500_000, growth: 1, perLv: 1, reqClear: 10, // （ON/OFF）
   },
   m_chest: {
     name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）、Lv3で進化に必要なスキルがLv4に', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる',
