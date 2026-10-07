@@ -178,6 +178,10 @@ export interface SaveData {
   pending?: { gold: number; wave: number; kills: number } | null;
   /** unfinished run, saved at the start of every wave (offered to continue on next launch) */
   run?: SavedRun | null;
+  /** 実績: 1 = reached, 2 = reward taken */
+  achievements?: Record<string, number>;
+  /** lifetime totals for 実績 */
+  lifetime?: { damage: number; maxHit: number; bosses: number; evos: number; maxLevel: number };
 }
 
 export interface SavedRun {

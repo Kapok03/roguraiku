@@ -1,0 +1,121 @@
+import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, type AchievementCfg, type AchievementType } from '../config/achievements';
+import { fillText } from '../config/cards';
+import { fmt } from './format';
+import { themeOf } from './themes';
+import type { SaveData } from './meta';
+
+export { ACHIEVEMENTS, ACHIEVEMENT_TYPES };
+export type { AchievementCfg, AchievementType };
+
+/** what the current run has done so far (counted before it is added to the lifetime totals) */
+export interface RunProgress {
+  damage: number;
+  maxHit: number;
+  kills: number;
+  bosses: number;
+  evos: number;
+  level: number;
+  wave: number;
+  endless: boolean;
+}
+
+/** lifetime totals kept in the save */
+export interface Lifetime {
+  damage: number;
+  maxHit: number;
+  bosses: number;
+  evos: number;
+  maxLevel: number;
+}
+
+export function lifetime(save: SaveData): Lifetime {
+  save.lifetime ??= { damage: 0, maxHit: 0, bosses: 0, evos: 0, maxLevel: 0 };
+  return save.lifetime;
+}
+
+/** 1 = reached (reward waiting), 2 = reward taken */
+export function achState(save: SaveData, id: string): 0 | 1 | 2 {
+  return (save.achievements?.[id] ?? 0) as 0 | 1 | 2;
+}
+
+/** the number an achievement compares with its target */
+export function achValue(save: SaveData, type: AchievementType, run?: RunProgress): number {
+  const L = lifetime(save);
+  switch (type) {
+    case 'clear':
+      return save.maxThreatCleared;
+    case 'wave':
+      return Math.max(save.bestWave, run && !run.endless ? run.wave : 0);
+    case 'endless':
+      return Math.max(save.bestEndless ?? 0, run?.endless ? run.wave : 0);
+    case 'damage':
+      return L.damage + (run?.damage ?? 0);
+    case 'hit':
+      return Math.max(L.maxHit, run?.maxHit ?? 0);
+    case 'kills':
+      return save.totalKills + (run?.kills ?? 0);
+    case 'bosses':
+      return L.bosses + (run?.bosses ?? 0);
+    case 'level':
+      return Math.max(L.maxLevel, run?.level ?? 0);
+    case 'evos':
+      return L.evos + (run?.evos ?? 0);
+    case 'coins':
+      return save.totalCoins;
+    case 'runs':
+      return save.runs;
+    case 'research':
+      return Object.values(save.research).filter(Boolean).length;
+    case 'upgrades':
+      return Object.values(save.upgrades).reduce((a, b) => a + b, 0);
+    case 'playtime':
+      return Math.floor(save.playTime / 60);
+  }
+}
+
+export function achDone(save: SaveData, a: AchievementCfg, run?: RunProgress): boolean {
+  // 'clear' is "this threat cleared" (target 0 = 通常), so it compares with >= on maxThreatCleared (-1 = none)
+  return achValue(save, a.type, run) >= a.target;
+}
+
+/** description with its numbers filled in */
+export function achDesc(a: AchievementCfg): string {
+  return fillText(a.desc, { n: fmt(a.target), stage: a.type === 'clear' ? themeOf(a.target).name : '' });
+}
+
+/** mark newly reached achievements; returns them (for a toast) */
+export function checkAchievements(save: SaveData, run?: RunProgress): AchievementCfg[] {
+  save.achievements ??= {};
+  const fresh: AchievementCfg[] = [];
+  for (const a of ACHIEVEMENTS) {
+    if (achState(save, a.id)) continue;
+    if (achDone(save, a, run)) {
+      save.achievements[a.id] = 1;
+      fresh.push(a);
+    }
+  }
+  return fresh;
+}
+
+/** take the reward of a reached achievement */
+export function claimAchievement(save: SaveData, id: string): number {
+  const a = ACHIEVEMENTS.find((x) => x.id === id);
+  if (!a || achState(save, id) !== 1) return 0;
+  save.achievements![id] = 2;
+  save.coins += a.reward;
+  return a.reward;
+}
+
+export function unclaimedCount(save: SaveData): number {
+  return ACHIEVEMENTS.filter((a) => achState(save, a.id) === 1).length;
+}
+
+/** add a finished run to the lifetime totals (kills / coins / runs are already counted elsewhere) */
+export function creditRun(save: SaveData, run: RunProgress) {
+  const L = lifetime(save);
+  L.damage += run.damage;
+  L.maxHit = Math.max(L.maxHit, run.maxHit);
+  L.bosses += run.bosses;
+  L.evos += run.evos;
+  L.maxLevel = Math.max(L.maxLevel, run.level);
+}

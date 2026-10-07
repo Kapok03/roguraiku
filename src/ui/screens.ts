@@ -1,3 +1,4 @@
+import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, achDesc, achState, achValue, unclaimedCount, type AchievementType } from '../core/achievements';
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
 import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
@@ -10,7 +11,7 @@ import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
 import { skillPips } from './hud';
 
-export type HubTab = 'play' | 'upgrade' | 'research' | 'codex';
+export type HubTab = 'play' | 'upgrade' | 'research' | 'codex' | 'achieve';
 
 const KIND_TAG: Record<string, string> = {
   skill: '<span class="tag tag-skill">スキル</span>',
@@ -74,6 +75,7 @@ export function hubHtml(save: SaveData, tab: HubTab): string {
     ['upgrade', 'up', '強化', aff.up],
     ['research', 'book', '研究', aff.res],
     ['codex', 'cards', '図鑑', false],
+    ['achieve', 'trophy', '実績', unclaimedCount(save) > 0],
   ];
   return `
   <div class="wrap">
@@ -100,7 +102,49 @@ function tabBody(save: SaveData, tab: HubTab): string {
       return researchTab(save);
     case 'codex':
       return codexTab(save);
+    case 'achieve':
+      return achievementsTab(save);
   }
+}
+
+/** 実績: grouped by what they count, with progress bars and a claim button */
+function achievementsTab(save: SaveData): string {
+  const done = ACHIEVEMENTS.filter((a) => achState(save, a.id) > 0).length;
+  const groups = (Object.keys(ACHIEVEMENT_TYPES) as AchievementType[])
+    .map((type) => {
+      const list = ACHIEVEMENTS.filter((a) => a.type === type);
+      if (!list.length) return '';
+      const rows = list
+        .map((a) => {
+          const st = achState(save, a.id);
+          const v = achValue(save, a.type);
+          // ステージ: cleared or not; everything else: a progress bar
+          const prog = a.type === 'clear' ? (st ? 1 : 0) : Math.min(1, Math.max(0, v) / Math.max(1, a.target));
+          const progTxt = a.type === 'clear' ? (st ? 'クリア済み' : '未クリア') : `${fmt(Math.max(0, Math.min(v, a.target)))} / ${fmt(a.target)}`;
+          const btn = st === 2
+            ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>`
+            : st === 1
+              ? `<button class="btn-buy gold" data-claim="${a.id}">${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : '受け取る'}</button>`
+              : `<button class="btn-buy" disabled>${a.reward ? `${icon('coin', 14)}${fmt(a.reward)}` : '未達成'}</button>`;
+          return `
+          <div class="up-row ach-row ${st ? 'owned' : 'locked'}">
+            <div class="up-ico ${st ? 'r-legendary' : ''}">${icon('trophy', 22)}</div>
+            <div class="up-info">
+              <div class="up-name">${a.name}</div>
+              <div class="up-eff">${achDesc(a)}</div>
+              <div class="ach-bar"><i style="width:${prog * 100}%"></i></div>
+              <div class="ach-prog">${progTxt}</div>
+            </div>
+            ${btn}
+          </div>`;
+        })
+        .join('');
+      return `<div class="section-title">${ACHIEVEMENT_TYPES[type]}</div>${rows}`;
+    })
+    .join('');
+  return `
+    <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('trophy', 14)} 実績 <b style="color:var(--text)">${done} / ${ACHIEVEMENTS.length}</b> 達成。達成したら「受け取る」でコインがもらえます。</div>
+    ${groups}`;
 }
 
 function playTab(save: SaveData): string {

@@ -426,7 +426,7 @@ button {
 .tabs-body::-webkit-scrollbar { width: 0; }
 .tabbar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
   background: rgba(42, 25, 14, 0.85);
   border: 1px solid var(--line);
@@ -945,3 +945,13 @@ button {
 .debug-panel button { font-size: 10px; padding: 5px 7px; line-height: 1.25; white-space: normal; }
 .debug-panel .dbg-toggle { background: rgba(2, 44, 34, 0.92); color: #6ef3c5; text-align: center; }
 .debug-panel.collapsed button:not(.dbg-toggle) { display: none; }
+
+/* 実績 */
+.btn-buy.gold { background: linear-gradient(180deg, #ffd166, #e9a100); color: #3d2600; box-shadow: 0 3px 0 #9a6a00; animation: pulse 0.9s infinite alternate; }
+.ach-bar { height: 5px; margin-top: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.ach-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, #f4a261); border-radius: 3px; }
+.ach-prog { font-size: 10px; color: var(--muted); margin-top: 2px; font-weight: 700; }
+.ach-row.locked .up-ico { opacity: 0.45; }
+.up-row.ach-row.locked { opacity: 1; background: rgba(30, 18, 10, 0.92); }
+.up-row.ach-row.locked .up-name { color: #cbb9a8; }
+.up-row.ach-row.owned { background: rgba(58, 36, 14, 0.95); }

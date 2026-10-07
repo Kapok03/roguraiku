@@ -10,6 +10,7 @@ import { DICE, UPGRADES } from '../config/balance';
 import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
 import type { RunStats, SkillId } from './stats';
+import type { RunProgress } from './achievements';
 
 // ── World geometry ─────────────────────────────────────────────
 export const FIELD_HALF_W = 7.5;
@@ -250,6 +251,7 @@ export interface RunCheckpoint {
   gold: number;
   kills: number;
   bossKills: number;
+  maxHit?: number;
   wallHp: number;
   rerollsLeft: number;
   banishesLeft: number;
@@ -304,6 +306,8 @@ export class Game {
   gold = 0;
   kills = 0;
   bossKills = 0;
+  /** 実績: the biggest single hit of this run */
+  maxHit = 0;
   lastThrowAt = -99;
   combos = { pair: 0, triple: 0 };
   dmgBySource: Partial<Record<DamageSource, number>> = {};
@@ -362,6 +366,7 @@ export class Game {
       this.gold = r.gold;
       this.kills = r.kills;
       this.bossKills = r.bossKills;
+      this.maxHit = r.maxHit ?? 0;
       this.rerollsLeft = r.rerollsLeft;
       this.banishesLeft = r.banishesLeft;
       this.pendingLevelUps = r.pendingLevelUps;
@@ -397,6 +402,7 @@ export class Game {
       gold: this.gold,
       kills: this.kills,
       bossKills: this.bossKills,
+      maxHit: this.maxHit,
       wallHp: this.wallHp,
       rerollsLeft: this.rerollsLeft,
       banishesLeft: this.banishesLeft,
@@ -767,6 +773,7 @@ export class Game {
       if (e.barrier <= 0) this.emit({ t: 'shieldbreak', id: e.id, x: e.x, y: e.y, z: e.z });
     }
     const dealt = Math.min(e.hp, toHp) + (amount - toHp);
+    if (amount > this.maxHit) this.maxHit = amount;
     e.hp -= toHp;
     e.hitT = 0.12;
     this.dmgBySource[src] = (this.dmgBySource[src] ?? 0) + dealt;
@@ -1856,6 +1863,20 @@ export class Game {
       this.emit({ t: 'guard', time: this.stats.guardTime, left: this.stats.guards - this.guardsUsed });
     }
     return dmg;
+  }
+
+  /** 実績: what this run has done so far */
+  runProgress(): RunProgress {
+    return {
+      damage: Object.values(this.dmgBySource).reduce((a, b) => a + (b ?? 0), 0),
+      maxHit: this.maxHit,
+      kills: this.kills,
+      bosses: this.bossKills,
+      evos: Object.keys(this.owned).filter((id) => id.startsWith('evo_')).length,
+      level: this.level,
+      wave: this.wavesCleared,
+      endless: !!this.cfg.endless,
+    };
   }
 
   /** a card's max level in this run (一発勝負のダイス lets イカサマ go one higher) */

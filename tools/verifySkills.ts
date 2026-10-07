@@ -8,6 +8,9 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
+import { ACHIEVEMENTS, achDesc, achState, checkAchievements, claimAchievement } from '../src/core/achievements';
+import { newSave } from '../src/core/meta';
+import { applyRunResult } from '../src/core/progress';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
 import { DICE, UPGRADES } from '../src/config/balance';
 import { ENEMY_STATS, THREATS } from '../src/config/enemies';
@@ -1039,6 +1042,35 @@ for (const cat of [false, true]) {
   const base: any = new Game(makeRunConfig(snapshot(30), 1));
   check(`豆粒ダイス: 大きさ ×${T.sizeMul}・攻撃力 ×${T.atkMul}`, near(g.stats.size, base.stats.size * T.sizeMul!) && near(g.stats.atk, base.stats.atk * T.atkMul!), `size ${g.stats.size.toFixed(2)} atk ${g.stats.atk.toFixed(1)}`);
   check('豆粒ダイス: 研究が必要', !!DICE_TYPES.find((d) => d.id === 'd_tiny')?.unlock);
+}
+
+// ── 実績 ──
+{
+  const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
+  check('実績: id の重複なし・全部に名前と説明', ids.size === ACHIEVEMENTS.length && ACHIEVEMENTS.every((a) => a.name && achDesc(a) && !achDesc(a).includes('{')));
+  const sv: any = { ...newSave(), coins: 0 };
+  check('実績: 新しいセーブでは何も達成していない', checkAchievements(sv).length === 0);
+  // a run in progress counts toward lifetime goals
+  const run = { damage: 150_000, maxHit: 1200, kills: 30, bosses: 1, evos: 1, level: 21, wave: 11, endless: false };
+  const fresh = checkAchievements(sv, run).map((a) => a.id);
+  const want = ['dmg1', 'hit1', 'boss1', 'lv20', 'evo1', 'wave10'];
+  check('実績: ゲーム中の数字でも達成する（ダメージ・一撃・ボス・レベル・進化・ウェーブ）', want.every((id) => fresh.includes(id)) && !fresh.includes('dmg2') && !fresh.includes('wave20'), fresh.join());
+  check('実績: 一度達成したらもう一度は出ない', checkAchievements(sv, run).length === 0);
+  const r = ACHIEVEMENTS.find((a) => a.id === 'dmg1')!.reward;
+  check(`実績: 「受け取る」で報酬 ${r} コイン（2回目は無し）`, claimAchievement(sv, 'dmg1') === r && sv.coins === r && claimAchievement(sv, 'dmg1') === 0 && achState(sv, 'dmg1') === 2);
+  check('実績: 未達成のものは受け取れない', claimAchievement(sv, 'dmg3') === 0);
+  // clear: by threat
+  sv.maxThreatCleared = 3;
+  const cl = checkAchievements(sv).map((a) => a.id);
+  check('実績: 危険度3クリアで 通常・1・3 のクリア実績', ['clear0', 'clear1', 'clear3'].every((id) => cl.includes(id)) && !cl.includes('clear5'), cl.join());
+  // lifetime totals from a finished run
+  const g: any = new Game(makeRunConfig(snapshot(10), 1));
+  const e = dummy(g, 'grunt', 0, -20, 50);
+  g.damage(e, 5000, 'impact');
+  const sv2 = snapshot(10);
+  sv2.lifetime = undefined;
+  applyRunResult(sv2, g, 10);
+  check('実績: ゲーム終了で累計ダメージ（倒しすぎた分は数えない）・最大の一撃（表示された数字）が記録される', near(sv2.lifetime!.damage, 50) && sv2.lifetime!.maxHit >= 5000, JSON.stringify(sv2.lifetime));
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

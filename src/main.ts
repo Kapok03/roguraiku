@@ -1,3 +1,4 @@
+import { checkAchievements, claimAchievement, type RunProgress } from './core/achievements';
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
@@ -101,7 +102,17 @@ class App {
     return themeIndex(endlessActive(this.save) ? ENDLESS_THREAT : Math.min(this.save.selectedThreat, maxSelectableThreat(this.save)));
   }
 
+  /** 実績: mark newly reached ones and say so */
+  private noteAchievements(run?: RunProgress) {
+    const fresh = checkAchievements(this.save, run);
+    if (!fresh.length) return;
+    this.persist();
+    audio.play('chest');
+    this.toast(`実績達成：「${fresh[0].name}」${fresh.length > 1 ? ` ほか${fresh.length - 1}件` : ''}`);
+  }
+
   showHub() {
+    this.noteAchievements();
     this.mode = 'hub';
     this.world.menuMode = true;
     this.world.setTheme(this.hubTheme());
@@ -135,6 +146,7 @@ class App {
   private spawnCount = 5;
 
   private refreshHub() {
+    this.noteAchievements();
     this.world.setTheme(this.hubTheme());
     const body = this.screens.querySelector('.tabs-body');
     const top = body?.scrollTop ?? 0;
@@ -145,7 +157,7 @@ class App {
 
   private onClick(e: Event) {
     const el = (e.target as HTMLElement).closest(
-      '[data-act],[data-tab],[data-buy],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
+      '[data-act],[data-tab],[data-buy],[data-claim],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
     ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
@@ -176,6 +188,16 @@ class App {
         this.persist();
         this.refreshMeta();
       } else audio.play('error');
+      return;
+    }
+    if (d.claim) {
+      const got = claimAchievement(this.save, d.claim);
+      if (got > 0 || this.save.achievements?.[d.claim] === 2) {
+        audio.play('coin');
+        if (got > 0) this.toast(`実績の報酬 +${fmt(got)} コイン`);
+        this.persist();
+        this.refreshHub();
+      }
       return;
     }
     if (d.research) {
@@ -1034,6 +1056,7 @@ class App {
     this.save.run = null;
     const rew = applyRunResult(this.save, g, this.runTime);
     this.persist();
+    this.noteAchievements();
     this.mode = 'result';
     this.hud.show(false);
     audio.play(rew.cleared ? 'victory' : 'defeat');
@@ -1192,6 +1215,7 @@ class App {
         this.save.pending = { gold: g.gold, wave: g.wave - 1, kills: g.kills };
         this.save.run = { threat: g.threat, endless: !!g.cfg.endless, dice: this.runDice, runTime: this.runTime, cp: g.checkpoint() };
         this.persist();
+        this.noteAchievements(g.runProgress());
         break;
       }
       case 'waveclear':

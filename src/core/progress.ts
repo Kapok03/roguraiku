@@ -1,3 +1,4 @@
+import { creditRun } from './achievements';
 import { CARDS } from './cards';
 import { FINAL_WAVE, MAX_THREAT } from './enemies';
 import type { Game, RunConfig } from './game';
@@ -88,6 +89,7 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
   save.runs++;
   save.totalKills += g.kills;
   save.playTime += playSeconds;
+  creditRun(save, g.runProgress());
   return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat };
 }
 
