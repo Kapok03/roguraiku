@@ -878,6 +878,15 @@ for (const cat of [false, true]) {
   const d0 = die(g5, 0);
   g5.dice.push(d0);
   g5.settle(d0);
+  const minis = g4.dice.filter((d: any) => d.mini === 1);
+  check('一発勝負のダイス: 分裂した小ダイスは必ず50', minis.length > 0 && minis.every((d: any) => d.value === 50), minis.map((d: any) => d.value).join());
+  const g7 = mk();
+  g7.debugCard('split', 5);
+  const d7 = die(g7, 0);
+  g7.dice.push(d7);
+  g7.settle(d7);
+  const m7 = g7.dice.filter((d: any) => d.mini === 1);
+  check('一発勝負のダイス + 分裂スキル: 0のダイスから出た小ダイスも必ず50', m7.length === SK.splitCount(5) && m7.every((d: any) => d.value === 50), m7.map((d: any) => d.value).join());
   check(`50: 止まると分裂（Lv${BL}: 小ダイス${SK.splitCount(BL)}個）/ 0では分裂しない`, minis50 === SK.splitCount(BL) && g5.dice.filter((d: any) => d.mini === 1).length === 0, `${minis50}`);
   // 持っているスキルの方が高ければそちら
   const g6 = mk();

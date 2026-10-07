@@ -1105,7 +1105,8 @@ export class Game {
         const tx = d.x + dirX * 1.5;
         const tz = d.z + dirZ * 1.5;
         const [cx, cz] = this.clampTarget(tx, tz);
-        const face = this.rollFace();
+        // 一発勝負のダイス: small dice always come out as the top face (50)
+        const face = s.jackpotBonusLv > 0 ? 6 : this.rollFace();
         this.dice.push({
           id: this.nextId++, volley: d.volley, phase: 'flight', x: d.x, y: 0.3, z: d.z, sx: d.x, sy: 0.3, sz: d.z, tx: cx, tz: cz,
           t: 0, dur: 0.3, arc: 1.2, dirX, dirZ, v: 0, face, value: this.faceValue(face), mul: 1, combo: 0,
