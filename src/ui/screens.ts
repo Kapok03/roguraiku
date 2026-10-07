@@ -233,6 +233,12 @@ function achievementsTab(save: SaveData): string {
   return `
     <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('trophy', 14)} ${fillText(T.header, { n: `<b style="color:var(--text)">${done}`, total: `${counted.length}</b>` })}</div>
     <div class="badge-wall">${badges}</div>
+    ${(() => {
+      const wait = ACHIEVEMENTS.filter((a) => achState(save, a.id) === 1);
+      if (!wait.length) return '';
+      const coins = wait.reduce((s, a) => s + a.reward, 0);
+      return `<button class="btn-main gold claim-all" data-act="claim-all">${icon('coin', 18)}${fillText(T.claimAll, { n: wait.length, coins: fmt(coins) })}</button>`;
+    })()}
     ${detail}
     ${groups}`;
 }

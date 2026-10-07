@@ -167,6 +167,18 @@ export function claimAchievement(save: SaveData, id: string): number {
   return a.reward;
 }
 
+/** take every waiting reward at once; returns [how many, total coins] */
+export function claimAllAchievements(save: SaveData): [number, number] {
+  let n = 0;
+  let coins = 0;
+  for (const a of ACHIEVEMENTS) {
+    if (achState(save, a.id) !== 1) continue;
+    coins += claimAchievement(save, a.id);
+    n++;
+  }
+  return [n, coins];
+}
+
 export function unclaimedCount(save: SaveData): number {
   return ACHIEVEMENTS.filter((a) => achState(save, a.id) === 1).length;
 }

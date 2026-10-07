@@ -1000,3 +1000,4 @@ button {
 .set-sub { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
 .ach-row.flash { animation: ach-flash 1.2s ease-out; }
 @keyframes ach-flash { 0%, 40% { box-shadow: 0 0 0 3px #ffd166, 0 0 18px #ffd166; } 100% { box-shadow: none; } }
+.btn-main.claim-all { width: 100%; margin: 0 0 8px; font-size: 14px; }

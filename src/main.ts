@@ -1,4 +1,4 @@
-import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, forceAchievement, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
+import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
 import { fillText } from './config/cards';
 import './style.css';
 import { audio } from './audio';
@@ -318,6 +318,17 @@ class App {
       return;
     }
     switch (d.act) {
+      case 'claim-all': {
+        const [n, coins] = claimAllAchievements(this.save);
+        if (n > 0) {
+          audio.play('coin');
+          uiFilter.badge = '';
+          this.toast(fillText(ACHIEVEMENT_TEXT.toastClaimAll, { n, coins: fmt(coins) }));
+          this.persist();
+          this.refreshHub();
+        }
+        break;
+      }
       case 'start':
         // a locked dice on show: no run (the button is disabled too)
         if (uiFilter.dice && !isDiceUnlocked(this.save, uiFilter.dice)) {
