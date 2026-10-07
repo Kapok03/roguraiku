@@ -248,5 +248,5 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   // コードで手に入る隠しバッジ（設定の「総プレイ時間」を5回タップ → コード入力。code に入力する文字）
   { id: 'supporter', type: 'code', target: 1, name: 'サポーター', desc: '支援者限定', reward: 0, icon: 'heart', hidden: true, code: 'thxspt', rainbow: true },
   { id: 'earlyaccess', type: 'code', target: 1, name: 'アーリーアクセス', desc: '早期アクセス限定', reward: 0, icon: 'star', hidden: true, code: 'thxea', rainbow: true },
-  { id: 'sfjk', type: 'code', target: 1, name: 'sfjk', desc: 'sfjk', reward: 0, icon: 'star', text: 'sfjk', color: '#a8e6b8', hidden: true, code: 'codesfjk', rainbow: true },
+  { id: 'sfjk', type: 'code', target: 1, name: 'sfjk', desc: 'sfjk', reward: 0, icon: 'star', text: 'sfjk', color: '#8afc6c', hidden: true, code: 'codesfjk', rainbow: true },
 ];
