@@ -8,7 +8,7 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
-import { ACHIEVEMENTS, achDesc, achHiddenFor, achState, countedAchievements, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, forceAchievement, resetAchievement } from '../src/core/achievements';
+import { ACHIEVEMENTS, achDesc, achHiddenFor, achState, countedAchievements, fmtMinutes, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave } from '../src/core/meta';
 import { applyRunResult } from '../src/core/progress';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
@@ -1061,12 +1061,16 @@ for (const cat of [false, true]) {
   check(`実績の数: ${ACHIEVEMENTS.length}個（種類は${new Set(ACHIEVEMENTS.map((a) => a.type)).size}）`, ACHIEVEMENTS.length >= 100);
   // codes
   const cs: any = { ...newSave() };
-  const r1 = redeemCode(cs, 'THXSPT');
+  check('コード: 大文字・小文字を区別する（THXSPT は無効）', redeemCode(cs, 'THXSPT') === null && redeemCode(cs, 'Thxspt') === null && achState(cs, 'supporter') === 0);
+  const r1 = redeemCode(cs, 'thxspt');
   const r2 = redeemCode(cs, 'thxspt');
   const r3 = redeemCode(cs, 'thxea');
   check('コード「thxspt」: サポーターバッジ（説明「支援者限定」）、2回目は「もう持っている」', r1?.fresh === true && r1.a.id === 'supporter' && r1.a.desc === '支援者限定' && r2?.fresh === false && achState(cs, 'supporter') === 2);
   check('コード「thxea」: アーリーアクセスバッジ（説明「早期アクセス限定」）', r3?.fresh === true && r3.a.desc === '早期アクセス限定');
   check('コードのバッジ: 合計数に入らず、取るとバッジ一覧に出る', !countedAchievements().some((a) => a.type === 'code') && visibleAchievements(cs).some((a) => a.id === 'supporter') && !visibleAchievements(sv).some((a) => a.type === 'code'));
+  check('コードのバッジは虹色の枠 / 開発者の鍵は普通の枠', ACHIEVEMENTS.filter((a) => a.type === 'code').every((a) => a.rainbow) && !dev.rainbow);
+  const t600 = ACHIEVEMENTS.find((a) => a.id === 'time600')!;
+  check('プレイ時間の実績: 「K」ではなく時間で表示（600分 → 10時間、30分 → 30分、90分 → 1時間30分）', achDesc(t600) === '合計10時間遊ぶ' && fmtMinutes(30) === '30分' && fmtMinutes(90) === '1時間30分' && ACHIEVEMENTS.filter((a) => a.type === 'playtime').every((a) => !/K/.test(achDesc(a))), achDesc(t600));
   check('コードのバッジ: 普通には達成しない / 違うコードは無効', !checkAchievements({ ...newSave(), debug: true } as any).some((a) => a.type === 'code') && redeemCode(cs, 'nope') === null);
   check('報酬0の実績は受け取り済みになる（赤い点が残らない）', achState(devSave, 'dev') === 2 && unclaimedCount({ ...newSave(), achievements: { dev: 2 } } as any) === 0);
   // a run in progress counts toward lifetime goals

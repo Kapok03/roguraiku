@@ -631,7 +631,8 @@ class App {
 
   private submitCode() {
     const input = document.getElementById('code-input') as HTMLInputElement | null;
-    const code = (input?.value ?? '').trim().toLowerCase();
+    // codes are case-sensitive
+    const code = (input?.value ?? '').trim();
     const badge = code === 'kapok' || code === 'kapokm' ? null : redeemCode(this.save, code);
     if (code === 'kapokm') {
       // gold-only debug: nothing else changes

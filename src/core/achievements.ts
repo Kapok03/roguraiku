@@ -94,8 +94,9 @@ export function countedAchievements(): AchievementCfg[] {
 
 /** コード入力: the badge for this code, and whether it was new */
 export function redeemCode(save: SaveData, code: string): { a: AchievementCfg; fresh: boolean } | null {
-  const c = code.trim().toLowerCase();
-  const a = ACHIEVEMENTS.find((x) => x.type === 'code' && x.code && x.code.toLowerCase() === c);
+  // exact match: upper / lower case count
+  const c = code.trim();
+  const a = ACHIEVEMENTS.find((x) => x.type === 'code' && x.code === c);
   if (!a) return null;
   if (achState(save, a.id)) return { a, fresh: false };
   save.achievements ??= {};
@@ -110,7 +111,15 @@ export function achHiddenFor(save: SaveData, a: AchievementCfg): boolean {
 
 /** description with its numbers filled in */
 export function achDesc(a: AchievementCfg): string {
-  return fillText(a.desc, { n: fmt(a.target), stage: a.type === 'clear' ? themeOf(a.target).name : '' });
+  return fillText(a.desc, { n: fmt(a.target), stage: a.type === 'clear' ? themeOf(a.target).name : '', time: fmtMinutes(a.target) });
+}
+
+/** minutes as 「30分」「1時間」「1時間30分」「100時間」 */
+export function fmtMinutes(min: number): string {
+  const m = Math.floor(min);
+  if (m < 60) return `${m}分`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h}時間${m % 60}分` : `${h}時間`;
 }
 
 /** mark newly reached achievements; returns them (for a toast) */

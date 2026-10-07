@@ -8,12 +8,14 @@
  *   type   : 何を数えるか（下の ACHIEVEMENT_TYPES のどれか）
  *   target : 達成に必要な数
  *   name   : 実績の名前
- *   desc   : 説明文。{n} に target（1.2K / 3.4M のように短く）、{stage} にステージ名（type が clear の時）が入る
+ *   desc   : 説明文。{n} に target（1.2K / 3.4M のように短く）、{stage} にステージ名（type が clear の時）、
+ *            {time} に時間（type が playtime の時。target の分を「30分」「10時間」のように）が入る
  *   reward : 達成して「受け取る」を押した時にもらえるコイン（0 なら無し）
  *   icon   : バッジの絵（sword, crown, skull, trophy, star, coin, dice, flame, bolt, heart, book, timer, wrench など
  *            src/ui/icons.ts にある名前）。バッジの色は type ごと（ACHIEVEMENT_TYPES の color）
  *   hidden : true にすると隠し実績（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
- *   code   : type が code の時、コード入力欄にこの文字を入れると手に入る
+ *   code   : type が code の時、コード入力欄にこの文字を入れると手に入る（大文字・小文字も区別する）
+ *   rainbow: true にするとバッジの枠が虹色になる
  *
  * 数字の区切りに _ を使えます（1_000_000 = 100万）。
  */
@@ -32,7 +34,7 @@ export type AchievementType =
   | 'runs' // 遊んだ回数
   | 'research' // 研究した数
   | 'upgrades' // 永久強化の合計レベル
-  | 'playtime' // 総プレイ時間（分）
+  | 'playtime' // 総プレイ時間（target は分。説明文の {time} は「30分」「10時間」のように表示）
   | 'debug' // 開発者モードをONにした（target は 1）
   | 'code'; // コード入力で手に入る（code に入力する文字を書く）
 
@@ -65,8 +67,10 @@ export interface AchievementCfg {
   reward: number;
   icon: string;
   hidden?: boolean;
-  /** type が code の時：コード入力欄に入れる文字（大文字・小文字は区別しない） */
+  /** type が code の時：コード入力欄に入れる文字（大文字・小文字も区別する） */
   code?: string;
+  /** バッジの枠を虹色にする */
+  rainbow?: boolean;
 }
 
 /** 実績タブ・バッジの画面の文字（{n} {total} {name} {coins} の部分には数字や名前が入る） */
@@ -219,17 +223,17 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'up750', type: 'upgrades', target: 750, name: '無双', desc: '永久強化を合計Lv{n}にする', reward: 300_000, icon: 'fist' },
   { id: 'up1000', type: 'upgrades', target: 1000, name: '完全体', desc: '永久強化を合計Lv{n}にする', reward: 1_000_000, icon: 'fist' },
   // プレイ時間
-  { id: 'time10', type: 'playtime', target: 10, name: 'ちょっと一息', desc: '合計{n}分遊ぶ', reward: 50, icon: 'timer' },
-  { id: 'time30', type: 'playtime', target: 30, name: 'ハマってきた', desc: '合計{n}分遊ぶ', reward: 200, icon: 'timer' },
-  { id: 'time60', type: 'playtime', target: 60, name: 'ひと休み', desc: '合計{n}分遊ぶ', reward: 500, icon: 'timer' },
-  { id: 'time180', type: 'playtime', target: 180, name: '時間泥棒', desc: '合計{n}分遊ぶ', reward: 2000, icon: 'timer' },
-  { id: 'time600', type: 'playtime', target: 600, name: '盤上の住人', desc: '合計{n}分遊ぶ', reward: 10_000, icon: 'timer' },
-  { id: 'time1200', type: 'playtime', target: 1200, name: 'ダイスと共に', desc: '合計{n}分遊ぶ', reward: 30_000, icon: 'timer' },
-  { id: 'time3000', type: 'playtime', target: 3000, name: '人生の一部', desc: '合計{n}分遊ぶ', reward: 100_000, icon: 'timer' },
-  { id: 'time6000', type: 'playtime', target: 6000, name: '永住権', desc: '合計{n}分遊ぶ', reward: 300_000, icon: 'timer' },
+  { id: 'time10', type: 'playtime', target: 10, name: 'ちょっと一息', desc: '合計{time}遊ぶ', reward: 50, icon: 'timer' },
+  { id: 'time30', type: 'playtime', target: 30, name: 'ハマってきた', desc: '合計{time}遊ぶ', reward: 200, icon: 'timer' },
+  { id: 'time60', type: 'playtime', target: 60, name: 'ひと休み', desc: '合計{time}遊ぶ', reward: 500, icon: 'timer' },
+  { id: 'time180', type: 'playtime', target: 180, name: '時間泥棒', desc: '合計{time}遊ぶ', reward: 2000, icon: 'timer' },
+  { id: 'time600', type: 'playtime', target: 600, name: '盤上の住人', desc: '合計{time}遊ぶ', reward: 10_000, icon: 'timer' },
+  { id: 'time1200', type: 'playtime', target: 1200, name: 'ダイスと共に', desc: '合計{time}遊ぶ', reward: 30_000, icon: 'timer' },
+  { id: 'time3000', type: 'playtime', target: 3000, name: '人生の一部', desc: '合計{time}遊ぶ', reward: 100_000, icon: 'timer' },
+  { id: 'time6000', type: 'playtime', target: 6000, name: '永住権', desc: '合計{time}遊ぶ', reward: 300_000, icon: 'timer' },
   // 隠し（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
   { id: 'dev', type: 'debug', target: 1, name: '開発者の鍵', desc: '開発者モードを有効にする', reward: 0, icon: 'wrench', hidden: true },
   // コードで手に入る隠しバッジ（設定の「総プレイ時間」を5回タップ → コード入力。code に入力する文字）
-  { id: 'supporter', type: 'code', target: 1, name: 'サポーター', desc: '支援者限定', reward: 0, icon: 'heart', hidden: true, code: 'thxspt' },
-  { id: 'earlyaccess', type: 'code', target: 1, name: 'アーリーアクセス', desc: '早期アクセス限定', reward: 0, icon: 'star', hidden: true, code: 'thxea' },
+  { id: 'supporter', type: 'code', target: 1, name: 'サポーター', desc: '支援者限定', reward: 0, icon: 'heart', hidden: true, code: 'thxspt', rainbow: true },
+  { id: 'earlyaccess', type: 'code', target: 1, name: 'アーリーアクセス', desc: '早期アクセス限定', reward: 0, icon: 'star', hidden: true, code: 'thxea', rainbow: true },
 ];
