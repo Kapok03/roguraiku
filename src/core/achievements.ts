@@ -80,6 +80,11 @@ export function achDone(save: SaveData, a: AchievementCfg, run?: RunProgress): b
   return achValue(save, a.type, run) >= a.target;
 }
 
+/** achievements the player can see: hidden ones only once reached */
+export function visibleAchievements(save: SaveData): AchievementCfg[] {
+  return ACHIEVEMENTS.filter((a) => !a.hidden || achState(save, a.id) > 0);
+}
+
 /** a hidden achievement shows nothing about itself until it is reached */
 export function achHiddenFor(save: SaveData, a: AchievementCfg): boolean {
   return !!a.hidden && !achState(save, a.id);
@@ -95,9 +100,11 @@ export function checkAchievements(save: SaveData, run?: RunProgress): Achievemen
   save.achievements ??= {};
   const fresh: AchievementCfg[] = [];
   for (const a of ACHIEVEMENTS) {
+    if (achState(save, a.id) === 1 && a.reward <= 0) save.achievements[a.id] = 2; // nothing to take
     if (achState(save, a.id)) continue;
     if (achDone(save, a, run)) {
-      save.achievements[a.id] = 1;
+      // nothing to take → straight to "taken" (no claim button / red dot)
+      save.achievements[a.id] = a.reward > 0 ? 1 : 2;
       fresh.push(a);
     }
   }
