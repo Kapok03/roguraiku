@@ -562,6 +562,13 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   a.damage(e, 100, 'impact');
   const h2 = a.drainEvents().filter((x: GameEvent) => x.t === 'hit').map((x: any) => x.dmg);
   check('魔力増幅 Lv3: スキルの効果 +15%、ダイスの直接ダメージは変わらない', near(h2[0], 115) && near(h2[1], 100), h2.join(' / '));
+  for (const src of ['gravity', 'typhoon'] as const) {
+    const am = setup({ amplify: 3 });
+    const e3 = dummy(am, 'grunt', 0, -15);
+    am.damage(e3, 100, src);
+    const h3 = (am.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
+    check(`魔力増幅 Lv3: ${src === 'gravity' ? '重力・ブラックホール' : '台風・大嵐'}のダメージも +${STATS.amplify.dmgPct * 3}%`, near(h3, 100 * (1 + STATS.amplify.dmgPct * 3 / 100)), `${h3}`);
+  }
   check('魔力増幅: スキルを持っていないと出ない', !setup().eligible(CARD_MAP.amplify) && a.eligible(CARD_MAP.amplify));
 }
 
