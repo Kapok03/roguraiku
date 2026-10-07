@@ -18,7 +18,7 @@
  *     split: 倒すと分裂（n: 数、hpFrac: 分裂体のHP割合）
  *   ボス（ai）：summon 呼び出す数 / every 呼び出し間隔(秒) / shootEvery 弾の間隔 / landAt 着地するHP割合 / enrageAt 激昂するHP割合
  *
- * ■ THREATS … 危険度ごとの強さ（0〜10）
+ * ■ THREATS … 危険度ごとの強さ（0〜20。11〜20 は 1〜10 のステージの強化版「・極」）
  * ■ WAVE … ウェーブが進むごとの強さの伸び
  * ■ ELITE … 精鋭（金色のオーラの強敵）
  */
@@ -128,6 +128,16 @@ export const THREATS: { hp: number; hpPerWave: number; dmgPerWave: number; gold:
   { hp: 26.68, hpPerWave: 5.28, dmgPerWave: 7.92, gold: 6.36, shield: 25, stageHp: 1.3 }, // 8 機械の盤
   { hp: 27.456, hpPerWave: 5.92, dmgPerWave: 8.88, gold: 7.39, shield: 28, stageHp: 1.45 }, // 9 毒沼の盤
   { hp: 34.44, hpPerWave: 6.56, dmgPerWave: 9.84, gold: 8.5, shield: 31, stageHp: 1.25 }, // 10 混沌の盤
+  { hp: 44.8, hpPerWave: 7.2, dmgPerWave: 10.8, gold: 9.95, shield: 34, stageHp: 1 }, // 11 砂漠の盤・極
+  { hp: 58.2, hpPerWave: 7.84, dmgPerWave: 11.76, gold: 11.64, shield: 37, stageHp: 1 }, // 12 氷雪の盤・極
+  { hp: 75.7, hpPerWave: 8.48, dmgPerWave: 12.72, gold: 13.61, shield: 40, stageHp: 1 }, // 13 火山の盤・極
+  { hp: 98.4, hpPerWave: 9.12, dmgPerWave: 13.68, gold: 15.93, shield: 43, stageHp: 1 }, // 14 墓地の盤・極
+  { hp: 127.9, hpPerWave: 9.76, dmgPerWave: 14.64, gold: 18.64, shield: 46, stageHp: 1.3 }, // 15 魔界の盤・極
+  { hp: 166.2, hpPerWave: 10.4, dmgPerWave: 15.6, gold: 21.8, shield: 49, stageHp: 1.2 }, // 16 天空の盤・極
+  { hp: 216.1, hpPerWave: 11.04, dmgPerWave: 16.56, gold: 25.51, shield: 52, stageHp: 1.4 }, // 17 深海の盤・極
+  { hp: 280.9, hpPerWave: 11.68, dmgPerWave: 17.52, gold: 29.85, shield: 55, stageHp: 1.3 }, // 18 機械の盤・極
+  { hp: 365.2, hpPerWave: 12.32, dmgPerWave: 18.48, gold: 34.92, shield: 58, stageHp: 1.45 }, // 19 毒沼の盤・極
+  { hp: 474.8, hpPerWave: 12.96, dmgPerWave: 19.44, gold: 40.86, shield: 61, stageHp: 1.25 }, // 20 混沌の盤・極
 ];
 
 /** ウェーブが進むごとの強さ（危険度に関係なく全員にかかる） */

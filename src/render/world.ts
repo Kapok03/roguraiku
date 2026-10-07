@@ -6,7 +6,13 @@ import {
 import { buildCommander, buildEnemy, sharedGeo, type EnemyModel } from './models';
 import { buildStageProps } from './props';
 import { SK } from '../core/cards';
-import { EVOS, STATS } from '../config/cards';
+import { EVOS, SKILLS, STATS } from '../config/cards';
+
+/** 兵士ダイス: colour of the magic bolt per skill */
+const MAGIC_COLOR: Record<string, number> = {
+  lightning: 0xbde0fe, explosion: 0xff7b00, frost: 0x90e0ef, fire: 0xff4800, poison: 0x9ef01a, curse: 0x9d4edd,
+  gravity: 0x5a189a, meteor: 0xffb703, typhoon: 0xcaf0f8, chain: 0xff5400, bounce: 0xffd166, split: 0xff70a6, soldier: 0x7dd3fc,
+};
 import { THEMES } from '../core/themes';
 import { visualScale } from '../core/enemies';
 import { FloatingText, HpBars, Particles, Transients } from './fx';
@@ -650,16 +656,22 @@ export class World {
       sseen.add(so.id);
       let o = this.soldierViews.get(so.id);
       if (!o) {
-        o = this.createSoldier();
+        o = this.createSoldier(!!so.witch);
         o.position.set(so.x, 0, so.z);
         this.soldierViews.set(so.id, o);
-        this.particles.spawn(so.x, 0.6, so.z, 0xfff3b0, 8, 2, 0.15, 0.4, 3, 2);
+        this.particles.spawn(so.x, 0.6, so.z, so.witch ? 0xc77dff : 0x7dd3fc, 8, 2, 0.15, 0.4, 3, 2);
       }
       const left = so.dur - so.t;
       const s = Math.min(1, so.t * 6) * (left < 0.4 ? left / 0.4 : 1);
       o.scale.setScalar(0.9 * s);
       const arm = o.userData.arm as THREE.Object3D;
       arm.rotation.x = Math.max(0, so.atkT) > 0.5 ? -1.2 : Math.sin(this.time * 4 + so.id) * 0.15;
+      // 魔女: a green poison mist drifting around her
+      if (so.witch && Math.random() < (this.quality === 'high' ? 0.6 : 0.25)) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.random() * SKILLS.soldier.witchRange;
+        this.particles.spawn(so.x + Math.cos(a) * rr, 0.25, so.z + Math.sin(a) * rr, Math.random() < 0.5 ? 0x9ef01a : 0x7b2cbf, 1, 0.5, 0.2, 0.7, -1, 1);
+      }
     }
     for (const [id, o] of this.soldierViews) {
       if (!sseen.has(id)) {
@@ -990,11 +1002,11 @@ export class World {
     }
   }
 
-/** 兵士ダイス: a little gold pawn with a sword */
-  private createSoldier(): THREE.Object3D {
+/** 兵士ダイス: a little blue pawn with a magic staff (魔女: purple robe and a pointed hat) */
+  private createSoldier(witch = false): THREE.Object3D {
     const g = new THREE.Group();
-    const gold = new THREE.MeshLambertMaterial({ color: 0xffd166, flatShading: true });
-    const white = new THREE.MeshLambertMaterial({ color: 0xf8f9fa, flatShading: true });
+    const gold = new THREE.MeshLambertMaterial({ color: witch ? 0x3c096c : 0x1d4ed8, flatShading: true });
+    const white = new THREE.MeshLambertMaterial({ color: witch ? 0x7b2cbf : 0x60a5fa, flatShading: true });
     const part = (geo: THREE.BufferGeometry, m: THREE.Material, p: [number, number, number], sc: [number, number, number], parent: THREE.Object3D = g) => {
       const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(...p);
@@ -1010,7 +1022,10 @@ export class World {
     const arm = new THREE.Group();
     arm.position.set(0.28, 0.75, 0);
     g.add(arm);
-    part(sharedGeo.box, new THREE.MeshLambertMaterial({ color: 0xdee2e6 }), [0, 0.35, 0.1], [0.07, 0.7, 0.07], arm);
+    part(sharedGeo.box, new THREE.MeshLambertMaterial({ color: 0x8d6e63 }), [0, 0.35, 0.1], [0.07, 0.7, 0.07], arm);
+    // staff tip: a glowing orb
+    part(sharedGeo.sphereSmooth, new THREE.MeshBasicMaterial({ color: witch ? 0x9ef01a : 0x7dd3fc }), [0, 0.75, 0.1], [0.16, 0.16, 0.16], arm);
+    if (witch) part(sharedGeo.cone, gold, [0, 1.75, 0], [0.5, 0.7, 0.5]);
     g.userData.arm = arm;
     this.scene.add(g);
     return g;
@@ -1115,8 +1130,19 @@ export class World {
         this.texts.add('会心!', e.x, e.y + 2.8, e.z, 'direct', 0.6, 1.6, 0.8);
         break;
       case 'soldierhit':
-        this.particles.spawn(e.tx, 0.9, e.tz, 0xfff3b0, 5, 3, 0.12, 0.25, 4, 2);
+        this.particles.spawn(e.tx, 0.9, e.tz, 0x7dd3fc, 5, 3, 0.12, 0.25, 4, 2);
         break;
+      case 'soldiermagic': {
+        // a trail of sparks from the staff to the target, coloured by the skill it carries
+        const col = MAGIC_COLOR[e.skill] ?? 0x7dd3fc;
+        const n = 8;
+        for (let i = 0; i <= n; i++) {
+          const k = i / n;
+          this.particles.spawn(e.x + (e.tx - e.x) * k, 1.2 + Math.sin(k * Math.PI) * 0.8, e.z + (e.tz - e.z) * k, col, 1, 0.3, 0.14, 0.25, 0, 0);
+        }
+        this.particles.spawn(e.tx, 0.9, e.tz, col, 6, 3, 0.16, 0.3, 4, 2);
+        break;
+      }
       case 'shock':
         if (e.mini) {
           // 無限分裂 pops: kept cheap (many per throw)

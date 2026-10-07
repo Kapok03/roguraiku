@@ -71,12 +71,19 @@ export const THEMES: StageTheme[] = [
   },
 ];
 
+/** stages of 危険度1〜10; 危険度11〜20 play them again as the stronger 「・極」 versions */
+const BASE_STAGES = THEMES.length - 1;
+
 export function themeIndex(threat: number): number {
-  return Math.max(0, Math.min(THEMES.length - 1, threat));
+  const t = Math.max(0, Math.round(threat));
+  return t <= BASE_STAGES ? t : ((t - 1) % BASE_STAGES) + 1;
 }
 
+/** 「・極」 names for the replayed stages */
+const HARD_THEMES: StageTheme[] = THEMES.map((t) => ({ ...t, name: `${t.name}・極` }));
+
 export function themeOf(threat: number): StageTheme {
-  return THEMES[themeIndex(threat)];
+  return threat > BASE_STAGES ? HARD_THEMES[themeIndex(threat)] : THEMES[themeIndex(threat)];
 }
 
 /** enemies introduced by a stage (for menus / codex) */

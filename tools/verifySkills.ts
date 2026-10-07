@@ -10,7 +10,9 @@ import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
 import { DICE, UPGRADES } from '../src/config/balance';
-import { ENEMY_STATS } from '../src/config/enemies';
+import { ENEMY_STATS, THREATS } from '../src/config/enemies';
+import { MAX_THREAT } from '../src/core/enemies';
+import { THEMES, themeIndex, themeOf } from '../src/core/themes';
 
 let fails = 0;
 function check(label: string, ok: boolean, info = '') {
@@ -583,13 +585,8 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('一発勝負のダイス: 出目は 0 と 50 だけ', [...seen].sort((x, y) => x - y).join() === '0,50', [...seen].join());
   const base: any = new Game(makeRunConfig(snapshot(30), 1));
   check('一発勝負のダイス: 大きさ ×1.5・攻撃力 ×2', near(g.stats.size, base.stats.size * 1.5) && near(g.stats.atk, base.stats.atk * 2), `size ${g.stats.size}/${base.stats.size} atk ${g.stats.atk}/${base.stats.atk}`);
-  check('イカサマ: 通常は Lv3 まで / 一発勝負のダイスなら Lv4 まで', base.maxLvOf(CARD_MAP.loaded) === 3 && g.maxLvOf(CARD_MAP.loaded) === 4);
-  base.debugCard('loaded', 9);
   g.debugCard('loaded', 9);
-  check('イカサマ: 一発勝負以外では Lv4 にならない / 一発勝負なら Lv4', base.owned.loaded === 3 && g.owned.loaded === 4 && !g.eligible(CARD_MAP.loaded), `${base.owned.loaded} / ${g.owned.loaded}`);
-  const seen4 = new Set<number>();
-  for (let i = 0; i < 400; i++) seen4.add(g.rollFace());
-  check('イカサマ Lv4 + 一発勝負: 出る面は 5〜6（= 0 か 50）だけ', [...seen4].every((f) => f >= 5) && [...seen4].map((f) => g.faceValue(f)).every((v) => v === 0 || v === 50), [...seen4].join());
+  check('イカサマ: 一発勝負のダイスでも最大 Lv3', g.maxLvOf(CARD_MAP.loaded) === 3 && g.owned.loaded === 3 && !g.eligible(CARD_MAP.loaded), `${g.owned.loaded}`);
   const offerRate = (sv2: any) => {
     const gg: any = new Game(makeRunConfig(sv2, 7));
     let hit = 0;
@@ -704,6 +701,7 @@ for (const army of [false, true]) {
   const g = setup(army ? { soldier: 5, closeguard: 1, evo_army: 1 } : { soldier: 2 });
   const e = dummy(g, 'grunt', 1, -20);
   settleAt(g, 0, -20);
+  for (const so of g.soldiers) so.witch = false;
   const n = g.soldiers.length;
   run(g, 2);
   const lv = army ? 5 : 2;
@@ -711,6 +709,61 @@ for (const army of [false, true]) {
   run(g, SK.soldierTime(lv) * (army ? EVOS.army.timeMul : 1));
   check('  時間が来ると消える', g.soldiers.length === 0);
 }
+// ── 兵士の魔法 / 魔女の兵士 ──
+{
+  // the bolt reaches further than before and hits flyers too
+  const g = setup({ soldier: 3 });
+  const bat = dummy(g, 'bat', 0, -20 - SKILLS.soldier.range + 0.5);
+  g.soldiers.push({ id: 1, x: 0, z: -20, t: 0, dur: 5, atkT: 0, dmg: 10 });
+  run(g, 0.1);
+  check(`兵士: ${SKILLS.soldier.range}m先の飛行の敵にも魔法が届く`, bat.hp < 1e9);
+  // the bolt carries a random owned skill's effect
+  const seen = new Set<string>();
+  const gm = setup({ soldier: 3, curse: 2, frost: 2 });
+  for (let i = 0; i < 40; i++) {
+    const e = dummy(gm, 'grunt', 0, -20);
+    gm.soldierMagic({ id: 2, x: 0, z: -19, t: 0, dur: 5, atkT: 0, dmg: 10 }, e);
+    for (const ev of gm.drainEvents()) if (ev.t === 'soldiermagic') seen.add(ev.skill);
+    if (e.curseT > 0) seen.add('curse-applied');
+    if (e.slowT > 0) seen.add('slow-applied');
+    e.alive = false;
+    gm.enemies = [];
+  }
+  check('兵士の魔法: 持っているスキル（呪い・氷結）からランダムに効果が付く', seen.has('curse') && seen.has('frost') && seen.has('curse-applied') && seen.has('slow-applied') && !seen.has('lightning'), [...seen].join());
+  const g0 = setup({ soldier: 1 });
+  const e0 = dummy(g0, 'grunt', 0, -20);
+  g0.soldierMagic({ id: 3, x: 0, z: -19, t: 0, dur: 5, atkT: 0, dmg: 10 }, e0);
+  check('兵士の魔法: 他のスキルが無ければ普通の魔法', (g0.drainEvents().find((x: GameEvent) => x.t === 'soldiermagic') as any)?.skill === 'soldier' && near(1e9 - e0.hp, 10 * g0.stats.skillDmg));
+  // witch
+  const gw = setup({ soldier: 3 });
+  const near1 = dummy(gw, 'grunt', 1, -20);
+  const far1 = dummy(gw, 'grunt', 0, -20 - SKILLS.soldier.witchRange - 2);
+  gw.soldiers.push({ id: 4, x: 0, z: -20, t: 0, dur: 5, atkT: 0, dmg: 10, witch: true });
+  run(gw, 1);
+  const want = 10 * SKILLS.soldier.witchDpsMul * gw.stats.skillDmg;
+  check(`魔女の兵士: ${SKILLS.soldier.witchRange}m以内の敵に毎秒 毒ダメージ（兵士の${SKILLS.soldier.witchDpsMul}倍）と${Math.round(SKILLS.soldier.witchSlow * 100)}%減速`, near(1e9 - near1.hp, want, 0.05) && near1.slow >= SKILLS.soldier.witchSlow && far1.hp === 1e9, `${(1e9 - near1.hp).toFixed(2)} / ${want.toFixed(2)}`);
+  let witches = 0;
+  for (let i = 0; i < 400; i++) {
+    const gs = setup({ soldier: 1 });
+    gs.rng = new (gs.rng.constructor)(i + 1);
+    settleAt(gs, 0, -20);
+    if (gs.soldiers[0]?.witch) witches++;
+  }
+  check(`魔女の兵士: 出る確率 約${Math.round(SKILLS.soldier.witchChance * 100)}%`, Math.abs(witches / 400 - SKILLS.soldier.witchChance) < 0.05, `${((witches / 400) * 100).toFixed(1)}%`);
+}
+
+// ── ステージ 11〜20（・極） ──
+{
+  check('ステージ: 危険度20まで', MAX_THREAT === 20 && THREATS.length === 21);
+  check('危険度11〜20: 1〜10 と同じステージ（新しい敵なし）', [11, 15, 20].every((t) => themeIndex(t) === t - 10) && themeOf(11).name === `${THEMES[1].name}・極` && themeOf(20).name === `${THEMES[10].name}・極`);
+  check('危険度11〜20: 強さとコインは順に上がる', THREATS.slice(10).every((r, i, a) => i === 0 || (r.hp > a[i - 1].hp && r.gold > a[i - 1].gold && r.shield >= a[i - 1].shield)));
+  const sv = snapshot(30);
+  sv.maxThreatCleared = 15;
+  sv.selectedThreat = 16;
+  const g: any = new Game(makeRunConfig(sv, 1));
+  check('危険度16 は天空の盤（6）の敵・ボスで遊ぶ', g.threat === 16 && g.theme === 6);
+}
+
 // ── 流星群 / 天変地異 ──
 for (const cat of [false, true]) {
   const g = setup(cat ? { meteor: 5, six: 1, evo_cataclysm: 1 } : { meteor: 1 });

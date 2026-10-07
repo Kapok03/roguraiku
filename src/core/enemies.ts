@@ -460,8 +460,8 @@ export const BOSS_WAVES = [10, 20, 30];
 
 export const FINAL_WAVE = 30;
 
-/** the last stage (危険度10) */
-export const MAX_THREAT = 10;
+/** the last stage (危険度20: 11〜20 replay the stages of 1〜10, stronger) */
+export const MAX_THREAT = 20;
 /** per-threat row of config/enemies.ts (endless and anything past the table use the last row) */
 const TR = (threat: number) => THREATS[Math.max(0, Math.min(THREATS.length - 1, Math.round(threat)))];
 

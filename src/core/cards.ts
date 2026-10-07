@@ -361,7 +361,7 @@ export const CARDS: CardDef[] = ([
   },
   {
     id: 'soldier', name: '兵士ダイス', icon: 'pawn', rarity: 'epic', kind: 'skill', maxLv: 5,
-    vars: (lv) => ({ time: SK.soldierTime(lv), mul: SK.soldierMul(lv).toFixed(1), max: SKILLS.soldier.maxSoldiers }),
+    vars: (lv) => ({ time: SK.soldierTime(lv), mul: SK.soldierMul(lv).toFixed(1), max: SKILLS.soldier.maxSoldiers, witch: Math.round(SKILLS.soldier.witchChance * 100) }),
     apply: skill('soldier'),
   },
   {

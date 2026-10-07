@@ -9,7 +9,7 @@ import { EVOS, ITEMS, SKILLS, STATS } from '../config/cards';
 import { DICE, UPGRADES } from '../config/balance';
 import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
-import type { RunStats } from './stats';
+import type { RunStats, SkillId } from './stats';
 
 // ── World geometry ─────────────────────────────────────────────
 export const FIELD_HALF_W = 7.5;
@@ -149,6 +149,8 @@ export interface Soldier {
   dur: number;
   atkT: number;
   dmg: number;
+  /** 魔女の兵士: poisons and slows everything around instead of casting */
+  witch?: boolean;
 }
 
 /** 流星群: a meteor on its way down */
@@ -209,6 +211,7 @@ export type GameEvent =
   | { t: 'sweep'; x: number; z: number }
   | { t: 'crit'; x: number; y: number; z: number }
   | { t: 'chainboom'; x: number; z: number; r: number }
+  | { t: 'soldiermagic'; x: number; z: number; tx: number; tz: number; skill: string }
   | { t: 'pitfall'; x: number; z: number; die: boolean }
   | { t: 'soldierhit'; id: number; x: number; z: number; tx: number; tz: number }
   | { t: 'meteorfall'; id: number }
@@ -510,7 +513,7 @@ export class Game {
       z,
       hp,
       maxHp: hp,
-      speed: def.speed * speedScale(w) * (1 + 0.03 * this.threat) * this.rng.range(0.92, 1.08),
+      speed: def.speed * speedScale(w) * (1 + 0.03 * Math.min(15, this.threat)) * this.rng.range(0.92, 1.08),
       radius: def.radius,
       dps: def.dps * dmgScale(w) * (1 + 0.1 * this.threat) * threatWaveDmg(this.threat, w),
       slow: 0,
@@ -1117,6 +1120,7 @@ export class Game {
           id: this.nextId++, x: Math.max(-FIELD_HALF_W + 0.5, Math.min(FIELD_HALF_W - 0.5, d.x + (i ? 0.9 : 0))), z: d.z, t: 0,
           dur: SK.soldierTime(sol) * (army ? EVOS.army.timeMul : 1), atkT: 0.2 + i * 0.3,
           dmg: s.atk * SK.soldierMul(sol) * (army ? EVOS.army.dmgMul : 1),
+          witch: this.rng.chance(SKILLS.soldier.witchChance),
         });
       }
     }
@@ -1488,17 +1492,106 @@ export class Game {
 
   /** 兵士ダイス: soldiers strike the nearest ground enemy in reach */
   private updateSoldiers(dt: number) {
+    const SO = SKILLS.soldier;
     for (const so of this.soldiers) {
       so.t += dt;
+      if (so.witch) {
+        // 魔女の兵士: a poison cloud that also slows
+        for (const e of this.enemies) {
+          if (!e.alive || Math.hypot(e.x - so.x, e.z - so.z) > SO.witchRange + e.radius) continue;
+          this.damage(e, so.dmg * SO.witchDpsMul * dt, 'soldier', false);
+          e.slow = Math.max(e.slow, SO.witchSlow);
+          e.slowT = Math.max(e.slowT, 0.3);
+        }
+        continue;
+      }
       so.atkT -= dt;
       if (so.atkT > 0) continue;
-      const [e] = this.nearestEnemies(so.x, so.z, SKILLS.soldier.range, 1, new Set(), true);
+      const [e] = this.nearestEnemies(so.x, so.z, SO.range, 1, new Set(), false);
       if (!e) continue;
-      so.atkT = SKILLS.soldier.interval;
-      this.emit({ t: 'soldierhit', id: so.id, x: so.x, z: so.z, tx: e.x, tz: e.z });
-      this.damage(e, so.dmg, 'soldier');
+      so.atkT = SO.interval;
+      this.soldierMagic(so, e);
     }
     this.soldiers = this.soldiers.filter((so) => so.t < so.dur);
+  }
+
+  /** 兵士ダイス: a magic bolt carrying the effect of one of your skills, picked at random */
+  private soldierMagic(so: Soldier, e: Enemy) {
+    const s = this.stats;
+    const k = SKILLS.soldier.effectMul;
+    const pool = Object.keys(s.skills).filter((id) => id !== 'soldier' && (s.skills[id as SkillId] ?? 0) > 0) as SkillId[];
+    const skill = pool.length ? pool[this.rng.int(0, pool.length - 1)] : 'soldier';
+    const lv = s.skills[skill as SkillId] ?? 0;
+    this.emit({ t: 'soldiermagic', x: so.x, z: so.z, tx: e.x, tz: e.z, skill });
+    this.emit({ t: 'soldierhit', id: so.id, x: so.x, z: so.z, tx: e.x, tz: e.z });
+    const x = e.x;
+    const z = e.z;
+    this.damage(e, so.dmg, 'soldier');
+    switch (skill) {
+      case 'lightning':
+        this.chainLightning(x, z, so.dmg * k * 2);
+        break;
+      case 'explosion': {
+        const r = SK.explosionRadius(lv) * 0.6;
+        this.aoe(x, z, r, so.dmg * SK.explosionMul(lv) * k * 2, 'explosion');
+        this.emit({ t: 'explosion', x, z, r, big: false });
+        break;
+      }
+      case 'frost':
+        if (e.alive) {
+          e.slow = Math.max(e.slow, SK.frostSlow(lv));
+          e.slowT = SK.frostDur;
+        }
+        break;
+      case 'fire':
+        this.zones.push({ id: this.nextId++, kind: 'fire', x, z, r: SK.fireRadius(lv) * 0.5, t: 0, dur: SK.fireDur * 0.5, dps: so.dmg * SK.fireDpsMul(lv) * k, burst: 0 });
+        this.emit({ t: 'zone', id: this.zones[this.zones.length - 1].id });
+        break;
+      case 'poison':
+        if (e.alive) {
+          e.poison = Math.min(SK.poisonMaxStacks(lv), e.poison + 1);
+          e.poisonT = SK.poisonDur;
+        }
+        break;
+      case 'curse':
+        if (e.alive) {
+          e.curseMul = Math.max(e.curseMul, 1 + SK.curseVuln(lv) * k * 2);
+          e.curseT = Math.max(e.curseT, SK.curseTime(lv) * k);
+        }
+        break;
+      case 'gravity':
+      case 'meteor': {
+        const r = skill === 'gravity' ? SK.gravityRadius(lv) * 0.5 : SKILLS.meteor.radius * 0.6;
+        const dmg = so.dmg * (skill === 'gravity' ? SK.gravityMul(lv) : SK.meteorMul(lv)) * k;
+        this.aoe(x, z, r, dmg, skill);
+        this.emit({ t: 'explosion', x, z, r, big: false });
+        break;
+      }
+      case 'typhoon':
+        // blown back a little (bosses barely budge)
+        if (e.alive) e.z = Math.max(SPAWN_Z + 2, e.z - 1.5 * (e.def.boss ? SKILLS.typhoon.bossPush : 1));
+        break;
+      case 'chain':
+        if (!e.alive && !e.swept) {
+          const r = SK.chainRadius(lv);
+          this.emit({ t: 'chainboom', x, z, r });
+          this.aoe(x, z, r, e.maxHp * SK.chainPct(lv) * k, 'chain');
+        }
+        break;
+      case 'bounce':
+      case 'split': {
+        // the bolt jumps on to (or splits into) more enemies nearby
+        const n = skill === 'bounce' ? 1 : 2;
+        const more = this.nearestEnemies(x, z, SK.bounceRange, n, new Set([e.id]), false);
+        for (const o of more) {
+          this.emit({ t: 'soldiermagic', x, z, tx: o.x, tz: o.z, skill });
+          this.damage(o, so.dmg * (skill === 'bounce' ? SK.bounceMul : SK.splitMul(lv)), skill === 'bounce' ? 'hop' : 'mini');
+        }
+        break;
+      }
+      default:
+        break;
+    }
   }
 
   /** 流星群: every few throws, meteors are called down onto enemies */

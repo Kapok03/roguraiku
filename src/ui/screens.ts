@@ -1,5 +1,5 @@
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
-import { ENEMIES, FINAL_WAVE, STAGE_BOSSES, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
+import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
@@ -449,7 +449,7 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
         ${rew.clearGold ? `<div><span>${rew.newThreat ? '初クリア報酬' : 'クリア報酬'}</span><b>${fmt(rew.clearGold)}</b></div>` : ''}
       </div>
       <div class="reward-total">${icon('coin', 26)}<span id="reward-count">0</span></div>
-      ${rew.newThreat ? `<div class="hint">${icon('star', 16)}「危険度 ${rew.threat + 1}」が解放された！より強い敵とより多くのコインが待つ。</div>` : ''}
+      ${rew.newThreat && rew.threat < MAX_THREAT ? `<div class="hint">${icon('star', 16)}「危険度 ${rew.threat + 1}」${rew.threat + 1 > 10 ? `（${themeOf(rew.threat + 1).name}）` : ''}が解放された！より強い敵とより多くのコインが待つ。</div>` : ''}
       ${affordable.length ? `<div class="hint">${icon('book', 16)}研究所で新しいカードを解放できます（${affordable.length}件）</div>` : canResearch.length ? `<div class="hint">${icon('book', 16)}研究可能なカードがあります。コインを貯めて解放しよう</div>` : ''}
     </div>
     <div class="card-panel">
