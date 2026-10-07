@@ -1070,7 +1070,8 @@ for (const cat of [false, true]) {
   check('コード「thxea」: アーリーアクセスバッジ（説明「早期アクセス限定」）', r3?.fresh === true && r3.a.desc === '早期アクセス限定');
   check('コードのバッジ: 合計数に入らず、取るとバッジ一覧に出る', !countedAchievements().some((a) => a.type === 'code') && visibleAchievements(cs).some((a) => a.id === 'supporter') && !visibleAchievements(sv).some((a) => a.type === 'code'));
   check('バッジの色: color を書けばその色、無ければ種類の色', badgeColor(ACHIEVEMENTS.find((a) => a.id === 'clear20')!) === '#ffd700' && badgeColor(ACHIEVEMENTS.find((a) => a.id === 'clear0')!) === ACHIEVEMENT_TYPES.clear.color && ACHIEVEMENTS.every((a) => /^#[0-9a-f]{6}$/i.test(badgeColor(a))));
-  check('コードのバッジは虹色の枠 / 開発者の鍵は普通の枠', ACHIEVEMENTS.filter((a) => a.type === 'code').every((a) => a.rainbow) && !dev.rainbow);
+  check('コードのバッジと開発者の鍵は虹色の枠', ACHIEVEMENTS.filter((a) => a.type === 'code').every((a) => a.rainbow) && !!dev.rainbow);
+  check('シーズン（ハロウィン）は最初はOFF', newSave().settings.season === 'none');
   const t600 = ACHIEVEMENTS.find((a) => a.id === 'time600')!;
   check('プレイ時間の実績: 「K」ではなく時間で表示（600分 → 10時間、30分 → 30分、90分 → 1時間30分）', achDesc(t600) === '合計10時間遊ぶ' && fmtMinutes(30) === '30分' && fmtMinutes(90) === '1時間30分' && ACHIEVEMENTS.filter((a) => a.type === 'playtime').every((a) => !/K/.test(achDesc(a))), achDesc(t600));
   check('コードのバッジ: 普通には達成しない / 違うコードは無効', !checkAchievements({ ...newSave(), debug: true } as any).some((a) => a.type === 'code') && redeemCode(cs, 'nope') === null);
