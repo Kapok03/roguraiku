@@ -5,7 +5,7 @@ import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
 import { ENEMIES, FINAL_WAVE, type EnemyKind } from './core/enemies';
 import { Game, type GameEvent, type Phase } from './core/game';
-import { DICE_MAP, DICE_TYPES, type SaveData, type SavedRun } from './core/meta';
+import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
 import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
@@ -289,6 +289,13 @@ class App {
     }
     switch (d.act) {
       case 'start':
+        // a locked dice on show: no run (the button is disabled too)
+        if (uiFilter.dice && !isDiceUnlocked(this.save, uiFilter.dice)) {
+          audio.play('error');
+          break;
+        }
+        // the dice on show may have been researched since it was picked
+        if (uiFilter.dice) this.save.selectedDice = uiFilter.dice;
         audio.play('click');
         this.startRun();
         break;
@@ -408,10 +415,12 @@ class App {
         break;
       case 'dice-prev':
       case 'dice-next': {
-        const list = DICE_TYPES.filter((x) => !x.unlock || this.save.research[x.id]);
-        const i = list.findIndex((x) => x.id === this.save.selectedDice);
+        // browse every dice; only an owned one becomes the dice you play with
+        const list = DICE_TYPES;
+        const i = list.findIndex((x) => x.id === (uiFilter.dice || this.save.selectedDice));
         const ni = Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + (d.act === 'dice-next' ? 1 : -1)));
-        this.save.selectedDice = list[ni].id;
+        uiFilter.dice = list[ni].id;
+        if (isDiceUnlocked(this.save, list[ni].id)) this.save.selectedDice = list[ni].id;
         audio.play('click');
         this.persist();
         this.refreshHub();

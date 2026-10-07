@@ -8,6 +8,7 @@ import {
 import { affordable, freeGold, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
 import { fillText } from '../config/cards';
+import { isDiceUnlocked } from '../core/meta';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
 import { skillPips } from './hud';
@@ -22,7 +23,7 @@ const KIND_TAG: Record<string, string> = {
 };
 
 /** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
-export const uiFilter = { research: 'all', enemy: 'all', badge: '' };
+export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '' };
 
 function filterChips(group: 'research' | 'enemy', items: [string, string][]): string {
   const cur = uiFilter[group];
@@ -175,9 +176,10 @@ function achievementsTab(save: SaveData): string {
 }
 
 function playTab(save: SaveData): string {
-  const dice = DICE_TYPES.find((d) => d.id === save.selectedDice) ?? DICE_TYPES[0];
-  const unlockedDice = DICE_TYPES.filter((d) => !d.unlock || save.research[d.id]);
-  const di = unlockedDice.findIndex((d) => d.id === dice.id);
+  // any dice can be looked at; a locked one is only shown (the run keeps the last owned dice and can't start)
+  const dice = DICE_TYPES.find((d) => d.id === (uiFilter.dice || save.selectedDice)) ?? DICE_TYPES[0];
+  const owned = isDiceUnlocked(save, dice.id);
+  const di = DICE_TYPES.findIndex((d) => d.id === dice.id);
   const maxThreat = maxSelectableThreat(save);
   const t = Math.min(save.selectedThreat, maxThreat);
   const best = Math.max(save.bestWaveByThreat[t] ?? 0, t === 0 ? save.bestWave : 0);
@@ -199,12 +201,14 @@ function playTab(save: SaveData): string {
       <div>総撃破<b>${fmt(save.totalKills)}</b></div>
     </div>
     ${modeRow}
-    <button class="btn-play" data-act="start">${icon('dice', 26)}${endless ? 'エンドレス開始' : 'ゲーム開始'}</button>
+    ${owned
+      ? `<button class="btn-play" data-act="start">${icon('dice', 26)}${endless ? 'エンドレス開始' : 'ゲーム開始'}</button>`
+      : `<button class="btn-play locked" disabled>${icon('lock', 24)}研究で解放</button>`}
     <div class="sel-row">
       <div class="selector">
         <button class="arrow" data-act="dice-prev" ${di <= 0 ? 'disabled' : ''}>◀</button>
-        <div class="val"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b></div>
-        <button class="arrow" data-act="dice-next" ${di >= unlockedDice.length - 1 ? 'disabled' : ''}>▶</button>
+        <div class="val ${owned ? '' : 'dice-locked'}"><small>ダイス${owned ? '' : '（未所持）'}</small><b>${owned ? '' : icon('lock', 14)}<span class="dice-swatch" style="background:${col}"></span>${dice.name}</b></div>
+        <button class="arrow" data-act="dice-next" ${di >= DICE_TYPES.length - 1 ? 'disabled' : ''}>▶</button>
       </div>
       ${endless ? '' : `<div class="selector">
         <button class="arrow" data-act="threat-prev" ${t <= 0 ? 'disabled' : ''}>◀</button>
@@ -212,7 +216,7 @@ function playTab(save: SaveData): string {
         <button class="arrow" data-act="threat-next" ${t >= maxThreat ? 'disabled' : ''}>▶</button>
       </div>`}
     </div>
-    <div class="sel-desc">${dice.desc}<br>${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
+    <div class="sel-desc">${owned ? '' : `<span class="dice-lock-note">${icon('lock', 13)} 研究で解放${dice.unlock ? `（${icon('coin', 12)}${fmt(dice.unlock.cost)}${researchLocked(save, dice.unlock) ? `・${reqText(save, dice.unlock, '研究可能')}` : ''}）` : ''}</span><br>`}${dice.desc}<br>${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
   </div>
   ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}クリア</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
