@@ -980,4 +980,4 @@ button {
 @property --rb-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes rainbow-spin { to { --rb-a: 360deg; } }
 /* the selected badge's details stay in view: when the wall is taller than the screen they ride just above the tab bar */
-.badge-detail.pinned { position: sticky; bottom: 0; top: 0; z-index: 5; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55), 0 0 0 2px var(--c); }
+.badge-detail.pinned { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55), 0 0 0 2px var(--c); }
