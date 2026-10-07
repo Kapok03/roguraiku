@@ -1717,6 +1717,7 @@ export class Game {
           if (chest && this.stats.chestEye > 0 && (((this.owned[p.id] ?? 0) > 0 && p.kind === 'skill') || this.isEvoPartner(p.id)))
             w *= 1 + (UPGRADES.m_chest.perLv / 100) * this.stats.chestEye;
           if (p.kind === 'skill' && (this.owned[p.id] ?? 0) > 0) w *= 1.7;
+          if (p.id === 'loaded') w *= this.stats.loadedOfferMul;
           return w;
         },
       );

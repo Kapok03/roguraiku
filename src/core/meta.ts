@@ -114,8 +114,8 @@ export const DICE_TYPES: DiceType[] = [
   },
   {
     id: 'd_jackpot', name: '一発勝負のダイス', desc: '出目が 0,0,0,0,0,50。大きさ+50%・攻撃力+100%。このダイスの時だけイカサマがLv4まで上がる。', color: 0xc1121f, pip: '#ffd60a',
-    // イカサマ can go one level higher with this dice: Lv4 = only the faces 0 and 50 are left
-    apply: (s) => { s.faces = [0, 0, 0, 0, 0, 50]; s.size *= 1.5; s.atk *= 2; s.loadedExtraLv += 1; },
+    // イカサマ can go one level higher with this dice (Lv4 = only the faces 0 and 50 are left) and shows up 6× as often
+    apply: (s) => { s.faces = [0, 0, 0, 0, 0, 50]; s.size *= 1.5; s.atk *= 2; s.loadedExtraLv += 1; s.loadedOfferMul *= 6; },
   },
   {
     id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',

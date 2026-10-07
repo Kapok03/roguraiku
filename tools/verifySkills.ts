@@ -582,6 +582,15 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const seen4 = new Set<number>();
   for (let i = 0; i < 400; i++) seen4.add(g.rollFace());
   check('イカサマ Lv4 + 一発勝負: 出る面は 5〜6（= 0 か 50）だけ', [...seen4].every((f) => f >= 5) && [...seen4].map((f) => g.faceValue(f)).every((v) => v === 0 || v === 50), [...seen4].join());
+  const offerRate = (sv2: any) => {
+    const gg: any = new Game(makeRunConfig(sv2, 7));
+    let hit = 0;
+    for (let i = 0; i < 400; i++) if (gg.rollOffer(false).includes('loaded')) hit++;
+    return hit / 400;
+  };
+  const rBase = offerRate(snapshot(30));
+  const rJack = offerRate(sv);
+  check('一発勝負のダイス: イカサマが選択肢に出やすい（出現率×6）', rJack > rBase * 2.5, `通常 ${(rBase * 100).toFixed(0)}% → 一発勝負 ${(rJack * 100).toFixed(0)}%`);
   const tw = snapshot(30);
   tw.research.d_twin = true;
   tw.selectedDice = 'd_twin';
