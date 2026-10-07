@@ -169,7 +169,7 @@ export const SKILLS = {
     range: 6, // 魔法が届く距離(m)
     maxSoldiers: 12, // 同時にいられる最大数
     effectMul: 0.5, // 魔法に付くスキル効果の強さ（そのスキル本来の威力 × これ）
-    witchChance: 0.12, // 魔女の兵士になる確率
+    witchChance: 0.06, // 魔女の兵士になる確率
     witchRange: 3, // 魔女の毒と減速が届く距離(m)
     witchDpsMul: 0.8, // 魔女の毒の毎秒ダメージ = 兵士1撃のダメージ × これ
     witchSlow: 0.35, // 魔女の減速（0.35 = 35%遅く）
