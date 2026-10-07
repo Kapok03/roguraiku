@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, badgeColor, badgeTier, TIER_NAMES, countedAchievements, fmtMinutes, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
+import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, badgeColor, badgeTier, countedAchievements, fmtMinutes, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
 import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
 import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, mixedBossPool, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
@@ -169,7 +169,6 @@ function tabBody(save: SaveData, tab: HubTab): string {
   }
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** 実績: badge wall (tap one to see it) + the list grouped by what it counts */
 function achievementsTab(save: SaveData): string {
   // 隠し実績: never counted; on the badge wall only once reached
@@ -181,15 +180,15 @@ function achievementsTab(save: SaveData): string {
   const badges = shown.map((a) => {
     const st = achState(save, a.id);
     const col = badgeColor(a);
-    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" ${st && !a.hidden ? `data-tier="${ROMAN[badgeTier(a)]}"` : ''} style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? icon(a.icon, 22) : '<b>?</b>'}</button>`;
+    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? icon(a.icon, 22) : '<b>?</b>'}</button>`;
   }).join('');
   const detail = sel
     ? (() => {
         const st = achState(save, sel.id);
         const hid = achHiddenFor(save, sel);
         return `<div class="badge-detail pinned" style="--c:${badgeColor(sel)}">
-          <div class="badge got big ${sel.rainbow ? 'rainbow' : `tier-${badgeTier(sel)}`}" ${sel.hidden ? '' : `data-tier="${ROMAN[badgeTier(sel)]}"`}>${st ? icon(sel.icon, 30) : '<b>?</b>'}</div>
-          <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : `${TIER_NAMES[badgeTier(sel)]}のバッジ ・ `}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
+          <div class="badge got big ${sel.rainbow ? 'rainbow' : `tier-${badgeTier(sel)}`}">${st ? icon(sel.icon, 30) : '<b>?</b>'}</div>
+          <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
           ${st === 1 ? `<button class="btn-buy gold" data-claim="${sel.id}">${sel.reward ? `${icon('coin', 14)}${fmt(sel.reward)}` : T.claim}</button>` : ''}
         </div>`;
       })()

@@ -323,7 +323,7 @@ class App {
       case 'ach-reset-all': {
         const n = d.act === 'ach-force-all' ? forceAllAchievements(this.save) : resetAllAchievements(this.save);
         audio.play('click');
-        this.toast(d.act === 'ach-force-all' ? `${n}件を達成にしました（隠しは除く）` : `${n}件を未達成に戻しました（隠しは除く）`);
+        this.toast(d.act === 'ach-force-all' ? `${n}件を達成にしました` : `${n}件を未達成に戻しました`);
         uiFilter.badge = '';
         this.persist();
         // redraw without re-checking, so undone ones stay undone

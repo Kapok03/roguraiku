@@ -1012,8 +1012,5 @@ button {
 .badge.tier-5 { --frame: linear-gradient(135deg, #ffb3c1, #c9184a 45%, #ff8fa3 60%, #6a040f); }
 .badge.tier-6 { --frame: linear-gradient(135deg, #e0aaff, #7b2cbf 45%, #c77dff 60%, #3c096c); }
 .badge.tier-7 { --frame: conic-gradient(from 30deg, #ffffff, #bde0fe, #ffffff, #e0aaff, #ffffff, #b7f7d6, #ffffff); box-shadow: 0 0 10px rgba(255, 255, 255, 0.55), 0 2px 0 rgba(0, 0, 0, 0.4); }
-/* the tier mark in the corner (I〜VIII) */
-.badge[data-tier]::before { content: attr(data-tier); position: absolute; bottom: -4px; right: -4px; min-width: 15px; padding: 0 3px; border-radius: 7px; font: 900 9px/14px var(--font); color: #2b1600; background: var(--frame, #ffd166); border: 1px solid rgba(0, 0, 0, 0.35); text-align: center; }
-.badge.big[data-tier]::before { font-size: 11px; line-height: 17px; min-width: 20px; }
 .dbg-ach-all { display: flex; gap: 8px; margin: 6px 0; }
 .dbg-ach-all .btn-sub { flex: 1; padding: 8px 6px; font-size: 12px; }
