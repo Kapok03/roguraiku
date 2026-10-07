@@ -25,7 +25,7 @@
  *      例) d_chaos: { ..., cost: 12000, reqWave: 20, reqClear: 3 }
  *
  * ■ ダイス（DICE）
- *   ダイスの名前・説明文と研究コスト。説明文の {bonus} には bonusLv が入る。
+ *   ダイスの名前・説明文と研究コスト。説明文の {bonus} には bonusLv、{every} {time} には落とし穴の秒数が入る。
  *
  * カードの名前・説明文・レア度・最大レベルは config/cards.ts にある。
  *
@@ -62,6 +62,8 @@ export interface UpgradeCfg {
 export interface DiceCfg {
   name: string;
   desc: string;
+  /** 落とし穴のダイス：穴の設定 */
+  pit?: { every: number; time: number; radius: number; radiusPerLv: number; maxRadius: number; fallSize: number; fallSizePerLv: number };
   /** 一発勝負のダイス：50が出た時に付く 分裂・誘爆・呪い のレベル（持っているスキルの方が高ければそちら） */
   bonusLv?: number;
   cost?: number;
@@ -228,10 +230,19 @@ export const DICE: Record<string, DiceCfg> = {
     name: '職人のダイス',
     desc: '癖のない標準的なダイス。',
   },
-  d_twin: {
-    name: '双子のダイス',
-    desc: '最初から1投で2個。ただしダイスの大きさ -40%。ゾロ目と好相性。',
+  d_pit: {
+    name: '落とし穴のダイス',
+    desc: '{every}秒ごとに盤面のどこかに落とし穴が{time}秒間開く。ボス以外の敵は落ちたら即撃破。レベルが上がるほど穴が大きくなり、大きな敵も落ちるようになる。投げたダイスも穴に落ちるので注意（飛行する敵とボスは落ちない）。',
     cost: 800, reqWave: 6,
+    pit: {
+      every: 5, // 何秒ごとに穴が開くか
+      time: 4, // 穴が開いている秒数
+      radius: 1.3, // Lv1 の穴の半径(m)
+      radiusPerLv: 0.06, // レベル1つごとに半径 +m
+      maxRadius: 3.2, // 半径の上限(m)
+      fallSize: 0.5, // Lv1 で落ちる敵の大きさ（当たり判定の半径。ゴブリン0.5・オーク0.85・ゴーレム0.95）
+      fallSizePerLv: 0.025, // レベル1つごとに落ちる敵の大きさ +
+    },
   },
   d_gold: {
     name: '黄金のダイス',

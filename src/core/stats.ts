@@ -84,6 +84,8 @@ export interface RunStats {
   loadedOfferMul: number;
   /** 一発勝負のダイス: a die showing 50 gets 分裂・誘爆・呪い at this level (0 = off) */
   jackpotBonusLv: number;
+  /** 落とし穴のダイス: pits open on the board */
+  pitTrap: boolean;
   /** 無敵の構え: times per run that taking damage grants guardTime seconds of invincibility */
   guards: number;
   guardTime: number;
@@ -142,6 +144,7 @@ export function baseStats(): RunStats {
     loadedExtraLv: 0,
     loadedOfferMul: 1,
     jackpotBonusLv: 0,
+    pitTrap: false,
     guards: 0,
     guardTime: 0,
     vampCap: 0,

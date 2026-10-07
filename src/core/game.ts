@@ -6,7 +6,7 @@ import {
 import { THEMES, themeIndex } from './themes';
 import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, type CardDef } from './cards';
 import { EVOS, ITEMS, SKILLS, STATS } from '../config/cards';
-import { UPGRADES } from '../config/balance';
+import { DICE, UPGRADES } from '../config/balance';
 import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
 import type { RunStats } from './stats';
@@ -17,6 +17,8 @@ export const SPAWN_Z = -48;
 export const WALL_Z = 0;
 export const THROW_ORIGIN = { x: 0, y: 1.4, z: 1.6 };
 export const MIN_THROW_Z = -46;
+/** 落とし穴: seconds a pit takes to open / close (nothing falls meanwhile) */
+const PIT_EDGE = 0.3;
 export const MAX_THROW_Z = -0.8;
 /** damage sources that count as skill effects (魔力増幅) */
 const SKILL_SOURCES = new Set<DamageSource>([
@@ -80,7 +82,7 @@ export interface Enemy {
   lastSrc?: DamageSource;
 }
 
-export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled';
+export type DiePhase = 'flight' | 'hop' | 'roll' | 'settled' | 'fall';
 
 export interface Die {
   id: number;
@@ -123,7 +125,7 @@ export interface Die {
 
 export interface Zone {
   id: number;
-  kind: 'fire' | 'gravity' | 'typhoon';
+  kind: 'fire' | 'gravity' | 'typhoon' | 'pit';
   x: number;
   z: number;
   r: number;
@@ -134,6 +136,8 @@ export interface Zone {
   /** 台風: how fast it travels toward the enemy side and pushes enemies back (m/s) */
   speed?: number;
   push?: number;
+  /** 落とし穴: enemies up to this size (radius) fall in */
+  fall?: number;
 }
 
 /** 兵士ダイス: a little soldier standing where a die stopped */
@@ -174,7 +178,7 @@ export interface Projectile {
 
 export type DamageSource =
   | 'impact' | 'roll' | 'hop' | 'mini' | 'lightning' | 'explosion' | 'fire' | 'poison'
-  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor';
+  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor' | 'pit';
 
 export type GameEvent =
   | { t: 'throw'; n: number; tx: number; tz: number; turret?: number }
@@ -205,6 +209,7 @@ export type GameEvent =
   | { t: 'sweep'; x: number; z: number }
   | { t: 'crit'; x: number; y: number; z: number }
   | { t: 'chainboom'; x: number; z: number; r: number }
+  | { t: 'pitfall'; x: number; z: number; die: boolean }
   | { t: 'soldierhit'; id: number; x: number; z: number; tx: number; tz: number }
   | { t: 'meteorfall'; id: number }
   | { t: 'meteorhit'; x: number; z: number; r: number }
@@ -318,6 +323,8 @@ export class Game {
   revivesUsed = 0;
   /** 無敵の構え: uses spent this run, and seconds of invincibility left */
   guardsUsed = 0;
+  /** 落とし穴のダイス: seconds since the last pit opened */
+  pitT = 0;
   /** the die whose hit is being dealt right now (誘爆 needs to know if it was a 50) */
   private hittingDie: Die | null = null;
   /** level of the 誘爆 blast going off right now (a 50's bonus blast keeps its level down the chain) */
@@ -656,6 +663,48 @@ export class Game {
     }
   }
 
+  /** 落とし穴のダイス: open a pit somewhere on the board now and then */
+  private updatePits(dt: number) {
+    const cfg = DICE.d_pit?.pit;
+    if (!this.stats.pitTrap || !cfg) return;
+    this.pitT += dt;
+    if (this.pitT < cfg.every) return;
+    this.pitT = 0;
+    const lv = Math.max(0, this.level - 1);
+    const r = Math.min(cfg.maxRadius, cfg.radius + cfg.radiusPerLv * lv);
+    const x = this.rng.range(-FIELD_HALF_W + r, FIELD_HALF_W - r);
+    const z = this.rng.range(SPAWN_Z + 6 + r, -6 - r);
+    this.zones.push({ id: this.nextId++, kind: 'pit', x, z, r, t: 0, dur: cfg.time, dps: 0, burst: 0, fall: cfg.fallSize + cfg.fallSizePerLv * lv });
+    this.emit({ t: 'zone', id: this.zones[this.zones.length - 1].id });
+  }
+
+  /** is there an open pit under this spot? (it takes a moment to open and to close) */
+  private pitAt(x: number, z: number): boolean {
+    if (!this.stats.pitTrap) return false;
+    for (const p of this.zones) {
+      if (p.kind !== 'pit' || p.t < PIT_EDGE || p.t > p.dur - PIT_EDGE) continue;
+      if (Math.hypot(x - p.x, z - p.z) <= p.r) return true;
+    }
+    return false;
+  }
+
+  /** a die that lands or rolls into a pit is gone (no landing effects) */
+  private dropDie(d: Die) {
+    d.phase = 'fall';
+    d.t = 0;
+    d.v = 0;
+    this.emit({ t: 'pitfall', x: d.x, z: d.z, die: true });
+  }
+
+  /** an enemy that walks into a pit falls and is gone for good (no revive, no split) */
+  private dropEnemy(e: Enemy) {
+    this.dmgBySource.pit = (this.dmgBySource.pit ?? 0) + Math.max(0, e.hp);
+    e.hp = 0;
+    e.swept = true;
+    this.emit({ t: 'pitfall', x: e.x, z: e.z, die: false });
+    this.kill(e);
+  }
+
   /** 一発勝負のダイス: does this die carry 分裂・誘爆・呪い (it shows 50, the top face)? */
   private isJackpotDie(d: Die | null | undefined): boolean {
     return !!d && this.stats.jackpotBonusLv > 0 && !d.mini && d.value >= 50;
@@ -986,6 +1035,7 @@ export class Game {
     d.x = d.tx;
     d.z = d.tz;
     d.y = 0;
+    if (this.pitAt(d.x, d.z)) return this.dropDie(d);
     this.emit({ t: 'land', id: d.id, x: d.x, z: d.z, face: d.face, value: d.value, combo: d.combo, size: d.size, mini: d.mini });
     this.impact(d, 1, d.mini ? 'mini' : 'impact');
     // combo shockwave: once per triple group
@@ -1150,6 +1200,10 @@ export class Game {
           else {
             // a bounce keeps its bounce damage even when it strikes a body on the way down
             d.x = d.tx; d.z = d.tz; d.y = 0;
+            if (this.pitAt(d.x, d.z)) {
+              this.dropDie(d);
+              continue;
+            }
             this.emit({ t: 'land', id: d.id, x: d.x, z: d.z, face: d.face, value: d.value, combo: 0, size: d.size, mini: d.mini });
             this.impact(d, this.stats.evos.evo_pinball ? 1 : SK.bounceMul, 'hop');
             this.afterLanding(d);
@@ -1164,6 +1218,10 @@ export class Game {
         if (Math.abs(d.x) > FIELD_HALF_W - 0.3) {
           d.x = Math.sign(d.x) * (FIELD_HALF_W - 0.3);
           d.dirX = -d.dirX;
+        }
+        if (this.pitAt(d.x, d.z)) {
+          this.dropDie(d);
+          continue;
         }
         const r = 0.5 * d.size;
         for (const e of this.enemies) {
@@ -1182,11 +1240,15 @@ export class Game {
           }
         }
         if (d.v <= 0 || d.pierce < 0 || d.z < SPAWN_Z) this.settle(d);
+      } else if (d.phase === 'fall') {
+        // dropping out of sight down the pit
+        d.t += dt;
+        d.y = -8 * d.t * d.t;
       } else {
         d.settleT += dt;
       }
     }
-    this.dice = this.dice.filter((d) => !(d.phase === 'settled' && d.settleT > 0.7));
+    this.dice = this.dice.filter((d) => !(d.phase === 'settled' && d.settleT > 0.7) && !(d.phase === 'fall' && d.t > 0.6));
   }
 
   // ───────────────────────────── enemies ─────────────────────────────
@@ -1393,6 +1455,13 @@ export class Game {
           e.z = Math.max(SPAWN_Z + 2, e.z - (z.push ?? 0) * give * dt);
           if (e.state === 'wall') e.state = 'walk';
         }
+      } else if (z.kind === 'pit') {
+        if (z.t < PIT_EDGE || z.t > z.dur - PIT_EDGE) continue;
+        for (const e of this.enemies) {
+          // bosses and flyers never fall; the size that falls grows with the level
+          if (!e.alive || e.flying || e.def.boss || e.radius > (z.fall ?? 0) + 1e-6) continue;
+          if (Math.hypot(e.x - z.x, e.z - z.z) <= z.r) this.dropEnemy(e);
+        }
       } else if (z.kind === 'gravity') {
         for (const e of this.enemies) {
           if (!e.alive) continue;
@@ -1574,6 +1643,7 @@ export class Game {
 
     this.updateDice(dt);
     this.updateEnemies(dt);
+    this.updatePits(dt);
     this.updateZones(dt);
     this.updateSoldiers(dt);
     this.updateMeteors(dt);

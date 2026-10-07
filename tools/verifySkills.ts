@@ -8,8 +8,9 @@ import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { affordable, canResearch, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
-import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS } from '../src/config/cards';
+import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
 import { DICE, UPGRADES } from '../src/config/balance';
+import { ENEMY_STATS } from '../src/config/enemies';
 
 let fails = 0;
 function check(label: string, ok: boolean, info = '') {
@@ -591,11 +592,6 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const rBase = offerRate(snapshot(30));
   const rJack = offerRate(sv);
   check('一発勝負のダイス: イカサマが選択肢に出やすい（出現率×6）', rJack > rBase * 2.5, `通常 ${(rBase * 100).toFixed(0)}% → 一発勝負 ${(rJack * 100).toFixed(0)}%`);
-  const tw = snapshot(30);
-  tw.research.d_twin = true;
-  tw.selectedDice = 'd_twin';
-  const t: any = new Game(makeRunConfig(tw, 1));
-  check('双子のダイス: 1投2個・大きさ ×0.6・攻撃力はそのまま', t.stats.dicePerThrow === base.stats.dicePerThrow + 1 && near(t.stats.size, base.stats.size * 0.6) && near(t.stats.atk, base.stats.atk), `size ${t.stats.size} atk ${t.stats.atk}`);
   const dbg: any = { debug: true, coins: 5 };
   check('デバッグ: ゴールド∞（コスト0で買える）', freeGold(dbg) && affordable(dbg, 1e12));
   const both: any = { debug: true, coinDebug: true, coins: 5 };
@@ -774,14 +770,14 @@ for (const cat of [false, true]) {
 // ── 研究の reqClear（危険度クリア条件） ──
 {
   const cu = CARD_MAP.explosion.unlock!;
-  const du = DICE_TYPES.find((d) => d.id === 'd_twin')!.unlock!;
+  const du = DICE_TYPES.find((d) => d.id === 'd_pit')!.unlock!;
   const keep = [cu.reqClear, du.reqClear];
   cu.reqClear = 3;
   du.reqClear = 3;
   const sv: any = { ...snapshot(30), research: {}, coins: 1e9, maxThreatCleared: 2 };
-  const before = [canResearch(sv, 'explosion'), canResearch(sv, 'd_twin')];
+  const before = [canResearch(sv, 'explosion'), canResearch(sv, 'd_pit')];
   sv.maxThreatCleared = 3;
-  const after = [canResearch(sv, 'explosion'), canResearch(sv, 'd_twin')];
+  const after = [canResearch(sv, 'explosion'), canResearch(sv, 'd_pit')];
   check('研究 reqClear: 危険度3未クリアでは研究不可 → クリア後に研究可（カード・ダイス両方）', !before[0] && !before[1] && after[0] && after[1], `${before} → ${after}`);
   cu.reqClear = keep[0];
   du.reqClear = keep[1];
@@ -822,7 +818,7 @@ for (const cat of [false, true]) {
   check('設定: 強化カードの名前・レア度・最大Lvは STATS から', CARD_MAP.power.name === STATS.power.name && CARD_MAP.power.rarity === STATS.power.rarity && CARD_MAP.power.maxLv === STATS.power.maxLv);
   check('設定: スキルの名前・レア度・最大Lvは SKILLS から', CARD_MAP.lightning.name === SKILLS.lightning.name && CARD_MAP.lightning.maxLv === SKILLS.lightning.maxLv);
   check('設定: 進化・道具の名前は EVOS / ITEMS から', CARD_MAP.evo_thunder.name === EVO_CFG.thunder.name && CARD_MAP.u_heal.name === ITEMS.u_heal.name && CARD_MAP.u_heal.desc(1).includes(String(ITEMS.u_heal.healPct)));
-  check('設定: 永久強化・ダイスの名前と説明は balance.ts から', META_MAP.m_atk.name === UPGRADES.m_atk.name && DICE_TYPES.every((d) => d.name === DICE[d.id].name && d.desc === DICE[d.id].desc.replace('{bonus}', String(DICE[d.id].bonusLv ?? 0)) && !d.desc.includes('{')));
+  check('設定: 永久強化・ダイスの名前と説明は balance.ts から', META_MAP.m_atk.name === UPGRADES.m_atk.name && DICE_TYPES.every((d) => d.name === DICE[d.id].name && d.desc === fillText(DICE[d.id].desc, { bonus: DICE[d.id].bonusLv ?? 0, every: DICE[d.id].pit?.every ?? 0, time: DICE[d.id].pit?.time ?? 0 }) && !d.desc.includes('{')));
   check('設定: 全カードに説明文がある', CARDS.every((c) => c.desc(1).length > 0), CARDS.filter((c) => !c.desc(1)).map((c) => c.id).join());
 }
 
@@ -894,6 +890,83 @@ for (const cat of [false, true]) {
   const e6 = dummy(g6, 'grunt', 0, -20);
   g6.impact(die(g6, 50), 1, 'impact');
   check('50: 呪いを高いLvで持っていればそのLv', near(e6.curseMul, 1 + SK.curseVuln(5)));
+}
+
+// ── 落とし穴のダイス ──
+{
+  const P = DICE.d_pit.pit!;
+  const mk = (level = 1) => {
+    const sv = snapshot(30);
+    sv.upgrades.m_start = 0;
+    sv.research.d_pit = true;
+    sv.selectedDice = 'd_pit';
+    const g: any = new Game(makeRunConfig(sv, 3));
+    while (g.phase === 'choice' && g.offer) g.choose(g.offer.cards[0]);
+    g.pendingLevelUps = 0;
+    g.spawnQueue = [];
+    g.enemies = [];
+    g.invincible = true;
+    g.stats.autoThrow = false;
+    g.level = level;
+    return g;
+  };
+  check('双子のダイスは削除', !DICE_TYPES.some((d) => (d.id as string) === 'd_twin') && !('d_twin' in DICE));
+  // a pit opens every P.every seconds
+  const g = mk();
+  let opened = 0;
+  for (let i = 0; i < Math.round((P.every * 2 + 0.1) * 60); i++) {
+    g.spawnQueue = [];
+    g.step(1 / 60);
+    for (const e of g.drainEvents()) if (e.t === 'zone' && g.zones.find((z: any) => z.id === e.id)?.kind === 'pit') opened++;
+  }
+  const pit = g.zones.find((z: any) => z.kind === 'pit');
+  check(`落とし穴: ${P.every}秒ごとに開く（${P.time}秒間・Lv1 半径${P.radius}m）`, opened === 2 && !!pit && near(pit.r, P.radius) && pit.dur === P.time, `opened ${opened}`);
+  check('落とし穴: 他のダイスでは開かない', (() => { const o = setup(); for (let i = 0; i < 60 * 12; i++) { o.spawnQueue = []; o.step(1 / 60); } return !o.zones.some((z: any) => z.kind === 'pit'); })());
+  // level scaling
+  const r1 = Math.min(P.maxRadius, P.radius), r10 = Math.min(P.maxRadius, P.radius + P.radiusPerLv * 9);
+  const g10 = mk(10);
+  g10.pitT = P.every;
+  g10.step(1 / 60);
+  const p10 = g10.zones.find((z: any) => z.kind === 'pit');
+  check(`落とし穴: レベルで大きくなる（Lv1 ${r1.toFixed(2)}m → Lv10 ${r10.toFixed(2)}m）`, near(p10.r, r10) && near(p10.fall, P.fallSize + P.fallSizePerLv * 9));
+  // what falls: small at Lv1, bigger with levels, never bosses or flyers
+  const fallTest = (level: number, kind: string) => {
+    const t = mk(level);
+    t.zones.push({ id: 1, kind: 'pit', x: 0, z: -20, r: 2, t: 1, dur: 4, dps: 0, burst: 0, fall: P.fallSize + P.fallSizePerLv * (level - 1) });
+    const e = dummy(t, kind, 0, -20);
+    t.step(1 / 60);
+    return !e.alive;
+  };
+  check('落とし穴 Lv1: ゴブリンは落ちる / 重装オークは落ちない', fallTest(1, 'grunt') && !fallTest(1, 'tank'));
+  const lvTank = Math.ceil((ENEMY_STATS.tank.radius - P.fallSize) / P.fallSizePerLv) + 1;
+  check(`落とし穴 Lv${lvTank}: 重装オークも落ちる`, fallTest(lvTank, 'tank'));
+  check('落とし穴: ボス・飛行の敵は落ちない（Lv50でも）', !fallTest(50, 'boss_ogre') && !fallTest(50, 'bat'));
+  const gr = mk();
+  gr.zones.push({ id: 1, kind: 'pit', x: 0, z: -20, r: 2, t: 1, dur: 4, dps: 0, burst: 0, fall: 0.5 });
+  const sk = dummy(gr, 'skeleton', 0, -20, 10);
+  gr.step(1 / 60);
+  const ev = gr.drainEvents();
+  check('落とし穴: 落ちた敵は撃破扱い（復活・分裂しない、コイン・経験値あり）', !sk.alive && ev.some((e: GameEvent) => e.t === 'kill') && !ev.some((e: GameEvent) => e.t === 'revive') && gr.dmgBySource.pit > 0);
+  // dice fall in too
+  const gd = mk();
+  gd.zones.push({ id: 1, kind: 'pit', x: 0, z: -20, r: 2, t: 1, dur: 4, dps: 0, burst: 0, fall: 0.5 });
+  const e2 = dummy(gd, 'grunt', 0.5, -20);
+  const d = { id: 77, volley: 1, phase: 'flight', x: 0, y: 0, z: -10, sx: 0, sy: 0, sz: -10, tx: 0, tz: -20, t: 0.29, dur: 0.3, arc: 1, dirX: 0, dirZ: -1, v: 0,
+    face: 4, value: 4, mul: 1, combo: 0, size: 0.6, pierce: 0, hit: new Set<number>(), mini: 0, hops: 0, settleT: 0, turret: false, spin: 0, rollDist: 3, traveled: 0, bodyHit: 0 };
+  gd.dice.push(d);
+  gd.stats.pitTrap = true;
+  e2.hp = e2.maxHp = 1e9;
+  e2.radius = 5; // too big to fall, so only the die's landing matters
+  gd.step(1 / 60);
+  check('落とし穴: 投げたダイスも穴に着地すると落ちる（ダメージなし）', d.phase === 'fall' && e2.hp === 1e9, d.phase);
+  for (let i = 0; i < 60; i++) gd.step(1 / 60);
+  check('落とし穴: 落ちたダイスは消える', !gd.dice.includes(d));
+  const gro = mk();
+  gro.zones.push({ id: 1, kind: 'pit', x: 0, z: -20, r: 1.5, t: 1, dur: 4, dps: 0, burst: 0, fall: 0.5 });
+  const dr = { ...d, id: 78, phase: 'roll', x: 0, z: -16, v: 8, dirX: 0, dirZ: -1, hit: new Set<number>() };
+  gro.dice.push(dr);
+  for (let i = 0; i < 40 && dr.phase === 'roll'; i++) gro.step(1 / 60);
+  check('落とし穴: 転がるダイスも穴に入ると落ちる', dr.phase === 'fall' && dr.z <= -18.4, `${dr.phase} z ${dr.z.toFixed(2)}`);
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

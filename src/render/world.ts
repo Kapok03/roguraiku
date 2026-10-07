@@ -855,6 +855,13 @@ export class World {
         v.trail = 0;
         this.particles.spawn(d.x, d.y + s / 2, d.z, d.turret ? 0xffd166 : 0xcaf0f8, 1, 0.2, 0.12 * d.size, 0.25, 0, 0);
       }
+    } else if (d.phase === 'fall') {
+      // tumbling down a pit, shrinking out of sight
+      this.axis.set(1, 0, 0.5).normalize();
+      this.qtmp.setFromAxisAngle(this.axis, dt * 10);
+      mesh.quaternion.premultiply(this.qtmp);
+      mesh.scale.setScalar(s * Math.max(0.05, 1 - d.t / 0.6));
+      return;
     } else if (d.phase === 'roll') {
       this.axis.set(d.dirZ, 0, -d.dirX).normalize();
       this.qtmp.setFromAxisAngle(this.axis, (d.v * dt) / (s * 0.5));
@@ -887,6 +894,18 @@ export class World {
       disc.rotation.x = -Math.PI / 2;
       disc.position.y = 0.05;
       g.add(disc);
+    } else if (z.kind === 'pit') {
+      // 落とし穴: a black hole in the board with an earthen rim
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: 0x0b0705, transparent: true, depthWrite: false }));
+      hole.userData.ownMat = true;
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.y = 0.04;
+      g.add(hole);
+      const rim = new THREE.Mesh(new THREE.RingGeometry(1, 1.14, 32), new THREE.MeshBasicMaterial({ color: 0x7f5539, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+      rim.userData.ownMat = true;
+      rim.rotation.x = -Math.PI / 2;
+      rim.position.y = 0.05;
+      g.add(rim);
     } else if (z.kind === 'typhoon') {
       // a spinning funnel of wind
       const disc = new THREE.Mesh(
@@ -936,6 +955,15 @@ export class World {
         const a = Math.random() * Math.PI * 2;
         const rr = Math.random() * z.r * 0.8;
         this.particles.spawn(z.x + Math.cos(a) * rr, 0.2, z.z + Math.sin(a) * rr, Math.random() < 0.5 ? 0xff9e00 : 0xff4800, 1, 0.3, 0.22, 0.6, -3, 1);
+      }
+    } else if (z.kind === 'pit') {
+      // opens and closes over 0.3s
+      const open = Math.min(1, z.t / 0.3, Math.max(0, (z.dur - z.t) / 0.3));
+      o.scale.setScalar(z.r * open);
+      mat.opacity = 0.95;
+      if (open < 1 && Math.random() < 0.4) {
+        const a = Math.random() * Math.PI * 2;
+        this.particles.spawn(z.x + Math.cos(a) * z.r, 0.15, z.z + Math.sin(a) * z.r, 0x9c6644, 1, 1.5, 0.14, 0.4, 4, 1);
       }
     } else if (z.kind === 'typhoon') {
       o.position.set(z.x, 0, z.z);
@@ -1067,6 +1095,11 @@ export class World {
       case 'explosion':
         this.explosionFx(e.x, e.z, e.r, e.big);
         this.addShake(e.big ? 0.35 : 0.15);
+        break;
+      case 'pitfall':
+        // 落とし穴: a puff of dust as something drops in
+        this.particles.spawn(e.x, 0.3, e.z, 0x9c6644, e.die ? 6 : 12, 2.5, 0.2, 0.5, 6, 2);
+        if (!e.die) this.texts.add('落下!', e.x, 2.2, e.z, 'direct', 0.6, 1.4, 0.8);
         break;
       case 'chainboom':
         // 誘爆: a quick red-orange pop

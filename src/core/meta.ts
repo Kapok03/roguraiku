@@ -101,8 +101,9 @@ export const DICE_TYPES: DiceType[] = [
     apply: () => {},
   },
   {
-    id: 'd_twin', name: '双子のダイス', desc: '最初から1投で2個。ただしダイスの大きさ -40%。ゾロ目と好相性。', color: 0xffd6e8, pip: '#8a1c4a',
-    apply: (s) => { s.dicePerThrow += 1; s.size *= 0.6; },
+    id: 'd_pit', name: '落とし穴のダイス', desc: '', color: 0x7f5539, pip: '#ffe8d6',
+    // pits open on the board every few seconds (config/balance.ts DICE.d_pit.pit)
+    apply: (s) => { s.pitTrap = true; },
   },
   {
     id: 'd_gold', name: '黄金のダイス', desc: 'コイン+60%・経験値+15%。攻撃力 -20%。稼ぎ用。', color: 0xffd166, pip: '#7f4f24',
@@ -115,7 +116,7 @@ export const DICE_TYPES: DiceType[] = [
   {
     id: 'd_jackpot', name: '一発勝負のダイス', desc: '出目が 0,0,0,0,0,50。大きさ+50%・攻撃力+100%。このダイスの時だけイカサマがLv4まで上がる。', color: 0xc1121f, pip: '#ffd60a',
     // a 50 also carries 分裂・誘爆・呪い (bonusLv in config/balance.ts).
-  // イカサマ can go one level higher with this dice (Lv4 = only the faces 0 and 50 are left) and shows up 6× as often
+    // イカサマ can go one level higher with this dice (Lv4 = only the faces 0 and 50 are left) and shows up 6× as often
     apply: (s) => { s.faces = [0, 0, 0, 0, 0, 50]; s.size *= 1.5; s.atk *= 2; s.loadedExtraLv += 1; s.loadedOfferMul *= 6; s.jackpotBonusLv = DICE.d_jackpot?.bonusLv ?? 3; },
   },
   {
@@ -129,7 +130,7 @@ for (const d of DICE_TYPES) {
   const c = DICE[d.id];
   if (!c) continue;
   d.name = c.name;
-  d.desc = fillText(c.desc, { bonus: c.bonusLv ?? 0 });
+  d.desc = fillText(c.desc, { bonus: c.bonusLv ?? 0, every: c.pit?.every ?? 0, time: c.pit?.time ?? 0 });
   if (c.cost !== undefined) d.unlock = { cost: c.cost, reqWave: c.reqWave, reqClear: c.reqClear };
 }
 
