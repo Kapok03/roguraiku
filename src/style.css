@@ -1001,3 +1001,17 @@ button {
 .ach-row.flash { animation: ach-flash 1.2s ease-out; }
 @keyframes ach-flash { 0%, 40% { box-shadow: 0 0 0 3px #ffd166, 0 0 18px #ffd166; } 100% { box-shadow: none; } }
 .btn-main.claim-all { width: 100%; margin: 0 0 8px; font-size: 14px; }
+/* バッジの枠: 銅 → 銀 → 金 → 翠玉 → 蒼玉 → 紅玉 → 紫水晶 → ダイヤ（獲得したものだけ） */
+.badge.got[class*='tier-'] { border: 3px solid transparent; background-origin: border-box; background-clip: padding-box, border-box;
+  background-image: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 70%, #fff) 0%, var(--c) 45%, color-mix(in srgb, var(--c) 55%, #000) 100%), var(--frame); }
+.badge.tier-0 { --frame: linear-gradient(135deg, #f0b27a, #a0522d 45%, #f6c79c 60%, #6e3b1f); }
+.badge.tier-1 { --frame: linear-gradient(135deg, #ffffff, #9aa5b1 45%, #e9eef3 60%, #5f6b78); }
+.badge.tier-2 { --frame: linear-gradient(135deg, #fff3b0, #d4a017 45%, #ffe066 60%, #8a6400); }
+.badge.tier-3 { --frame: linear-gradient(135deg, #b7f7d6, #06a77d 45%, #8ef0c2 60%, #035e45); }
+.badge.tier-4 { --frame: linear-gradient(135deg, #bde0fe, #1d4ed8 45%, #93c5fd 60%, #0b2a6b); }
+.badge.tier-5 { --frame: linear-gradient(135deg, #ffb3c1, #c9184a 45%, #ff8fa3 60%, #6a040f); }
+.badge.tier-6 { --frame: linear-gradient(135deg, #e0aaff, #7b2cbf 45%, #c77dff 60%, #3c096c); }
+.badge.tier-7 { --frame: conic-gradient(from 30deg, #ffffff, #bde0fe, #ffffff, #e0aaff, #ffffff, #b7f7d6, #ffffff); box-shadow: 0 0 10px rgba(255, 255, 255, 0.55), 0 2px 0 rgba(0, 0, 0, 0.4); }
+/* the tier mark in the corner (I〜VIII) */
+.badge[data-tier]::before { content: attr(data-tier); position: absolute; bottom: -4px; right: -4px; min-width: 15px; padding: 0 3px; border-radius: 7px; font: 900 9px/14px var(--font); color: #2b1600; background: var(--frame, #ffd166); border: 1px solid rgba(0, 0, 0, 0.35); text-align: center; }
+.badge.big[data-tier]::before { font-size: 11px; line-height: 17px; min-width: 20px; }

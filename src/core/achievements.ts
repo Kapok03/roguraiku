@@ -114,6 +114,18 @@ export function badgeColor(a: AchievementCfg): string {
   return a.color ?? ACHIEVEMENT_TYPES[a.type].color;
 }
 
+/** 枠の素材の名前（tier 0〜7） */
+export const TIER_NAMES = ['銅', '銀', '金', '翠玉', '蒼玉', '紅玉', '紫水晶', 'ダイヤ'];
+
+/** badge frame tier: set in the config, or spread over the series by order (first = bronze, last = diamond) */
+export function badgeTier(a: AchievementCfg): number {
+  if (a.tier !== undefined) return Math.max(0, Math.min(7, a.tier));
+  const series = ACHIEVEMENTS.filter((x) => x.type === a.type && !x.hidden);
+  const i = series.indexOf(a);
+  if (i < 0 || series.length <= 1) return 0;
+  return Math.min(7, Math.round((i * 7) / (series.length - 1)));
+}
+
 /** description with its numbers filled in */
 export function achDesc(a: AchievementCfg): string {
   return fillText(a.desc, { n: fmt(a.target), stage: a.type === 'clear' ? themeOf(a.target).name : '', time: fmtMinutes(a.target) });
