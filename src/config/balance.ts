@@ -199,9 +199,9 @@ export const RESEARCH: Record<string, ResearchCfg> = {
   poison: { cost: 800, reqWave: 7 }, // 毒ダイス
   bounce: { cost: 1800, reqWave: 8 }, // 跳弾
   turret: { cost: 1100, reqWave: 9 }, // レーザー砲台
-  gravity: { cost: 2300, reqWave: 11 }, // 重力ダイス
+  gravity: { cost: 12000, reqWave: 30 }, // 重力ダイス
   curse: { cost: 2000, reqWave: 10 }, // 呪いダイス
-  typhoon: { cost: 2600, reqWave: 11 }, // 台風ダイス
+  typhoon: { cost: 8600, reqWave: 30 }, // 台風ダイス
   chain: { cost: 1800, reqWave: 9 }, // 誘爆ダイス
   soldier: { cost: 2800, reqWave: 12 }, // 兵士ダイス
   meteor: { cost: 3200, reqWave: 13 }, // 流星群
@@ -210,14 +210,14 @@ export const RESEARCH: Record<string, ResearchCfg> = {
   evo_zero: { cost: 6000, reqWave: 12 }, // 絶対零度
   evo_mitosis: { cost: 11000, reqWave: 30 }, // 無限分裂
   evo_jackpot: { cost: 10000, reqWave: 16 }, // ジャックポット
-  evo_blackhole: { cost: 12500, reqWave: 30 }, // ブラックホール
+  evo_blackhole: { cost: 12500, reqClear: 2 }, // ブラックホール
   evo_fortress: { cost: 5800, reqWave: 11 }, // 茨の要塞
   evo_inferno: { cost: 6200, reqWave: 12 }, // 煉獄
   evo_plague: { cost: 4600, reqWave: 13 }, // 疫病
   evo_pinball: { cost: 12800, reqWave: 14 }, // ピンボール
   evo_megalaser: { cost: 6200, reqWave: 15 }, // メガレーザー
   evo_doom: { cost: 6000, reqWave: 15 }, // 死の宣告
-  evo_storm: { cost: 6500, reqWave: 30 }, // 大嵐
+  evo_storm: { cost: 6500, reqClear: 2 }, // 大嵐
   evo_chainblast: { cost: 6000, reqWave: 15 }, // 連鎖爆破
   evo_army: { cost: 7000, reqWave: 17 }, // ダイス軍団
   evo_cataclysm: { cost: 7500, reqWave: 18 }, // 天変地異

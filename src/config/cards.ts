@@ -161,9 +161,9 @@ export const SKILLS = {
   },
   /** 兵士ダイス：止まったダイスが兵士になって近くの敵を攻撃 */
   soldier: {
-    name: '兵士ダイス', rarity: 'epic', maxLv: 5,
+    name: '兵士ダイス', rarity: 'rare', maxLv: 5,
     desc: '止まったダイスが{time}秒間 青い兵士になり、近くの敵に魔法を撃つ（攻撃力×{mul}・持っているスキルの効果がランダムで付く・最大{max}体）。{witch}%で魔女の兵士になり、周りの敵に毎秒 毒ダメージと減速を与える',
-    mul: [0.6, 0.8, 1, 1.2, 1.5], // 魔法1発のダメージ = 攻撃力 × これ
+    mul: [1, 1.25, 1.75, 2, 2.5], // 魔法1発のダメージ = 攻撃力 × これ
     time: [4, 5, 6, 7, 8], // 兵士がいる秒数
     interval: 0.7, // 魔法を撃つ間隔(秒)
     range: 6, // 魔法が届く距離(m)
@@ -277,7 +277,7 @@ export const EVOS = {
   army: {
     name: 'ダイス軍団',
     desc: '【進化】1個のダイスから兵士が{per}体、いる時間×{time}・威力×{mul}（最大{max}体）',
-    perDie: 2, timeMul: 1.5, dmgMul: 1.3, maxSoldiers: 12,
+    perDie: 2, timeMul: 1.5, dmgMul: 1.3, maxSoldiers: 24,
   },
   /** 天変地異（流星群 + 会心の六） */
   cataclysm: {
