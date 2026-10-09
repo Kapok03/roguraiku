@@ -1899,9 +1899,7 @@ export class Game {
     if (c.kind === 'skill' && lv === 0 && this.skillCount >= this.stats.skillSlots) return false;
     if (c.kind === 'evo') {
       const ev = c.evo!;
-      // 宝箱の目利き Lv3: a chest already offers the evolution at skill Lv4
-      const need = this.pendingChests > 0 && this.stats.chestEye >= 3 ? 4 : 5;
-      if ((this.owned[ev.skill] ?? 0) < need || (this.owned[ev.partner] ?? 0) < 1) return false;
+      if ((this.owned[ev.skill] ?? 0) < 5 || (this.owned[ev.partner] ?? 0) < 1) return false;
     }
     return true;
   }

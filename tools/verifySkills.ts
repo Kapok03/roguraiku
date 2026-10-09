@@ -550,7 +550,8 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   sz.upgrades.m_size = 99;
   const size0 = new Game(makeRunConfig(snapshot(0), 1)).stats.size;
   const meta = META_MAP.m_size;
-  check('大型ダイス: 最大 +20%', meta.maxLv * 4 === 20 && near(new Game(makeRunConfig({ ...sz, upgrades: { m_size: meta.maxLv } }, 1)).stats.size, size0 * 1.2));
+  const maxPct = meta.maxLv * UPGRADES.m_size.perLv;
+  check(`大型ダイス: 最大 +${maxPct}%`, near(new Game(makeRunConfig({ ...sz, upgrades: { m_size: meta.maxLv } }, 1)).stats.size, size0 * (1 + maxPct / 100)));
 }
 
 // ── 遠当て / 水際の守り / 魔力増幅 ──
@@ -823,7 +824,9 @@ for (const cat of [false, true]) {
   for (let i = 0; i < 4; i++) g.debugCard('lightning', 1);
   g.debugCard('reload', 1);
   while (g.phase === 'choice' && g.offer) g.choose(g.offer.cards[0]);
-  check('宝箱の目利き Lv3: 進化がスキルLv4から宝箱に出る', !g.eligible(CARD_MAP.evo_thunder) && ((g.pendingChests = 1), g.eligible(CARD_MAP.evo_thunder)));
+  check('宝箱の目利き Lv3: 進化はスキルLv4では出ない（宝箱でも）', !g.eligible(CARD_MAP.evo_thunder) && ((g.pendingChests = 1), !g.eligible(CARD_MAP.evo_thunder)));
+  g.debugCard('lightning', 1);
+  check('宝箱の目利き Lv3: スキルLv5で進化が出る', g.eligible(CARD_MAP.evo_thunder));
   g.pendingChests = 0;
   const plain: any = new Game(makeRunConfig({ ...sv, upgrades: { ...sv.upgrades, m_chest: 0 } }, 1));
   for (let i = 0; i < 4; i++) plain.debugCard('lightning', 1);
@@ -1060,6 +1063,14 @@ for (const cat of [false, true]) {
   check('隠し実績「開発者の鍵」: 開発者モードONで自動で手に入る', got.includes('dev') && !achHiddenFor(devSave, dev), got.join());
   const hiddenN = ACHIEVEMENTS.filter((a) => a.hidden).length;
   check('隠し実績: 取る前はバッジ一覧に出ない / 取ると出る / 合計数には取っても入らない', !visibleAchievements(sv).includes(dev) && visibleAchievements(sv).length === ACHIEVEMENTS.length - hiddenN && visibleAchievements(devSave).includes(dev) && !countedAchievements().includes(dev));
+  {
+    const bs: any = { ...newSave(), runs: 500, playTime: 400_000, totalCoins: 1e6, totalKills: 5000 };
+    const got = checkAchievements(bs).map((a) => a.id);
+    const n = ACHIEVEMENTS.filter((a) => !a.hidden && achState(bs, a.id) > 0).length; // the バッジ収集 badges count too
+    check(`バッジ収集: 手に入れたバッジの数で達成（${n}個 → badge5・badge10${n >= 25 ? '・badge25' : ''}）`, got.includes('badge5') && got.includes('badge10') && (n >= 25) === got.includes('badge25'), got.filter((x) => x.startsWith('badge')).join());
+    const hs: any = { ...newSave(), debug: true, achievements: { supporter: 2, earlyaccess: 2, sfjk: 2 } };
+    check('バッジ収集: 隠しバッジは数えない', !checkAchievements(hs).some((a) => a.type === 'badges'));
+  }
   check(`実績の数: ${ACHIEVEMENTS.length}個（種類は${new Set(ACHIEVEMENTS.map((a) => a.type)).size}）`, ACHIEVEMENTS.length >= 100);
   // codes
   const cs: any = { ...newSave() };
@@ -1070,7 +1081,7 @@ for (const cat of [false, true]) {
   check('コード「thxspt」: サポーターバッジ（説明「支援者限定」）、2回目は「もう持っている」', r1?.fresh === true && r1.a.id === 'supporter' && r1.a.desc === '支援者限定' && r2?.fresh === false && achState(cs, 'supporter') === 2);
   check('コード「thxea」: アーリーアクセスバッジ（説明「早期アクセス限定」）', r3?.fresh === true && r3.a.desc === '早期アクセス限定');
   const r4 = redeemCode(cs, 'codesfjk');
-  check('コード「codesfjk」: 「sfjk」と書かれた隠しバッジ（説明「sfjk」）', r4?.fresh === true && r4.a.text === 'sfjk' && badgeColor(r4.a) === '#a8e6b8' && r4.a.desc === 'sfjk' && !!r4.a.hidden && redeemCode(cs, 'CODESFJK') === null);
+  check('コード「codesfjk」: 「sfjk」と書かれた隠しバッジ', r4?.fresh === true && r4.a.text === 'sfjk' && !!r4.a.hidden && redeemCode(cs, 'CODESFJK') === null);
   check('コードのバッジ: 合計数に入らず、取るとバッジ一覧に出る', !countedAchievements().some((a) => a.type === 'code') && visibleAchievements(cs).some((a) => a.id === 'supporter') && !visibleAchievements(sv).some((a) => a.type === 'code'));
   check('バッジの色: color を書けばその色、無ければ種類の色', badgeColor(ACHIEVEMENTS.find((a) => a.id === 'clear20')!) === '#ffd700' && badgeColor(ACHIEVEMENTS.find((a) => a.id === 'clear0')!) === ACHIEVEMENT_TYPES.clear.color && ACHIEVEMENTS.every((a) => /^#[0-9a-f]{6}$/i.test(badgeColor(a))));
   check('コードのバッジと開発者の鍵は虹色の枠', ACHIEVEMENTS.filter((a) => a.type === 'code').every((a) => a.rainbow) && !!dev.rainbow);

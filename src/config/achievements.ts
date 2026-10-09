@@ -37,6 +37,7 @@ export type AchievementType =
   | 'runs' // 遊んだ回数
   | 'research' // 研究した数
   | 'upgrades' // 永久強化の合計レベル
+  | 'badges' // 手に入れたバッジの数（隠しバッジは数えない）
   | 'playtime' // 総プレイ時間（target は分。説明文の {time} は「30分」「10時間」のように表示）
   | 'debug' // 開発者モードをONにした（target は 1）
   | 'code'; // コード入力で手に入る（code に入力する文字を書く）
@@ -56,6 +57,7 @@ export const ACHIEVEMENT_TYPES: Record<AchievementType, { label: string; color: 
   runs: { label: 'プレイ回数', color: '#4cc9f0' },
   research: { label: '研究', color: '#3a86ff' },
   upgrades: { label: '永久強化', color: '#2a9d8f' },
+  badges: { label: 'バッジ収集', color: '#ffd166' },
   playtime: { label: 'プレイ時間', color: '#adb5bd' },
   debug: { label: '隠し', color: '#06d6a0' },
   code: { label: '特別', color: '#ff70a6' },
@@ -242,6 +244,14 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'time1200', type: 'playtime', target: 1200, name: 'ダイスと共に', desc: '合計{time}遊ぶ', reward: 30_000, icon: 'timer' },
   { id: 'time3000', type: 'playtime', target: 3000, name: '人生の一部', desc: '合計{time}遊ぶ', reward: 100_000, icon: 'timer' },
   { id: 'time6000', type: 'playtime', target: 6000, name: '永住権', desc: '合計{time}遊ぶ', reward: 300_000, icon: 'timer' },
+  // バッジ収集
+  { id: 'badge5', type: 'badges', target: 5, name: 'コレクター見習い', desc: 'バッジを{n}個手に入れる', reward: 300, icon: 'trophy' },
+  { id: 'badge10', type: 'badges', target: 10, name: 'バッジ好き', desc: 'バッジを{n}個手に入れる', reward: 800, icon: 'trophy' },
+  { id: 'badge25', type: 'badges', target: 25, name: '収集家', desc: 'バッジを{n}個手に入れる', reward: 3000, icon: 'trophy' },
+  { id: 'badge50', type: 'badges', target: 50, name: '陳列棚', desc: 'バッジを{n}個手に入れる', reward: 12_000, icon: 'trophy' },
+  { id: 'badge75', type: 'badges', target: 75, name: '博物館', desc: 'バッジを{n}個手に入れる', reward: 40_000, icon: 'trophy' },
+  { id: 'badge100', type: 'badges', target: 100, name: '伝説の収集家', desc: 'バッジを{n}個手に入れる', reward: 150_000, icon: 'trophy' },
+  { id: 'badge125', type: 'badges', target: 125, name: 'コンプリート', desc: 'バッジを{n}個手に入れる', reward: 1_000_000, icon: 'trophy' },
   // 隠し（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
   { id: 'dev', type: 'debug', target: 1, name: '開発者の鍵', desc: '開発者モードを有効にする', reward: 0, icon: 'wrench', hidden: true, rainbow: true },
   // コードで手に入る隠しバッジ（設定の「総プレイ時間」を5回タップ → コード入力。code に入力する文字）

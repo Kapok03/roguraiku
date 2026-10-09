@@ -168,8 +168,8 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 1, baseCost: 1_000_000, growth: 1, perLv: 1, reqClear: 10, // （ON/OFF）
   },
   m_chest: {
-    name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）、Lv3で進化に必要なスキルがLv4に', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる',
-    maxLv: 3, baseCost: 20_000, growth: 3, perLv: 50, reqWave: 10, // 宝箱でスキル・進化素材が出やすい +%（Lv3で進化に必要なスキルがLv4に）
+    name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる',
+    maxLv: 3, baseCost: 20_000, growth: 3, perLv: 50, reqWave: 10, // 宝箱でスキル・進化素材が出やすい +%
   },
 };
 
