@@ -469,7 +469,7 @@ export const CARDS: CardDef[] = ([
     evo: { skill: 'meteor', partner: 'six' },
   },
   {
-    id: 'evo_trinity', name: '三元素の極み', icon: 'orbit', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    id: 'evo_trinity', name: '三元素の極み', icon: 'trinity', rarity: 'legendary', kind: 'evo', maxLv: 1,
     vars: () => ({ mul: EVOS.trinity.dmgMul, radius: EVOS.trinity.radius, burst: pct(EVOS.trinity.burstMul), freeze: EVOS.trinity.freezeTime }),
     apply: evo('evo_trinity'),
     evo: { skill: 'fire', partner: 'lightning', need: { fire: 5, lightning: 5, frost: 5 } },
