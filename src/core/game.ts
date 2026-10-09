@@ -435,8 +435,16 @@ export class Game {
     return this.stats.skills[id] ?? 0;
   }
 
+  /** skill slots in use: skills merged by an owned evolution (三元素の極み) take up one slot together */
   get skillCount(): number {
-    return CARDS.filter((c) => c.kind === 'skill' && (this.owned[c.id] ?? 0) > 0).length;
+    const owned = CARDS.filter((c) => c.kind === 'skill' && (this.owned[c.id] ?? 0) > 0).map((c) => c.id);
+    let n = owned.length;
+    for (const e of CARDS) {
+      if (e.kind !== 'evo' || !this.owned[e.id]) continue;
+      const merged = evoNeeds(e).filter(([id]) => CARD_MAP[id]?.kind === 'skill' && owned.includes(id)).length;
+      if (merged > 1) n -= merged - 1;
+    }
+    return n;
   }
 
   private emit(e: GameEvent) {

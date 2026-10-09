@@ -195,9 +195,15 @@ export function skillPips(g: Game): string {
   const evoOf = new Map<string, string>();
   // an evolution marks every skill in its recipe (三元素の極み: fire, lightning and frost)
   for (const c of CARDS) if (c.kind === 'evo' && g.owned[c.id]) for (const [n] of evoNeeds(c)) if (CARD_MAP[n]?.kind === 'skill') evoOf.set(n, c.id);
+  const shown = new Set<string>();
   return CARDS.filter((c) => c.kind === 'skill' && (g.owned[c.id] ?? 0) > 0)
     .map((c) => {
       const evo = evoOf.get(c.id);
+      // skills merged into one evolution share a single pip
+      if (evo) {
+        if (shown.has(evo)) return '';
+        shown.add(evo);
+      }
       const ic = evo ? CARD_MAP[evo].icon : c.icon;
       return `<div class="skill-pip ${evo ? 'evo' : ''}" title="${evo ? CARD_MAP[evo].name : c.name}">${icon(ic, 18)}<b>${evo ? '★' : g.owned[c.id]}</b></div>`;
     })

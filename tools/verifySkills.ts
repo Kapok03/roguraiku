@@ -1162,6 +1162,8 @@ for (const cat of [false, true]) {
   const fz = (gg: any) => { settleAt(gg, 0, -30); return gg.zones.filter((z: any) => z.kind === 'fire').map((z: any) => z.dps)[0]; };
   check(`三元素の極み: 炎の毎秒ダメージ ×${T.dmgMul}`, near(fz(g) ?? 0, (fz(base) ?? 0) * T.dmgMul));
   const lb = (gg: any) => { const t = dummy(gg, 'grunt', 3, -40); gg.chainLightning(0, -40, 100); const h = gg.drainEvents().find((x: GameEvent) => x.t === 'hit' && x.src === 'lightning'); t.alive = false; return (h as any)?.dmg ?? 0; };
+  check('三元素の極み: 進化すると3つのスキルがスキル枠1つにまとまる', base.skillCount === 3 && g.skillCount === 1, `${base.skillCount} → ${g.skillCount}`);
+  check('三元素の極み: 空いた枠に新しいスキルを入れられる', ((g.stats.skillSlots = 2), g.eligible(CARD_MAP.explosion)) && ((base.stats.skillSlots = 3), !base.eligible(CARD_MAP.explosion)));
   check(`三元素の極み: 雷撃のダメージ ×${T.dmgMul}`, near(lb(g), lb(base) * T.dmgMul), `${lb(g)} / ${lb(base)}`);
 }
 
