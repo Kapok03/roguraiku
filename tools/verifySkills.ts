@@ -823,7 +823,9 @@ for (const cat of [false, true]) {
   for (let i = 0; i < 4; i++) g.debugCard('lightning', 1);
   g.debugCard('reload', 1);
   while (g.phase === 'choice' && g.offer) g.choose(g.offer.cards[0]);
-  check('宝箱の目利き Lv3: 進化がスキルLv4から宝箱に出る', !g.eligible(CARD_MAP.evo_thunder) && ((g.pendingChests = 1), g.eligible(CARD_MAP.evo_thunder)));
+  check('宝箱の目利き Lv3: 進化はスキルLv4では出ない（宝箱でも）', !g.eligible(CARD_MAP.evo_thunder) && ((g.pendingChests = 1), !g.eligible(CARD_MAP.evo_thunder)));
+  g.debugCard('lightning', 1);
+  check('宝箱の目利き Lv3: スキルLv5で進化が出る', g.eligible(CARD_MAP.evo_thunder));
   g.pendingChests = 0;
   const plain: any = new Game(makeRunConfig({ ...sv, upgrades: { ...sv.upgrades, m_chest: 0 } }, 1));
   for (let i = 0; i < 4; i++) plain.debugCard('lightning', 1);
@@ -1060,6 +1062,14 @@ for (const cat of [false, true]) {
   check('隠し実績「開発者の鍵」: 開発者モードONで自動で手に入る', got.includes('dev') && !achHiddenFor(devSave, dev), got.join());
   const hiddenN = ACHIEVEMENTS.filter((a) => a.hidden).length;
   check('隠し実績: 取る前はバッジ一覧に出ない / 取ると出る / 合計数には取っても入らない', !visibleAchievements(sv).includes(dev) && visibleAchievements(sv).length === ACHIEVEMENTS.length - hiddenN && visibleAchievements(devSave).includes(dev) && !countedAchievements().includes(dev));
+  {
+    const bs: any = { ...newSave(), runs: 500, playTime: 400_000, totalCoins: 1e6, totalKills: 5000 };
+    const got = checkAchievements(bs).map((a) => a.id);
+    const n = ACHIEVEMENTS.filter((a) => !a.hidden && achState(bs, a.id) > 0).length; // the バッジ収集 badges count too
+    check(`バッジ収集: 手に入れたバッジの数で達成（${n}個 → badge5・badge10${n >= 25 ? '・badge25' : ''}）`, got.includes('badge5') && got.includes('badge10') && (n >= 25) === got.includes('badge25'), got.filter((x) => x.startsWith('badge')).join());
+    const hs: any = { ...newSave(), debug: true, achievements: { supporter: 2, earlyaccess: 2, sfjk: 2 } };
+    check('バッジ収集: 隠しバッジは数えない', !checkAchievements(hs).some((a) => a.type === 'badges'));
+  }
   check(`実績の数: ${ACHIEVEMENTS.length}個（種類は${new Set(ACHIEVEMENTS.map((a) => a.type)).size}）`, ACHIEVEMENTS.length >= 100);
   // codes
   const cs: any = { ...newSave() };

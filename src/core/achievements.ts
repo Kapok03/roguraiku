@@ -72,6 +72,8 @@ export function achValue(save: SaveData, type: AchievementType, run?: RunProgres
       return Math.floor(save.playTime / 60);
     case 'debug':
       return save.debug ? 1 : 0;
+    case 'badges':
+      return ACHIEVEMENTS.filter((a) => !a.hidden && achState(save, a.id) > 0).length;
     case 'code':
       return 0; // only ever given by redeemCode
   }
@@ -143,13 +145,18 @@ export function fmtMinutes(min: number): string {
 export function checkAchievements(save: SaveData, run?: RunProgress): AchievementCfg[] {
   save.achievements ??= {};
   const fresh: AchievementCfg[] = [];
-  for (const a of ACHIEVEMENTS) {
-    if (achState(save, a.id) === 1 && a.reward <= 0) save.achievements[a.id] = 2; // nothing to take
-    if (achState(save, a.id) || a.type === 'code') continue;
-    if (achDone(save, a, run)) {
-      // nothing to take → straight to "taken" (no claim button / red dot)
-      save.achievements[a.id] = a.reward > 0 ? 1 : 2;
-      fresh.push(a);
+  // repeat while something new turns up: a new badge can complete a バッジ収集 goal
+  for (let added = true; added; ) {
+    added = false;
+    for (const a of ACHIEVEMENTS) {
+      if (achState(save, a.id) === 1 && a.reward <= 0) save.achievements[a.id] = 2; // nothing to take
+      if (achState(save, a.id) || a.type === 'code') continue;
+      if (achDone(save, a, run)) {
+        // nothing to take → straight to "taken" (no claim button / red dot)
+        save.achievements[a.id] = a.reward > 0 ? 1 : 2;
+        fresh.push(a);
+        added = true;
+      }
     }
   }
   return fresh;
