@@ -125,7 +125,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_revive: {
     name: '不屈の魂', effect: 'ライフが0になっても1ランに{v}回 全回復して復活', before: 'ライフが0になっても1回だけ全回復して復活する',
-    maxLv: 1, baseCost: 1_00_000, growth: 1, perLv: 1, // （復活回数）
+    maxLv: 1, baseCost: 1_000_000, growth: 1, perLv: 1, // （復活回数）
   },
   m_gold: {
     name: '徴税官', effect: '獲得コイン +{v}%',
