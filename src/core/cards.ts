@@ -40,7 +40,8 @@ export interface CardDef {
   unlock?: ResearchCfg;
   /** extra condition for appearing in offers */
   requires?: (owned: Record<string, number>, s: RunStats, threat: number) => boolean;
-  evo?: { skill: SkillId; partner: string };
+  /** skill Lv5 + partner (any level); `need` lists every card and level for bigger recipes (三元素の極み) */
+  evo?: { skill: SkillId; partner: string; need?: Record<string, number> };
   tags?: string[];
 }
 
@@ -467,6 +468,12 @@ export const CARDS: CardDef[] = ([
     apply: evo('evo_cataclysm'),
     evo: { skill: 'meteor', partner: 'six' },
   },
+  {
+    id: 'evo_trinity', name: '三元素の極み', icon: 'orbit', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ mul: EVOS.trinity.dmgMul, radius: EVOS.trinity.radius, burst: pct(EVOS.trinity.burstMul), freeze: EVOS.trinity.freezeTime }),
+    apply: evo('evo_trinity'),
+    evo: { skill: 'fire', partner: 'lightning', need: { fire: 5, lightning: 5, frost: 5 } },
+  },
 
 
   // ───────────── UTIL (fallback, always available) ─────────────
@@ -518,17 +525,23 @@ for (const [a, b] of SYNERGY_PAIRS) {
   (SYNERGY[b] ??= new Set()).add(a);
 }
 
+/** every card an evolution needs, with the level (default: the skill at Lv5 + the partner at any level) */
+export function evoNeeds(c: CardDef): [string, number][] {
+  const e = c.evo!;
+  return e.need ? Object.entries(e.need) : [[e.skill, 5], [e.partner, 1]];
+}
+
 /** Hint badge for a card in the current build. */
 export function cardHint(id: string, owned: Record<string, number>, unlocked: Set<string>): 'evo' | 'synergy' | null {
   for (const c of CARDS) {
     if (c.kind !== 'evo' || owned[c.id] || !unlocked.has(c.id)) continue;
-    const { skill, partner } = c.evo!;
-    if (id === partner && (owned[skill] ?? 0) > 0) return 'evo';
-    if (id === skill && (owned[partner] ?? 0) > 0) return 'evo';
+    const needs = evoNeeds(c).map(([n]) => n);
+    // part of a recipe you've already started
+    if (needs.includes(id) && needs.some((n) => n !== id && (owned[n] ?? 0) > 0)) return 'evo';
   }
   const syn = SYNERGY[id];
   // a pair that is the recipe of an evolution not researched yet stays quiet (no spoiler)
-  const secret = (o: string) => CARDS.some((c) => c.kind === 'evo' && !unlocked.has(c.id) && ((c.evo!.skill === id && c.evo!.partner === o) || (c.evo!.skill === o && c.evo!.partner === id)));
+  const secret = (o: string) => CARDS.some((c) => c.kind === 'evo' && !unlocked.has(c.id) && evoNeeds(c).some(([n]) => n === id) && evoNeeds(c).some(([n]) => n === o));
   if (syn) for (const o of syn) if ((owned[o] ?? 0) > 0 && !secret(o)) return 'synergy';
   return null;
 }

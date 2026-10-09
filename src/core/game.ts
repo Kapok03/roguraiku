@@ -4,7 +4,7 @@ import {
   type BossAI, type EnemyDef, type EnemyKind,
 } from './enemies';
 import { THEMES, themeIndex } from './themes';
-import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, type CardDef } from './cards';
+import { CARDS, CARD_MAP, RARITY_WEIGHT, RARITY_LUCK, SHIELD_THREAT, SK, evoNeeds, type CardDef } from './cards';
 import { EVOS, ITEMS, SKILLS, STATS } from '../config/cards';
 import { DICE, UPGRADES } from '../config/balance';
 import { ELITE } from '../config/enemies';
@@ -23,7 +23,7 @@ const PIT_EDGE = 0.3;
 export const MAX_THROW_Z = -0.8;
 /** damage sources that count as skill effects (魔力増幅) */
 const SKILL_SOURCES = new Set<DamageSource>([
-  'lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop', 'typhoon', 'chain', 'soldier', 'meteor',
+  'lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop', 'typhoon', 'chain', 'soldier', 'meteor', 'trinity',
 ]);
 /** damage dealt by the thrown dice themselves (会心 can trigger, 誘爆 starts from these) */
 const DIE_SOURCES = new Set<DamageSource>(['impact', 'roll', 'hop', 'mini']);
@@ -181,7 +181,7 @@ export interface Projectile {
 
 export type DamageSource =
   | 'impact' | 'roll' | 'hop' | 'mini' | 'lightning' | 'explosion' | 'fire' | 'poison'
-  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor' | 'pit';
+  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor' | 'pit' | 'trinity';
 
 export type GameEvent =
   | { t: 'throw'; n: number; tx: number; tz: number; turret?: number }
@@ -212,6 +212,7 @@ export type GameEvent =
   | { t: 'sweep'; x: number; z: number }
   | { t: 'crit'; x: number; y: number; z: number }
   | { t: 'chainboom'; x: number; z: number; r: number }
+  | { t: 'trinity'; x: number; z: number; r: number }
   | { t: 'soldiermagic'; x: number; z: number; tx: number; tz: number; skill: string }
   | { t: 'pitfall'; x: number; z: number; die: boolean }
   | { t: 'soldierhit'; id: number; x: number; z: number; tx: number; tz: number }
@@ -945,7 +946,7 @@ export class Game {
     const thunder = !!s.evos.evo_thunder;
     let targets = SK.lightningTargets(lv) + (thunder ? EVOS.thunder.extraTargets : 0);
     const range = SK.lightningRange + (thunder ? EVOS.thunder.extraRange : 0);
-    const dmg = base * SK.lightningMul(lv);
+    const dmg = base * SK.lightningMul(lv) * (s.evos.evo_trinity ? EVOS.trinity.dmgMul : 1);
     const pts: [number, number, number][] = [[x, 0.4, z]];
     const done = new Set<number>();
     let cx = x;
@@ -999,7 +1000,7 @@ export class Game {
     const zone = (zx: number, zr: number, delay: number) =>
       this.zones.push({
         id: this.nextId++, kind: 'fire', x: zx, z, r: zr, t: -delay, dur: SK.fireDur * (inf ? EVOS.inferno.durationMul : 1),
-        dps: this.stats.atk * SK.fireDpsMul(lv) * (inf ? EVOS.inferno.dmgMul : 1), burst: 0,
+        dps: this.stats.atk * SK.fireDpsMul(lv) * (inf ? EVOS.inferno.dmgMul : 1) * (this.stats.evos.evo_trinity ? EVOS.trinity.dmgMul : 1), burst: 0,
       });
     zone(x, r, 0);
     // 煉獄: the flames spread out to both sides
@@ -1106,6 +1107,15 @@ export class Game {
     }
     this.chainLightning(d.x, d.z, base);
     if (s.skills.fire) this.addFire(d.x, d.z, s.skills.fire);
+    if (s.evos.evo_trinity) {
+      // 三元素の極み: one big burst that freezes, and the fire / lightning above already burn and strike there
+      const T = EVOS.trinity;
+      this.emit({ t: 'trinity', x: d.x, z: d.z, r: T.radius });
+      this.aoe(d.x, d.z, T.radius, base * T.burstMul, 'trinity', (e) => {
+        if (!e.alive || e.def.boss) return;
+        e.freezeT = Math.max(e.freezeT, T.freezeTime);
+      });
+    }
     const tl = s.skills.typhoon ?? 0;
     if (tl) {
       const st = s.evos.evo_storm;
@@ -1886,7 +1896,7 @@ export class Game {
 
   /** a card some owned skill needs to evolve */
   private isEvoPartner(id: string): boolean {
-    return CARDS.some((c) => c.kind === 'evo' && c.evo!.partner === id && (this.owned[c.evo!.skill] ?? 0) > 0 && !this.owned[c.id]);
+    return CARDS.some((c) => c.kind === 'evo' && c.evo!.skill !== id && evoNeeds(c).some(([n]) => n === id) && (this.owned[c.evo!.skill] ?? 0) > 0 && !this.owned[c.id]);
   }
 
   private eligible(c: CardDef): boolean {
@@ -1898,8 +1908,7 @@ export class Game {
     if (c.requires && !c.requires(this.owned, this.stats, this.threat)) return false;
     if (c.kind === 'skill' && lv === 0 && this.skillCount >= this.stats.skillSlots) return false;
     if (c.kind === 'evo') {
-      const ev = c.evo!;
-      if ((this.owned[ev.skill] ?? 0) < 5 || (this.owned[ev.partner] ?? 0) < 1) return false;
+      if (evoNeeds(c).some(([id, lv]) => (this.owned[id] ?? 0) < lv)) return false;
     }
     return true;
   }

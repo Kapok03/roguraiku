@@ -1141,5 +1141,29 @@ for (const cat of [false, true]) {
   check('研究済みの進化: 「進化素材」が出る', cardHint('reload', owned, un) === 'evo');
 }
 
+// ── 三元素の極み（火炎・雷撃・氷結 すべてLv5） ──
+{
+  const T = EVOS.trinity;
+  const mk = (cards: Record<string, number>) => setup(cards);
+  const four = mk({ fire: 5, lightning: 5, frost: 4 });
+  check('三元素の極み: 3つのうち1つでもLv5未満なら出ない', !four.eligible(CARD_MAP.evo_trinity));
+  const all = mk({ fire: 5, lightning: 5, frost: 5 });
+  check('三元素の極み: 火炎・雷撃・氷結がすべてLv5で出る', all.eligible(CARD_MAP.evo_trinity));
+  check('三元素の極み: 雷撃Lv5＋早撃ちの雷神の裁きとは別（研究すれば両方取れる）', CARD_MAP.evo_trinity.evo!.need!.frost === 5);
+  // effects
+  const base = mk({ fire: 5, lightning: 5, frost: 5 });
+  const g = mk({ fire: 5, lightning: 5, frost: 5, evo_trinity: 1 });
+  const e = dummy(g, 'grunt', T.radius - 0.3, -20);
+  const boss = dummy(g, 'boss_ogre', -(T.radius - 0.5), -20);
+  settleAt(g, 0, -20);
+  const ev = g.drainEvents();
+  const burst = ev.filter((x: GameEvent) => x.t === 'hit' && x.src === 'trinity');
+  check(`三元素の極み: 止まると半径${T.radius}mの大爆発（凍結・ボスは凍らない）`, ev.some((x: GameEvent) => x.t === 'trinity') && burst.length >= 2 && e.freezeT > 0 && boss.freezeT === 0, `hits ${burst.length}, freeze ${e.freezeT}/${boss.freezeT}`);
+  const fz = (gg: any) => { settleAt(gg, 0, -30); return gg.zones.filter((z: any) => z.kind === 'fire').map((z: any) => z.dps)[0]; };
+  check(`三元素の極み: 炎の毎秒ダメージ ×${T.dmgMul}`, near(fz(g) ?? 0, (fz(base) ?? 0) * T.dmgMul));
+  const lb = (gg: any) => { const t = dummy(gg, 'grunt', 3, -40); gg.chainLightning(0, -40, 100); const h = gg.drainEvents().find((x: GameEvent) => x.t === 'hit' && x.src === 'lightning'); t.alive = false; return (h as any)?.dmg ?? 0; };
+  check(`三元素の極み: 雷撃のダメージ ×${T.dmgMul}`, near(lb(g), lb(base) * T.dmgMul), `${lb(g)} / ${lb(base)}`);
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
 if (fails) process.exit(1);

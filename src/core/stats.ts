@@ -19,7 +19,7 @@ export type SkillId =
 export type EvoId =
   | 'evo_thunder' | 'evo_meteor' | 'evo_zero' | 'evo_mitosis' | 'evo_jackpot' | 'evo_blackhole'
   | 'evo_fortress' | 'evo_inferno' | 'evo_plague' | 'evo_pinball' | 'evo_megalaser'
-  | 'evo_doom' | 'evo_storm' | 'evo_chainblast' | 'evo_army' | 'evo_cataclysm';
+  | 'evo_doom' | 'evo_storm' | 'evo_chainblast' | 'evo_army' | 'evo_cataclysm' | 'evo_trinity';
 
 /** All numbers the simulation needs during a run. Built from meta + dice type + cards. */
 export interface RunStats {

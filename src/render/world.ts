@@ -1159,6 +1159,16 @@ export class World {
         this.particles.spawn(e.x, 0.3, e.z, 0x9c6644, e.die ? 6 : 12, 2.5, 0.2, 0.5, 6, 2);
         if (!e.die) this.popupsEnabled && this.texts.add('落下!', e.x, 2.2, e.z, 'direct', 0.6, 1.4, 0.8);
         break;
+      case 'trinity':
+        // 三元素の極み: fire, ice and lightning rings bursting together
+        this.ring(e.x, e.z, e.r, 0xff5400, 0.35, 0.5);
+        this.ring(e.x, e.z, e.r * 0.8, 0x90e0ef, 0.35, 0.45);
+        this.ring(e.x, e.z, e.r * 0.6, 0xffe066, 0.3, 0.4);
+        this.particles.spawn(e.x, 0.6, e.z, 0xff7b00, 10, 6, 0.2, 0.5, 5, 2);
+        this.particles.spawn(e.x, 0.6, e.z, 0xcaf0f8, 10, 6, 0.2, 0.5, 5, 2);
+        this.particles.spawn(e.x, 1, e.z, 0xfff3b0, 8, 7, 0.14, 0.35, 3, 2);
+        this.addShake(0.15);
+        break;
       case 'chainboom':
         // 誘爆: a quick red-orange pop
         this.ring(e.x, e.z, e.r, 0xff5400, 0.3, 0.45);

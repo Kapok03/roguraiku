@@ -285,6 +285,15 @@ export const EVOS = {
     desc: '【進化】隕石の数×{count}・爆発の範囲+{radius}m',
     countMul: 2, extraRadius: 1,
   },
+  /** 三元素の極み（火炎 Lv5 + 雷撃 Lv5 + 氷結 Lv5）：3つの元素がひとつに */
+  trinity: {
+    name: '三元素の極み',
+    desc: '【進化】雷撃・炎の威力×{mul}。止まったダイスが元素の大爆発を起こす（半径{radius}m・{burst}ダメージ）。巻き込んだ敵は{freeze}秒凍りつき、炎と雷に包まれる',
+    dmgMul: 1.5, // 雷撃のダメージ・炎の毎秒ダメージの倍率
+    radius: 3, // 大爆発の半径(m)
+    burstMul: 1.2, // 大爆発のダメージ = ダイスのダメージ × これ
+    freezeTime: 1, // 凍りつく秒数（ボスは凍らない）
+  },
 };
 
 export const STATS = {

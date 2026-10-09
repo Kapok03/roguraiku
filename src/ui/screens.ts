@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, badgeColor, badgeTier, countedAchievements, fmtMinutes, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
-import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, type CardDef } from '../core/cards';
+import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, evoNeeds, type CardDef } from '../core/cards';
 import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, mixedBossPool, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
@@ -392,7 +392,7 @@ function codexTab(save: SaveData): string {
     ['進化（スキルLv5＋対応カードで宝箱に出現）', CARDS.filter((c) => c.kind === 'evo')],
   ];
   const evoInfo = CARDS.filter((c) => c.kind === 'evo')
-    .map((c) => `<div class="evo-recipe">${icon(c.icon, 16)}<b>${c.name}</b><span>＝ ${CARD_MAP[c.evo!.skill].name} Lv5 ＋ ${CARD_MAP[c.evo!.partner].name}</span></div>`)
+    .map((c) => `<div class="evo-recipe">${icon(c.icon, 16)}<b>${c.name}</b><span>＝ ${evoNeeds(c).map(([n, lv]) => `${CARD_MAP[n].name}${lv > 1 ? ` Lv${lv}` : ''}`).join(' ＋ ')}</span></div>`)
     .join('');
   const dice = DICE_TYPES.map((d) => {
     const ok = !d.unlock || !!save.research[d.id];
@@ -421,13 +421,17 @@ function evoReqHtml(c: CardDef, g: Game): string {
   const lines: string[] = [];
   for (const e of CARDS) {
     if (e.kind !== 'evo' || !g.cfg.unlocked.has(e.id) || g.owned[e.id]) continue;
-    const { skill, partner } = e.evo!;
-    if (c.id !== skill && c.id !== partner) continue;
-    const skLv = (g.owned[skill] ?? 0) + (c.id === skill ? 1 : 0);
-    const hasPartner = (g.owned[partner] ?? 0) > 0 || c.id === partner;
-    const sk = `${CARD_MAP[skill].name} Lv5 <span class="${skLv >= 5 ? 'ok' : 'ng'}">${skLv >= 5 ? '✓' : `(${skLv}/5)`}</span>`;
-    const pt = `${CARD_MAP[partner].name} <span class="${hasPartner ? 'ok' : 'ng'}">${hasPartner ? '✓' : '✗'}</span>`;
-    lines.push(`進化 ▶ <b>${e.name}</b><br>${sk} ＋ ${pt}`);
+    const needs = evoNeeds(e);
+    if (!needs.some(([n]) => n === c.id)) continue;
+    // each ingredient with a tick (picking this card counts as +1 level)
+    const parts = needs.map(([n, lv]) => {
+      const have = (g.owned[n] ?? 0) + (c.id === n ? 1 : 0);
+      const ok = have >= lv;
+      return lv > 1
+        ? `${CARD_MAP[n].name} Lv${lv} <span class="${ok ? 'ok' : 'ng'}">${ok ? '✓' : `(${have}/${lv})`}</span>`
+        : `${CARD_MAP[n].name} <span class="${ok ? 'ok' : 'ng'}">${ok ? '✓' : '✗'}</span>`;
+    });
+    lines.push(`進化 ▶ <b>${e.name}</b><br>${parts.join(' ＋ ')}`);
   }
   return lines.length ? `<div class="evo-req">${lines.join('<hr style="border:0;border-top:1px dashed rgba(180,110,0,.4);margin:3px 0">')}</div>` : '';
 }
@@ -566,7 +570,7 @@ export function pauseHtml(g: Game): string {
 
 export const SRC_LABEL: Record<string, string> = {
   impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
-  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星', pit: '落とし穴',
+  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星', pit: '落とし穴', trinity: '三元素',
 };
 
 export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: number): string {

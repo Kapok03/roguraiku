@@ -221,6 +221,7 @@ export const RESEARCH: Record<string, ResearchCfg> = {
   evo_chainblast: { cost: 6000, reqWave: 15 }, // 連鎖爆破
   evo_army: { cost: 7000, reqWave: 17 }, // ダイス軍団
   evo_cataclysm: { cost: 7500, reqWave: 18 }, // 天変地異
+  evo_trinity: { cost: 30_000, reqWave: 20 }, // 三元素の極み（火炎・雷撃・氷結 すべてLv5）
 };
 
 /**

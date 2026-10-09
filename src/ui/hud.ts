@@ -1,4 +1,4 @@
-import { CARDS, CARD_MAP } from '../core/cards';
+import { CARDS, CARD_MAP, evoNeeds } from '../core/cards';
 import { ENEMIES, FINAL_WAVE } from '../core/enemies';
 import type { Game } from '../core/game';
 import { fmt } from '../render/world';
@@ -193,7 +193,8 @@ export class Hud {
 
 export function skillPips(g: Game): string {
   const evoOf = new Map<string, string>();
-  for (const c of CARDS) if (c.kind === 'evo' && g.owned[c.id]) evoOf.set(c.evo!.skill, c.id);
+  // an evolution marks every skill in its recipe (三元素の極み: fire, lightning and frost)
+  for (const c of CARDS) if (c.kind === 'evo' && g.owned[c.id]) for (const [n] of evoNeeds(c)) if (CARD_MAP[n]?.kind === 'skill') evoOf.set(n, c.id);
   return CARDS.filter((c) => c.kind === 'skill' && (g.owned[c.id] ?? 0) > 0)
     .map((c) => {
       const evo = evoOf.get(c.id);
