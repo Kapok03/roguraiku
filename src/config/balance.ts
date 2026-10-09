@@ -93,7 +93,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_size: {
     name: '大型ダイス', effect: 'ダイスの大きさ +{v}%',
-    maxLv: 5, baseCost: 160, growth: 1.25, perLv: 4, reqWave: 6, costs: [180, 540, 3200, 8900, 65536], // ダイスの大きさ +%
+    maxLv: 5, baseCost: 160, growth: 1.25, perLv: 3, reqWave: 6, costs: [180, 540, 3200, 8900, 65536], // ダイスの大きさ +%
   },
   m_critc: {
     name: '会心の極意', effect: 'ダイスの会心率 +{v}%（会心でダメージ×2）', before: 'ダイスの攻撃がたまに会心（ダメージ×2）になる',
@@ -125,7 +125,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_revive: {
     name: '不屈の魂', effect: 'ライフが0になっても1ランに{v}回 全回復して復活', before: 'ライフが0になっても1回だけ全回復して復活する',
-    maxLv: 1, baseCost: 100_000, growth: 1, perLv: 1, // （復活回数）
+    maxLv: 1, baseCost: 1_000_000, growth: 1, perLv: 1, // （復活回数）
   },
   m_gold: {
     name: '徴税官', effect: '獲得コイン +{v}%',
@@ -164,8 +164,8 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 3, baseCost: 1000, growth: 2.2, perLv: 1, reqWave: 6, costs: [1000, 30_000, 200_000], // 開始時レベルアップ +
   },
   m_pick: {
-    name: '英雄の選択', effect: 'ゲーム開始時に全スキルから1つ選べる', before: 'ゲーム開始時に全スキルから好きなものを1つ選んで始められる',
-    maxLv: 1, baseCost: 500_000, growth: 1, perLv: 1, reqClear: 10, // （ON/OFF）
+    name: '英雄の選択', effect: 'ゲーム開始時に全スキルから1つ選べる', before: 'ゲーム開始時にスキルを1つ選んで始められる',
+    maxLv: 1, baseCost: 1_000_000, growth: 1, perLv: 1, reqClear: 10, // （ON/OFF）
   },
   m_chest: {
     name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる',
@@ -208,9 +208,9 @@ export const RESEARCH: Record<string, ResearchCfg> = {
   evo_thunder: { cost: 4500, reqWave: 10 }, // 雷神の裁き
   evo_meteor: { cost: 4500, reqWave: 10 }, // メテオダイス
   evo_zero: { cost: 6000, reqWave: 12 }, // 絶対零度
-  evo_mitosis: { cost: 18500, reqWave: 30 }, // 無限分裂
+  evo_mitosis: { cost: 11000, reqWave: 30 }, // 無限分裂
   evo_jackpot: { cost: 10000, reqWave: 16 }, // ジャックポット
-  evo_blackhole: { cost: 22500, reqWave: 30 }, // ブラックホール
+  evo_blackhole: { cost: 12500, reqWave: 30 }, // ブラックホール
   evo_fortress: { cost: 5800, reqWave: 11 }, // 茨の要塞
   evo_inferno: { cost: 6200, reqWave: 12 }, // 煉獄
   evo_plague: { cost: 4600, reqWave: 13 }, // 疫病
@@ -235,7 +235,7 @@ export const DICE: Record<string, DiceCfg> = {
   },
   d_pit: {
     name: '落とし穴のダイス',
-    desc: '{every}秒ごとに盤面のどこかに落とし穴が{time}秒間開く。ボス以外の敵は落ちたら即撃破。レベルが上がるほど穴が大きくなり、大きな敵も落ちるようになる。投げたダイスも穴に落ちるので注意（飛行する敵とボスは落ちない）。',
+    desc: '{every}秒ごとに盤面のどこかに落とし穴が{time}秒間開く。レベルアップするほど穴が大きくなる。',
     cost: 800, reqWave: 6,
     pit: {
       every: 5, // 何秒ごとに穴が開くか

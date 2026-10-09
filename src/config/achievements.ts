@@ -136,7 +136,6 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'wave10', type: 'wave', target: 10, name: '防衛線', desc: 'ウェーブ{n}に到達する', reward: 100, icon: 'waves' },
   { id: 'wave15', type: 'wave', target: 15, name: '踏ん張りどころ', desc: 'ウェーブ{n}に到達する', reward: 200, icon: 'waves' },
   { id: 'wave20', type: 'wave', target: 20, name: '持久戦', desc: 'ウェーブ{n}に到達する', reward: 300, icon: 'waves' },
-  { id: 'wave25', type: 'wave', target: 25, name: 'あと少し', desc: 'ウェーブ{n}に到達する', reward: 500, icon: 'waves' },
   { id: 'wave30', type: 'wave', target: 30, name: '最後の砦', desc: 'ウェーブ{n}に到達する', reward: 1000, icon: 'waves' },
   // エンドレス
   { id: 'endless10', type: 'endless', target: 10, name: '夜の入口', desc: 'エンドレスでウェーブ{n}に到達する', reward: 1000, icon: 'orbit' },
@@ -258,5 +257,5 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   // コードで手に入る隠しバッジ（設定の「総プレイ時間」を5回タップ → コード入力。code に入力する文字）
   { id: 'supporter', type: 'code', target: 1, name: 'サポーター', desc: '支援者限定', reward: 0, icon: 'heart', hidden: true, code: 'thxspt', rainbow: true },
   { id: 'earlyaccess', type: 'code', target: 1, name: 'アーリーアクセス', desc: '早期アクセス限定', reward: 0, icon: 'star', hidden: true, code: 'thxea', rainbow: true },
-  { id: 'sfjk', type: 'code', target: 1, name: 'sfjk', desc: 'sfjk', reward: 0, icon: 'star', text: 'sfjk', color: '#a8e6b8', hidden: true, code: 'codesfjk', rainbow: true },
+  { id: 'sfjk', type: 'code', target: 1, name: 'sfjk', desc: 'sfjkメンバー限定バッジ', reward: 0, icon: 'star', text: 'sfjk', color: '#5ce03b', hidden: true, code: 'codesfjk', rainbow: true },
 ];
