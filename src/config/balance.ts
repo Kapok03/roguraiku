@@ -93,7 +93,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_size: {
     name: '大型ダイス', effect: 'ダイスの大きさ +{v}%',
-    maxLv: 5, baseCost: 160, growth: 1.25, perLv: 4, reqWave: 6, costs: [180, 540, 3200, 8900, 65536], // ダイスの大きさ +%
+    maxLv: 5, baseCost: 160, growth: 1.25, perLv: 3, reqWave: 6, costs: [180, 540, 3200, 8900, 65536], // ダイスの大きさ +%
   },
   m_critc: {
     name: '会心の極意', effect: 'ダイスの会心率 +{v}%（会心でダメージ×2）', before: 'ダイスの攻撃がたまに会心（ダメージ×2）になる',
