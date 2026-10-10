@@ -91,11 +91,11 @@ export interface DiceCfg {
 export const UPGRADES: Record<string, UpgradeCfg> = {
   m_atk: {
     name: '投擲訓練', effect: '攻撃力 +{v}%',
-    maxLv: 200, baseCost: 55, growth: 1.08, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 攻撃力 +%
+    maxLv: 200, baseCost: 42, growth: 1.09, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 攻撃力 +%
   },
   m_reload: {
     name: '装填機構', effect: '装填速度 +{v}%',
-    maxLv: 20, baseCost: 90, growth: 1.5, perLv: 4, // 装填速度 +%
+    maxLv: 20, baseCost: 90, growth: 1.43, perLv: 4, // 装填速度 +%
   },
   m_stock: {
     name: 'ダイス袋', effect: '最大ストック +{v}',
@@ -111,7 +111,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_critc: {
     name: '会心の極意', effect: 'ダイスの会心率 +{v}%（会心：ダメージ×2）', before: 'ダイスの攻撃がたまに会心（ダメージ×2）になる',
-    maxLv: 10, baseCost: 1500, growth: 1.7, perLv: 1, reqWave: 8, // 会心率 +%（会心カードと加算）
+    maxLv: 10, baseCost: 1500, growth: 1.6, perLv: 1, reqWave: 8, // 会心率 +%（会心カードと加算）
   },
   m_multi: {
     name: '二刀流の極意', effect: '最初から1投で2個', before: '最初から1投で2個投げる（巨大サイコロには無効）',
@@ -119,19 +119,19 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_shield: {
     name: '盾砕きの技', effect: '敵のシールドへのダメージ +{v}%',
-    maxLv: 20, baseCost: 40_000, growth: 1.18, perLv: 5, reqClear: 2, // シールドへのダメージ +%
+    maxLv: 20, baseCost: 8000, growth: 1.21, perLv: 5, reqClear: 2, // シールドへのダメージ +%
   },
   m_hp: {
     name: 'ライフ上限', effect: '最大ライフ +{v}%',
-    maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3, softFrom: 22, // 最大ライフ +%
+    maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3, softFrom: 24, // 最大ライフ +%
   },
   m_regen: {
     name: '回復の加護', effect: '毎秒 最大ライフの{v}%回復',
-    maxLv: 15, baseCost: 35, growth: 2, perLv: 0.15, // 毎秒回復（最大ライフの%）
+    maxLv: 15, baseCost: 35, growth: 1.7, perLv: 0.15, // 毎秒回復（最大ライフの%）
   },
   m_armor: {
     name: '守りの心得', effect: 'ライフ減少 -{v}%',
-    maxLv: 10, baseCost: 300, growth: 2.5, perLv: 3, reqWave: 4, // ライフ減少 -%
+    maxLv: 10, baseCost: 300, growth: 1.91, perLv: 3, reqWave: 4, // ライフ減少 -%
   },
   m_guard: {
     name: '無敵の構え', effect: 'ダメージを受けると{sec}秒間無敵（1ランに{v}回）', before: 'ダメージを受けると数秒間無敵になる（1ランに数回）',
@@ -143,15 +143,15 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_gold: {
     name: '徴税官', effect: '獲得コイン +{v}%',
-    maxLv: 200, baseCost: 55, growth: 1.08, perLv: 4, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 獲得コイン +%
+    maxLv: 200, baseCost: 42, growth: 1.09, perLv: 4, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 獲得コイン +%
   },
   m_xp: {
     name: '戦術書庫', effect: '獲得経験値 +{v}%',
-    maxLv: 20, baseCost: 80, growth: 1.65, perLv: 6, // 獲得経験値 +%
+    maxLv: 20, baseCost: 80, growth: 1.44, perLv: 6, // 獲得経験値 +%
   },
   m_luck: {
     name: '幸運のお守り', effect: '幸運 +{v}[#ffd166]（レアカード出現率UP）[/]',
-    maxLv: 10, baseCost: 260, growth: 2.28, perLv: 1, reqWave: 5, // 幸運 +
+    maxLv: 10, baseCost: 260, growth: 1.89, perLv: 1, reqWave: 5, // 幸運 +
   },
   m_reroll: {
     name: '作戦会議', effect: 'リロール {v}回/ラン',
