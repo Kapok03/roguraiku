@@ -1211,7 +1211,7 @@ body { font-family: var(--font); }
 .heat-info { flex: 1; min-width: 0; }
 .heat-info b { display: block; font-size: 12.5px; color: var(--paper); }
 .heat-info b em { font-style: normal; font-size: 10px; color: #a08a6c; margin-left: 6px; }
-.heat-info span { display: block; font-size: 11px; color: #d2bb9c; line-height: 1.35; }
+.heat-info .heat-desc { display: block; font-size: 11px; color: #d2bb9c; line-height: 1.35; }
 .heat-pips { display: flex; gap: 3px; margin-top: 3px; }
 .heat-pips i { width: 12px; height: 5px; border-radius: 2px; background: #4a3626; }
 .heat-pips i.on { background: #ff7a3d; }
@@ -1231,3 +1231,6 @@ body { font-family: var(--font); }
 .daily-reward { font-size: 12px; font-weight: 800; color: #5c4630; border-top: 1px dashed rgba(92, 70, 48, 0.35); padding-top: 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .daily-reward b { color: #a35c00; font-size: 14px; }
 .daily-box .n-up, .daily-box .n-val { color: #8a2b17; }
+.heat-info { text-align: left; }
+.daily-box .n-down { color: #2f6a8a; }
+.daily-box .n-mul { color: #7b3fb5; }

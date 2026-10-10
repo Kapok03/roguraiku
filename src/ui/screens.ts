@@ -261,7 +261,7 @@ function heatPanel(save: SaveData): string {
     const pips = Array.from({ length: m.maxRank }, (_, i) => `<i class="${i < rk ? 'on' : ''}"></i>`).join('');
     return `<div class="heat-row ${rk ? 'on' : ''}">
       <div class="up-ico">${icon(m.icon, 18)}</div>
-      <div class="heat-info"><b>${m.name}<em>${m.pt}pt</em></b><span>${hiNum(heatDesc(id, Math.max(1, rk)))}</span><div class="heat-pips">${pips}</div></div>
+      <div class="heat-info"><b>${m.name}<em>${m.pt}pt</em></b><span class="heat-desc">${hiNum(heatDesc(id, Math.max(1, rk)))}</span><div class="heat-pips">${pips}</div></div>
       <button class="btn-sub heat-btn" data-heat="${id}:-1" ${rk <= 0 ? 'disabled' : ''}>−</button>
       <button class="btn-sub heat-btn" data-heat="${id}:1" ${rk >= m.maxRank ? 'disabled' : ''}>＋</button>
     </div>`;
