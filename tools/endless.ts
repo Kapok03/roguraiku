@@ -39,7 +39,8 @@ for (const L of (process.env.LEVELS ?? '30,60,999').split(',').map(Number)) {
       const cfg = makeRunConfig(s, 500 + i);
       if (process.env.THREAT) cfg.threat = Number(process.env.THREAT);
       const g = new Game(cfg);
-      const r = playRun(g, PROFILES[pn], i + 1, 60 * 120);
+      const r = playRun(g, PROFILES[pn], i + 1, 60 * Number(process.env.MINUTES ?? 120));
+      if (process.env.VERBOSE) console.log(`  run${i}: W${r.wave} lv${r.level} ${(r.time / 60).toFixed(0)}min`);
       waves.push(r.wave);
       lv.push(r.level);
     }
