@@ -56,7 +56,7 @@ export function fillText(tpl: string, vars: Record<string, string | number>): st
  *     例) effect: '最初から1投で[#ff4444]2個'        → 「2個」だけ赤
  *         desc: '攻撃力 [#ff4444]+{atk}%'            → 「+20%」などがその色
  *         [#ff8888,#b3261e] と2つ書くと [暗い画面での色, レベルアップのカードでの色]
- *     [#…] 自体は画面に表示されない。カード・永久強化・研究・ダイス・敵、どの説明文でも使える。
+ *         カード・永久強化・研究・ダイス・敵、どの説明文でも使える。
  */
 export type TextColor = string | [string, string];
 export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {
