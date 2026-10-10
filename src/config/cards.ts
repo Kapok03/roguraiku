@@ -64,12 +64,15 @@ export function fillText(tpl: string, vars: Record<string, string | number>): st
  *     例) desc: '当たった敵を[#8ecae6]必ず凍結[/]させる'      → 「必ず凍結」が水色
  *         desc: '[#ff8888,#b3261e]ボスには効かない[/]'       → 2色指定（暗い画面用, カード用）
  *         desc: "['#ffd166']攻撃力 +{atk}%[/]"               → 中の数字も同じ色になる
+ * 
+ *          down: ['#ff7a6b', '#c0392b'],
+ * 
  */
 export type TextColor = string | [string, string];
 export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {
   numbers: {
     up: ['#6fdc8c', '#12804a'],
-    down: ['#ff7a6b', '#c0392b'],
+    down: ['#6fdc8c', '#12804a'],
     mul: ['#d9a8ff', '#7b3fb5'],
     val: ['#ffd166', '#a35c00'],
   },
@@ -77,6 +80,7 @@ export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextC
     会心: ['#ffb703', '#b86e00'],
     凍結: ['#8ecae6', '#1d6fa3'],
     ボス: ['#ff8fa3', '#b3263e'],
+    無敵: ['#8fffc1', '#34b970'],
   },
   wordsBold: true,
 };
