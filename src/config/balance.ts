@@ -124,7 +124,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 3, baseCost: 5000, growth: 10, perLv: 1, sec: 3, reqWave: 10, costs: [5000, 50_000, 500_000], // 無敵になれる回数 + / sec: 無敵の秒数
   },
   m_revive: {
-    name: '不屈の魂', effect: 'ライフが["#c0392b"]0になっても1ランに{v}回 全回復して復活', before: 'ライフが0になっても1回だけ全回復して復活する',
+    name: '不屈の魂', effect: 'ライフが["#d65647"]0になっても1ランに{v}回 [#ffd166]全回復して復活[/]', before: 'ライフが0になっても1回だけ全回復して復活する',
     maxLv: 1, baseCost: 1_000_000, growth: 1, perLv: 1, // （復活回数）
   },
   m_gold: {
@@ -136,7 +136,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 15, baseCost: 80, growth: 1.85, perLv: 6, // 獲得経験値 +%
   },
   m_luck: {
-    name: '幸運のお守り', effect: '幸運 +{v}（レアカード出現率UP）',
+    name: '幸運のお守り', effect: '幸運 +{v}[#ffd166]（レアカード出現率UP）[/]',
     maxLv: 10, baseCost: 260, growth: 2.28, perLv: 1, reqWave: 5, // 幸運 +
   },
   m_reroll: {
@@ -144,7 +144,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 5, baseCost: 200, growth: 1.8, perLv: 1, reqWave: 3 ,costs: [200, 500, 1200, 9500, 65500], // リロール回数 +
   },
   m_banish: {
-    name: '禁書指定', effect: '除外 {v}回/ラン（そのカードは二度と出ない）',
+    name: '禁書指定', effect: '除外 {v}回/ラン[#ff7a6b]（そのカードは二度と出ない）[/]',
     maxLv: 5, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000, 240_000, 500_000], // 除外回数 +
   },
   m_choice: {

@@ -72,7 +72,7 @@ export type TextColor = string | [string, string];
 export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {
   numbers: {
     up: ['#6fdc8c', '#12804a'],
-    down: ['#6fdc8c', '#12804a'],
+    down: ['#6f92dc', '#122680'],
     mul: ['#d9a8ff', '#7b3fb5'],
     val: ['#ffd166', '#a35c00'],
   },
