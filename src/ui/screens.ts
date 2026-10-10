@@ -319,7 +319,8 @@ export function upgradeTab(save: SaveData): string {
     ['tactics', '戦術'],
   ];
   const tip = `<div class="card-panel" style="font-size:12px;color:var(--muted);padding:9px 12px">${icon('info', 14)} 購入ボタンを<b style="color:var(--text)">長押し</b>すると連続で購入できます</div>`;
-  return tip + groups
+  const dbg = save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="up-all">${icon('chip', 14)}すべて購入（MAX）</button><button class="btn-sub" data-act="up-reset">すべて無かったことに</button></div>` : '';
+  return tip + dbg + groups
     .map(([g, label]) => {
       const rows = META_UPGRADES.filter((m) => m.group === g)
         .map((m) => {
@@ -375,6 +376,7 @@ export function researchTab(save: SaveData): string {
   };
   return `
     <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('info', 14)} 研究すると、そのカードがレベルアップの選択肢に<b style="color:var(--text)">出現するようになります</b>。新しいダイスも研究で解放。（${done.length}/${items.length}）</div>
+    ${save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="res-all">${icon('chip', 14)}すべて研究する</button><button class="btn-sub" data-act="res-reset">すべて無かったことに</button></div>` : ''}
     ${filterChips('research', [['all', 'すべて'], ['skill', 'スキル'], ['stat', '強化'], ['evo', '進化'], ['dice', 'ダイス']])}
     <div class="section-title">未研究</div>
     ${open.map((r) => row(r, false)).join('') || '<div class="up-eff" style="text-align:center;padding:20px">すべて研究済み！</div>'}

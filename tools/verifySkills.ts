@@ -5,11 +5,12 @@
 import { Game, type GameEvent } from '../src/core/game';
 import { CARDS, CARD_MAP, EVOS, SK, cardHint } from '../src/core/cards';
 import { DICE_TYPES, META_MAP } from '../src/core/meta';
-import { affordable, canResearch, freeGold } from '../src/core/progress';
+import { affordable, canResearch, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
 import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, badgeColor, achDesc, achHiddenFor, achState, countedAchievements, fmtMinutes, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, claimAllAchievements, forceAllAchievements, resetAllAchievements, forceAchievement, resetAchievement } from '../src/core/achievements';
-import { newSave } from '../src/core/meta';
+import { newSave, researchList } from '../src/core/meta';
+const researchListAll = () => researchList().map((r) => r.id);
 import { applyRunResult } from '../src/core/progress';
 import { hiNum, stripMarks } from '../src/ui/screens';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
@@ -1173,6 +1174,22 @@ for (const cat of [false, true]) {
   check('三元素の極み: 進化すると3つのスキルがスキル枠1つにまとまる', base.skillCount === 3 && g.skillCount === 1, `${base.skillCount} → ${g.skillCount}`);
   check('三元素の極み: 空いた枠に新しいスキルを入れられる', ((g.stats.skillSlots = 2), g.eligible(CARD_MAP.explosion)) && ((base.stats.skillSlots = 3), !base.eligible(CARD_MAP.explosion)));
   check(`三元素の極み: 雷撃のダメージ ×${T.dmgMul}`, near(lb(g), lb(base) * T.dmgMul), `${lb(g)} / ${lb(base)}`);
+}
+
+{
+  console.log('\n── 開発者モード：強化・研究の一括 ──');
+  const sv = newSave();
+  check('開発者モードでない時は一括購入できない', debugMaxAllUpgrades(sv) === 0 && debugResearchAll(sv) === 0 && Object.keys(sv.upgrades).length === 0);
+  sv.debug = true;
+  const coins = sv.coins;
+  debugMaxAllUpgrades(sv);
+  check('強化をすべてMAXにできる（コインは減らない）', Object.values(META_MAP).every((m) => sv.upgrades[m.id] === m.maxLv) && sv.coins === coins);
+  debugResearchAll(sv);
+  sv.selectedDice = 'd_jackpot';
+  check('研究をすべて済にできる', researchListAll().every((id) => sv.research[id]));
+  debugResetAllUpgrades(sv);
+  debugResetAllResearch(sv);
+  check('すべて無かったことにでき、選択中のダイスは標準に戻る', Object.keys(sv.upgrades).length === 0 && Object.keys(sv.research).length === 0 && sv.selectedDice === 'd_basic');
 }
 
 {
