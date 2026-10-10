@@ -9,6 +9,8 @@ class Audio {
   sfx!: GainNode;
   bgm!: GainNode;
   noiseBuf!: AudioBuffer;
+  room!: ConvolverNode;
+  roomSend!: GainNode;
   sfxVol = 0.8;
   bgmVol = 0.5;
   private last: Partial<Record<SfxName, number>> = {};
@@ -33,6 +35,12 @@ class Audio {
     this.sfx = this.ctx.createGain();
     this.sfx.gain.value = this.sfxVol;
     this.sfx.connect(this.master);
+    // a small wooden room: everything gets a touch of reverb so it sounds like a table, not a chip
+    this.room = this.ctx.createConvolver();
+    this.room.buffer = this.roomImpulse(1.1);
+    this.roomSend = this.ctx.createGain();
+    this.roomSend.gain.value = 0.22;
+    this.sfx.connect(this.roomSend).connect(this.room).connect(this.master);
     this.bgm = this.ctx.createGain();
     this.bgm.gain.value = this.bgmVol * 0.35;
     this.bgm.connect(this.master);
@@ -91,6 +99,55 @@ class Audio {
     s.stop(t + dur + 0.02);
   }
 
+  /** decaying stereo-less noise tail used as the room's impulse response */
+  private roomImpulse(sec: number): AudioBuffer {
+    const c = this.ctx!;
+    const len = Math.round(c.sampleRate * sec);
+    const b = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    return b;
+  }
+
+  /** a wooden knock / dice clack: a short resonant noise burst */
+  private clack(freq: number, vol: number, delay = 0, q = 7) {
+    this.noise(0.035, vol, 'bandpass', freq, q, undefined, delay);
+  }
+
+  /** a body thump with a falling pitch (drums, impacts, heavy knocks) */
+  private thump(from: number, to: number, dur: number, vol: number, delay = 0) {
+    this.tone(from, dur, 'sine', vol, to, delay);
+  }
+
+  /** metal: inharmonic partials that ring and die away (coins, bells, gongs) */
+  private bell(freq: number, vol: number, dur = 0.5, delay = 0) {
+    const ratios = [1, 2.76, 5.4, 8.93];
+    ratios.forEach((k, i) => this.tone(freq * k, dur / (1 + i * 0.6), 'sine', vol / (1 + i * 1.4), undefined, delay));
+  }
+
+  /** a plucked string: a bright saw that closes down quickly (lute / harp-ish) */
+  private pluck(freq: number, dur: number, vol: number, delay = 0, out?: AudioNode) {
+    const c = this.ctx!;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator();
+    const f = c.createBiquadFilter();
+    const g = c.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freq, t);
+    f.type = 'lowpass';
+    f.Q.value = 2;
+    f.frequency.setValueAtTime(Math.min(9000, freq * 8), t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(120, freq * 1.2), t + dur * 0.6);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f).connect(g).connect(out ?? this.sfx);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
   play(name: SfxName, strength = 1) {
     if (!this.ctx || this.sfxVol <= 0) return;
     const now = this.ctx.currentTime;
@@ -100,71 +157,95 @@ class Audio {
     const r = 0.9 + Math.random() * 0.2;
     switch (name) {
       case 'throw':
-        this.noise(0.18, 0.25, 'bandpass', 900 * r, 2, 2800);
+        // the dice rattle in the hand, then a soft whoosh
+        this.clack(3800 * r, 0.45, 0, 4);
+        this.clack(3100 * r, 0.35, 0.03, 4);
+        this.noise(0.16, 0.35, 'bandpass', 700 * r, 1.2, 2600, 0.04);
         break;
       case 'land':
-        this.tone(140 * r, 0.12, 'sine', 0.35 * strength, 60);
-        this.noise(0.06, 0.15, 'lowpass', 1200);
+        // a die hitting the wooden board and bouncing twice
+        this.thump(170 * r, 90, 0.07, 0.3 * strength);
+        this.clack(2600 * r, 0.6 * strength, 0, 5);
+        this.clack(3200 * r, 0.35 * strength, 0.055 * r, 5);
+        this.clack(3600 * r, 0.18 * strength, 0.09 * r, 5);
         break;
       case 'hit':
-        this.tone(320 * r, 0.06, 'square', 0.06, 160);
-        this.noise(0.05, 0.12, 'highpass', 2500);
+        this.noise(0.05, 0.16, 'lowpass', 900 * r);
+        this.thump(190 * r, 80, 0.07, 0.16);
         break;
       case 'kill':
-        this.tone(520 * r, 0.09, 'triangle', 0.12, 1100);
+        // the piece pops off the board
+        this.tone(320 * r, 0.07, 'sine', 0.2, 900);
+        this.clack(1900 * r, 0.35, 0.01, 4);
         break;
       case 'lightning':
-        this.noise(0.22, 0.25, 'bandpass', 3200 * r, 3, 800);
-        this.tone(1800, 0.08, 'sawtooth', 0.04, 400);
+        for (let k = 0; k < 6; k++) this.noise(0.03, 0.18 * Math.random() + 0.06, 'highpass', 2500 + Math.random() * 3000, 1, undefined, k * 0.03 * Math.random() + k * 0.02);
+        this.tone(1400, 0.12, 'sawtooth', 0.03, 200);
         break;
       case 'explosion':
-        this.noise(0.5, 0.5 * strength, 'lowpass', 900, 1, 80);
-        this.tone(90, 0.35, 'sine', 0.4 * strength, 35);
+        this.noise(0.55, 0.5 * strength, 'lowpass', 1400, 1, 90);
+        this.thump(85, 32, 0.45, 0.42 * strength);
+        this.noise(0.25, 0.08 * strength, 'highpass', 3000, 1, undefined, 0.08);
         break;
       case 'levelup':
-        [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.15, undefined, i * 0.07));
+        // a plucked major arpeggio with a little bell on top
+        [523, 659, 784, 1047].forEach((f, i) => this.pluck(f, 0.5, 0.11, i * 0.07));
+        this.bell(2093, 0.05, 0.6, 0.3);
         break;
       case 'chest':
-        [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.14, undefined, i * 0.06));
+        // lid knock, then a cascade of bells
+        this.clack(900, 0.25, 0, 3);
+        [1047, 1319, 1568, 2093, 2637].forEach((f, i) => this.bell(f, 0.05, 0.7, 0.08 + i * 0.07));
         break;
       case 'wave':
-        this.tone(220, 0.5, 'sawtooth', 0.08, 330);
-        this.tone(330, 0.6, 'sawtooth', 0.06, 440, 0.12);
+        // war drums and a horn
+        this.thump(95, 45, 0.3, 0.45);
+        this.thump(95, 45, 0.3, 0.38, 0.22);
+        this.pluck(196, 0.7, 0.07, 0.05);
+        this.pluck(294, 0.8, 0.07, 0.2);
         break;
       case 'wallhit':
-        this.tone(70, 0.2, 'sine', 0.35, 40);
-        this.noise(0.12, 0.2, 'lowpass', 500);
+        this.thump(95, 45, 0.22, 0.38);
+        this.clack(700, 0.22, 0, 3);
         break;
       case 'coin':
-        this.tone(1320 * r, 0.08, 'square', 0.05);
-        this.tone(1760 * r, 0.12, 'square', 0.05, undefined, 0.06);
+        this.bell(1900 * r, 0.06, 0.35);
+        this.bell(2500 * r, 0.05, 0.4, 0.05);
         break;
       case 'click':
-        this.tone(660, 0.05, 'triangle', 0.1);
+        // a wooden tick
+        this.clack(1800, 0.6, 0, 4);
+        this.tone(1200, 0.02, 'sine', 0.05);
         break;
       case 'buy':
-        this.tone(660, 0.08, 'triangle', 0.14);
-        this.tone(990, 0.14, 'triangle', 0.14, undefined, 0.07);
+        this.bell(1700, 0.06, 0.35);
+        this.pluck(659, 0.35, 0.09, 0.03);
+        this.pluck(988, 0.4, 0.08, 0.08);
         break;
       case 'error':
-        this.tone(160, 0.15, 'square', 0.08, 120);
+        this.clack(420, 0.25, 0, 3);
+        this.clack(330, 0.22, 0.09, 3);
         break;
       case 'combo':
-        [660, 880, 1320].forEach((f, i) => this.tone(f * (strength > 2 ? 1.25 : 1), 0.16, 'square', 0.07, undefined, i * 0.05));
+        [660, 880, 1320].forEach((f, i) => this.pluck(f * (strength > 2 ? 1.25 : 1), 0.3, 0.09, i * 0.05));
+        this.bell(2640 * (strength > 2 ? 1.25 : 1), 0.04, 0.5, 0.15);
         break;
       case 'freeze':
-        this.tone(2400 * r, 0.15, 'sine', 0.05, 1800);
+        this.bell(2600 * r, 0.04, 0.3);
+        this.noise(0.25, 0.05, 'highpass', 6000);
         break;
       case 'boss':
-        this.tone(55, 1.2, 'sawtooth', 0.25, 45);
-        this.tone(82, 1.2, 'sawtooth', 0.15, 60);
-        this.noise(1.0, 0.15, 'lowpass', 300);
+        // a slow drum roll and a deep gong
+        for (let k = 0; k < 5; k++) this.thump(80, 40, 0.25, 0.2 + k * 0.05, k * 0.11);
+        this.bell(98, 0.3, 2.2, 0.55);
         break;
       case 'victory':
-        [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.16, undefined, i * 0.12));
+        [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.pluck(f, 0.6, 0.12, i * 0.12));
+        [1568, 2093, 2637].forEach((f, i) => this.bell(f, 0.05, 1.2, 0.85 + i * 0.1));
         break;
       case 'defeat':
-        [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.5, 'sawtooth', 0.08, f * 0.9, i * 0.22));
+        [392, 330, 262, 196].forEach((f, i) => this.pluck(f, 0.9, 0.1, i * 0.25));
+        this.thump(70, 35, 0.6, 0.35, 1);
         break;
     }
   }
@@ -187,11 +268,11 @@ class Audio {
         const i = this.step % 16;
         const bar = Math.floor(this.step / 16) % 4;
         const n = bass[(i + bar * 4) % 16];
-        this.bgmNote(n, stepDur * 0.9, 'triangle', 0.22, next);
+        this.pluck(440 * Math.pow(2, (n - 69) / 12), stepDur * 1.6, 0.16, next - this.ctx.currentTime, this.bgm);
         if (i % 4 === 0) this.bgmKick(next);
         if (this.intensity > 0.3 && i % 4 === 2) this.bgmHat(next, 0.05);
         if (this.intensity > 0.55 && i % 2 === 1) this.bgmHat(next, 0.03);
-        if (this.intensity > 0.6 && lead[i]) this.bgmNote(lead[i] + (bar === 3 ? -2 : 0), stepDur * 1.6, 'square', 0.035, next);
+        if (this.intensity > 0.6 && lead[i]) this.pluck(440 * Math.pow(2, (lead[i] + (bar === 3 ? -2 : 0) - 69) / 12), stepDur * 2.2, 0.05, next - this.ctx.currentTime, this.bgm);
         next += stepDur;
         this.step++;
       }
@@ -202,20 +283,6 @@ class Audio {
   stopBgm() {
     if (this.bgmTimer !== null) clearInterval(this.bgmTimer);
     this.bgmTimer = null;
-  }
-
-  private bgmNote(midi: number, dur: number, type: OscillatorType, vol: number, t: number) {
-    const c = this.ctx!;
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.type = type;
-    o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.bgm);
-    o.start(t);
-    o.stop(t + dur + 0.05);
   }
 
   private bgmKick(t: number) {
@@ -229,6 +296,19 @@ class Audio {
     o.connect(g).connect(this.bgm);
     o.start(t);
     o.stop(t + 0.25);
+    // the skin of a frame drum: a soft slap on top of the low thump
+    const s2 = c.createBufferSource();
+    s2.buffer = this.noiseBuf;
+    const f2 = c.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.value = 900;
+    f2.Q.value = 1.2;
+    const g2 = c.createGain();
+    g2.gain.setValueAtTime(0.12, t);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    s2.connect(f2).connect(g2).connect(this.bgm);
+    s2.start(t, Math.random() * 0.5);
+    s2.stop(t + 0.08);
   }
 
   private bgmHat(t: number, vol: number) {
@@ -236,14 +316,17 @@ class Audio {
     const s = c.createBufferSource();
     s.buffer = this.noiseBuf;
     const f = c.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = 7000;
+    // a shaker: grainy, softer and a bit longer than a hi-hat
+    f.type = 'bandpass';
+    f.frequency.value = 5200;
+    f.Q.value = 0.8;
     const g = c.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * 1.3, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
     s.connect(f).connect(g).connect(this.bgm);
     s.start(t, Math.random() * 0.5);
-    s.stop(t + 0.06);
+    s.stop(t + 0.1);
   }
 }
 

@@ -303,7 +303,7 @@ class App {
       if (d.toggle === 'popups') s.popups = !s.popups;
       if (d.toggle === 'season') {
         s.season = s.season === 'halloween' ? 'none' : 'halloween';
-        this.toast(s.season === 'halloween' ? '🎃 ハロウィン仕様になりました' : 'シーズンをOFFにしました');
+        this.toast(s.season === 'halloween' ? 'ハロウィン仕様になりました' : 'シーズンをOFFにしました');
       }
       if (d.toggle === 'quality') s.quality = s.quality === 'high' ? 'low' : 'high';
       this.applySettings();
@@ -583,7 +583,7 @@ class App {
     const now = performance.now();
     this.secretTaps = this.secretTaps.filter((t) => now - t < 2500);
     this.secretTaps.push(now);
-    if (this.secretTaps.length < 5) return;
+    if (this.secretTaps.length < 3) return; // 総プレイ時間を3回タップでコード入力
     this.secretTaps = [];
     audio.play('chest');
     this.openModal(`
@@ -1367,7 +1367,7 @@ function waveHint(w: number, threat: number): string {
 }
 
 const app = new App();
-if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __app: App }).__app = app;
+if (new URLSearchParams(location.search).has('debug')) Object.assign(window as unknown as Record<string, unknown>, { __app: app, __audio: audio });
 
 /** "1,500" / "1.5k" / "2M" / "3B" / "1e9" → a whole, non-negative number (null if unreadable) */
 function parseAmount(text: string): number | null {

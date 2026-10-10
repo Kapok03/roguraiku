@@ -155,7 +155,6 @@ button {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 6px 10px;
-  backdrop-filter: blur(4px);
 }
 .wave-box { min-width: 92px; }
 .wave-label { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: 0.08em; }
@@ -385,7 +384,7 @@ button {
 .hold-hint { text-align: center; font-size: 12px; color: var(--gold); font-weight: 800; margin-top: 2px; }
 .screen.still .lcard { animation: none; }
 @keyframes fade { from { opacity: 0; } }
-.dim { background: rgba(20, 12, 6, 0.72); backdrop-filter: blur(3px); }
+.dim { background: rgba(20, 12, 6, 0.8); }
 
 .wrap {
   width: min(100%, 560px);
@@ -1016,3 +1015,138 @@ button {
 .dbg-ach-all { display: flex; gap: 8px; margin: 6px 0; }
 .dbg-ach-all .btn-sub { flex: 1; padding: 8px 6px; font-size: 12px; }
 .badge-text { font-weight: 900; letter-spacing: -0.02em; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); line-height: 1; }
+
+/* ═════════════════════════════════════════════════════════════════════
+   ART DIRECTION — "printed tabletop game"
+   Flat inks and paper instead of gradients / glows / blur; every component
+   has a dark ink outline and a hard offset shadow like a cut-out game piece.
+   A chunky display face for titles and numbers, a crisp gothic for text.
+   ═════════════════════════════════════════════════════════════════════ */
+:root {
+  --ink: #140d08;
+  --wood: #2b1b11;
+  --wood-2: #3a2618;
+  --edge: #5f4129;
+  --paper: #f3e6c9;
+  --paper-2: #e6d3ad;
+  --verm: #c8402a;
+  --mustard: #e2a634;
+  --forest: #2f7a52;
+  --font: 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', system-ui, sans-serif;
+  --display: 'Dela Gothic One', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', sans-serif;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --cut: 0 3px 0 var(--ink);
+}
+body { font-family: var(--font); }
+
+/* ── panels: dark printed board with an ink edge ── */
+.card-panel, .up-row, .modal, .modal-box, .selector, .tabbar, .chip, .badge-wall, .badge-detail,
+.enemy-filters, .codex-item, .evo-recipe, .pause-build .codex-item {
+  background-color: var(--wood);
+  background-image: var(--grain);
+  border: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge), var(--cut);
+  border-radius: 6px;
+}
+.up-row.ach-row.locked, .up-row.ach-row.owned { background-color: var(--wood); }
+.selector .arrow { background: var(--wood-2); border: 2px solid var(--ink); border-radius: 4px; }
+
+/* ── headings & numbers ── */
+.logo h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--paper);
+  filter: none;
+  letter-spacing: 0.02em;
+  text-shadow: 3px 3px 0 var(--verm), 6px 6px 0 var(--ink);
+}
+.logo small { font-family: var(--display); font-weight: 400; color: var(--mustard); letter-spacing: 0.4em; }
+.lv-title h2, .banner h2, .modal h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+.lv-title h2 { color: var(--mustard); }
+.banner h2 { color: var(--paper); text-shadow: 3px 3px 0 var(--verm), 6px 6px 0 var(--ink); }
+.banner.boss h2 { color: #ffd0c4; text-shadow: 3px 3px 0 #8a1c12, 6px 6px 0 var(--ink); }
+.best b, .coin-pill span, .wave-label b, .up-name em, #reward-count { font-family: var(--display); font-weight: 400; }
+.section-title { font-family: var(--display); font-weight: 400; color: var(--paper-2); letter-spacing: 0.1em; }
+.section-title::after { content: ''; flex: 1; height: 2px; background: var(--edge); margin-left: 6px; }
+
+/* ── buttons: flat ink-outlined pieces that press down ── */
+.btn-play, .btn-main, .btn-buy {
+  background-image: none;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.btn-play:active, .btn-main:active, .btn-buy:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.btn-play { background-color: var(--mustard); color: var(--ink); font-family: var(--display); font-weight: 400; letter-spacing: 0.12em; }
+.btn-play.locked { background-color: var(--wood-2); color: var(--paper-2); }
+.btn-main { background-color: var(--verm); color: var(--paper); font-weight: 900; }
+.btn-main.gold { background-color: var(--mustard); color: var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.btn-main.ghost { background-color: var(--wood-2); color: var(--paper); box-shadow: 0 4px 0 var(--ink); border: 2px solid var(--ink); }
+.btn-buy { background-color: var(--forest); color: var(--paper); box-shadow: 0 3px 0 var(--ink); }
+.btn-buy.gold { background-color: var(--mustard); color: var(--ink); animation: none; }
+.btn-buy:disabled { background-color: var(--wood-2); color: #8f7a63; box-shadow: none; border-color: #1f150e; }
+.btn-buy.done { background: none; border-color: transparent; color: #7fd1a6; }
+.btn-sub { border: 2px solid var(--ink); border-radius: 6px; background: var(--wood-2); box-shadow: 0 3px 0 var(--ink); }
+.btn-icon { background: var(--wood-2); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 0 3px 0 var(--ink); }
+.coin-pill { background: var(--wood); border: 2px solid var(--ink); border-radius: 6px; box-shadow: var(--cut); color: var(--mustard); }
+.chip-btn { border-radius: 4px; border: 2px solid var(--ink); background: var(--wood-2); color: var(--paper-2); }
+.chip-btn.active { background: var(--mustard); border-color: var(--ink); color: var(--ink); }
+
+/* ── tab bar: the active tab is a paper tab ── */
+.tab { border-radius: 4px; border: 2px solid transparent; }
+.tab.on { background: var(--paper); color: var(--ink); border-color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
+.tab .dot { box-shadow: 0 0 0 2px var(--ink); }
+
+/* ── icon plates: flat, outlined ── */
+.up-ico { border: 2px solid var(--ink); border-radius: 6px; box-shadow: none; }
+.up-ico.r-common { background: #4a4f55; }
+.up-ico.r-rare { background: #1f5f8b; }
+.up-ico.r-epic { background: #5b2a86; }
+.up-ico.r-legendary { background: #b8481b; }
+.up-ico.r-dice { background: #26706a; }
+.tag { border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.45); }
+.tag-evo { background: var(--mustard); color: var(--ink); }
+
+/* ── level-up cards: printed playing cards, dealt with a slight tilt ── */
+.lcard {
+  background-color: #f6ead0;
+  background-image: var(--grain);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 6px 0 var(--ink);
+}
+.lcard.r-rare, .lcard.r-epic { border-color: var(--ink); }
+.lcard.r-rare { box-shadow: inset 0 0 0 3px #2a7fb4, 0 6px 0 var(--ink); }
+.lcard.r-epic { box-shadow: inset 0 0 0 3px #7e48b8, 0 6px 0 var(--ink); }
+.lcard.r-legendary { background: #f8dc95; background-image: var(--grain); box-shadow: inset 0 0 0 3px #d9890f, 0 6px 0 var(--ink); }
+.lcard .up-ico { border-radius: 8px; }
+.lcard .lname { font-family: var(--display); font-weight: 400; color: var(--ink); }
+.lcard .rar { border-bottom: 2px solid var(--ink); font-family: var(--display); font-weight: 400; }
+.cards > .lcard:nth-child(3n + 1) { rotate: -1.5deg; }
+.cards > .lcard:nth-child(3n + 3) { rotate: 1.5deg; }
+@media (hover: hover) { .lcard:hover { transform: translateY(-6px); rotate: 0deg; } }
+
+/* ── switches, toast, HUD ── */
+.toggle { border-radius: 6px; border: 2px solid var(--ink); background: #4a3626; }
+.toggle::after { border-radius: 3px; }
+.toggle.on { background: var(--forest); }
+.toast { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; box-shadow: var(--cut); font-weight: 800; }
+.chip { background-color: rgba(43, 27, 17, 0.92); }
+.hpbar { border: 2px solid var(--ink); border-radius: 4px; background: #241610; }
+.hpbar i:not(.lag) { background: var(--verm); }
+.hpbar.guard i:not(.lag) { background: var(--mustard) !important; }
+.dim { background: rgba(20, 13, 8, 0.82); }
+/* locked rows: keep the panel solid, dim only what's on it */
+.up-row.locked { opacity: 1; }
+.up-row.locked > * { opacity: 0.5; }
+/* switch knob: fits inside the 2px ink border (inner box 48×26) */
+.toggle::after { top: 1px; left: 1px; width: 24px; height: 24px; }
+.toggle.on::after { transform: translateX(22px); }

@@ -290,7 +290,7 @@ for (const [lv, pb] of [[1, false], [5, false], [5, true]] as const) {
 // ── 重力 / ブラックホール ──
 for (const [lv, bh] of [[1, false], [5, true]] as const) {
   const g = setup(bh ? { gravity: lv, glass: 1, evo_blackhole: 1 } : { gravity: lv });
-  const r = SK.gravityRadius(lv) * (bh ? 1.6 : 1);
+  const r = SK.gravityRadius(lv) * (bh ? EVOS.blackhole.radiusMul : 1);
   const inE = dummy(g, 'grunt', 0, -20 - (r - 0.3));
   const outE = dummy(g, 'grunt', 0, -20 + r + 1.5);
   settleAt(g, 0, -20);

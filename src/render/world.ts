@@ -239,6 +239,7 @@ export class World {
 
   /** switch the board look (LOOKS index: 0〜10 = stages, 11〜20 = ・極) */
   setTheme(index: number) {
+    this.lastDraw = 0;
     if (index === this.themeIdx) return;
     this.themeIdx = index;
     const t = this.halloween ? HALLOWEEN_LOOK : LOOKS[index] ?? THEMES[0];
@@ -263,7 +264,6 @@ export class World {
   setQuality(q: 'high' | 'low') {
     this.quality = q;
     this.renderer.shadowMap.enabled = q === 'high';
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q === 'high' ? 2 : 1.25));
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && m.material) (m.material as THREE.Material).needsUpdate = true;
@@ -489,12 +489,24 @@ export class World {
     return [(v.x * 0.5 + 0.5) * this.width, (-v.y * 0.5 + 0.5) * this.height];
   }
 
+  /**
+   * Pixel budget for the 3D canvas. A big PC window at devicePixelRatio 2 is ~6M pixels a frame (4-5× a phone),
+   * which made scrolling the menus stutter on PC; past the budget the canvas renders a bit softer instead.
+   */
+  private pixelRatio(w: number, h: number): number {
+    const budget = this.quality === 'high' ? 2_000_000 : 1_000_000;
+    const cap = this.quality === 'high' ? 2 : 1.25;
+    return Math.max(0.6, Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(budget / Math.max(1, w * h))));
+  }
+
   resize() {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     this.width = w;
     this.height = h;
+    this.renderer.setPixelRatio(this.pixelRatio(w, h));
     this.renderer.setSize(w, h, false);
+    this.lastDraw = 0; // draw the new size right away
     const aspect = w / h;
     this.camera.aspect = aspect;
     // keep the whole lane visible on tall phones and wide desktops
@@ -514,6 +526,7 @@ export class World {
 
   // ───────────────────────────── per-frame sync ─────────────────────────────
   reset() {
+    this.lastDraw = 0;
     for (const v of this.enemyViews.values()) this.scene.remove(v.model.root);
     for (const v of this.dieViews.values()) this.scene.remove(v.mesh);
     for (const v of this.zoneViews.values()) this.scene.remove(v);
@@ -534,6 +547,7 @@ export class World {
   }
 
   setDiceLook(look: DiceLook) {
+    this.lastDraw = 0;
     // ハロウィン: every dice turns into a pumpkin (orange with dark pips)
     const texs = this.halloween ? diceFaceTextures(0xff7518, '#2b0f00', look.values) : diceFaceTextures(look.color, look.pip, look.values);
     this.dieMats = FACE_LAYOUT.map(
@@ -541,7 +555,15 @@ export class World {
     );
   }
 
+  /** time of the last WebGL draw (ms) */
+  private lastDraw = 0;
+
   render(dt: number, game: Game | null) {
+    // while the game is frozen behind a menu (pause, cards, level-up…) the picture hardly changes:
+    // redraw only a few times a second instead of every frame, so the menus scroll smoothly
+    const now = performance.now();
+    if (dt === 0 && now - this.lastDraw < 250) return;
+    this.lastDraw = now;
     this.time += dt;
     if (game) this.sync(game, dt);
     this.updateCelebration(dt);

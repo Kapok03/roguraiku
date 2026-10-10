@@ -254,7 +254,6 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'badge125', type: 'badges', target: 125, name: 'コンプリート', desc: 'バッジを{n}個手に入れる', reward: 1_000_000, icon: 'trophy' },
   // 隠し（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
   { id: 'dev', type: 'debug', target: 1, name: '開発者の鍵', desc: '開発者モードを有効にする', reward: 0, icon: 'wrench', hidden: true, rainbow: true },
-  { id: 'devm', type: 'code', target: 1, name: '開発者の力', desc: '開発者モード(コイン変更)を有効にする', reward: 0, icon: 'wrench', code: 'kapokm', hidden: true, rainbow: true },
   // コードで手に入る隠しバッジ（設定の「総プレイ時間」を5回タップ → コード入力。code に入力する文字）
   { id: 'supporter', type: 'code', target: 1, name: 'サポーター', desc: '支援者限定', reward: 0, icon: 'heart', hidden: true, code: 'thxspt', rainbow: true },
   { id: 'earlyaccess', type: 'code', target: 1, name: 'アーリーアクセス', desc: '早期アクセス限定', reward: 0, icon: 'star', hidden: true, code: 'thxea', rainbow: true },
