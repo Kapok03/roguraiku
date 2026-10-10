@@ -12,6 +12,14 @@
  *   unlockClear : この危険度をクリアすると刻印が使える
  *   coinPerPt   : 1ポイントごとの獲得コイン +%（刻印10なら +100% = 2倍）
  *
+ * ■ 刻印ゲージ（GAUGE / GAUGE_UNLOCKS）
+ *   ゲージ = 各危険度で「刻印をつけてクリアした最高ポイント」の合計（1つの危険度につき最大は刻印の合計最大ポイントまで）
+ *          + 日替わりの試練をクリアした回数 × perDaily
+ *   同じ危険度を何度クリアしても、その危険度の最高ポイントしか数えない（低い危険度での荒稼ぎ防止）。
+ *   GAUGE_UNLOCKS の at にゲージが届くと、その id のダイス・スキル・強化カード・永久強化が解放されて手に入る（研究は不要）。
+ *     kind: 'card' = スキル・進化・強化カード（config/cards.ts）／ 'dice' = ダイス（config/balance.ts の DICE）
+ *           'upgrade' = 永久強化（買えるようになる。config/balance.ts の UPGRADES）
+ *
  * ■ DAILY … 日替わりの試練（毎日、危険度・ダイス・刻印が自動で決まる特別ルール）
  *   unlockClear : この危険度をクリアすると遊べる
  *   mods        : 付く刻印の数（ランダム、各1段階）
@@ -47,6 +55,30 @@ export const HEAT = {
   unlockClear: 5,
   coinPerPt: 10,
 };
+
+export const GAUGE = {
+  perDaily: 1, // 日替わりの試練を1回クリアするごとにゲージ +
+};
+
+export type GaugeKind = 'card' | 'dice' | 'upgrade';
+export const GAUGE_UNLOCKS: { at: number; id: string; kind: GaugeKind }[] = [
+  { at: 3, id: 'shackle', kind: 'card' }, // 鎖の呪縛
+  { at: 6, id: 'brand', kind: 'card' }, // 刻印の力
+  { at: 10, id: 'd_gambler', kind: 'dice' }, // 賭博師のダイス
+  { at: 14, id: 'evo_hellchain', kind: 'card' }, // 冥府の鎖（鎖の呪縛の進化）
+  { at: 18, id: 'm_heatgold', kind: 'upgrade' }, // 刻印の報酬（永久強化）
+  { at: 22, id: 'shadow', kind: 'card' }, // 影分身
+  { at: 27, id: 'dexterity', kind: 'card' }, // 熟練の手
+  { at: 33, id: 'evo_goldrush', kind: 'card' }, // ミダス王の宝庫（黄金の手の進化）
+  { at: 40, id: 'd_shadow', kind: 'dice' }, // 影のダイス
+  { at: 48, id: 'mirror', kind: 'card' }, // 反射の鏡
+  { at: 56, id: 'evo_phantom', kind: 'card' }, // 千の影（影分身の進化）
+  { at: 65, id: 'fortune', kind: 'card' }, // 金運
+  { at: 75, id: 'evo_cathedral', kind: 'card' }, // 大聖堂の鐘（聖域の鐘の進化）
+  { at: 86, id: 'd_chain', kind: 'dice' }, // 鎖のダイス
+  { at: 100, id: 'evo_mirrorcastle', kind: 'card' }, // 鏡の城（反射の鏡の進化）
+  { at: 120, id: 'd_star', kind: 'dice' }, // 星詠みのダイス
+];
 
 export const DAILY = {
   unlockClear: 0,

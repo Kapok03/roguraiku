@@ -6,7 +6,8 @@ import { Game, type GameEvent } from '../src/core/game';
 import { CARDS, CARD_MAP, EVOS, SK, cardHint } from '../src/core/cards';
 import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { metaLocked, researchLocked } from '../src/core/progress';
-import { DAILY, HEAT, HEAT_MODS, dailyPlan, heatPoints } from '../src/core/heat';
+import { DAILY, GAUGE, GAUGE_UNLOCKS, HEAT, HEAT_MODS, MAX_HEAT, dailyPlan, gaugeAt, heatGauge, heatPoints } from '../src/core/heat';
+import { isCardUnlocked, isDiceUnlocked } from '../src/core/meta';
 import { affordable, canResearch, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
@@ -45,6 +46,13 @@ function setup(cards: Record<string, number> = {}): Game & any {
   g.stats.autoThrow = false;
   g.waveBreak = 0;
   g.drainEvents();
+  return g;
+}
+function setupHeat(heat: Record<string, number>): Game & any {
+  const sv = snapshot(30);
+  sv.maxThreatCleared = 10;
+  const g: any = new Game(makeRunConfig({ ...sv, heat }, 1));
+  while (g.phase === 'choice' && g.offer) g.choose(g.offer.cards[0]);
   return g;
 }
 function dummy(g: any, kind: string, x: number, z: number, hp = 1e9) {
@@ -774,7 +782,128 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const up = { ...base, upgrades: { ...base.upgrades, m_atk2: 10, m_boss: 10 } };
   const s2 = makeRunConfig(up, 1).base;
   check('極・投擲訓練と竜殺しの技が効く', near(s2.atk, b0.atk * (1 + 0.02 * 10)) && near(s2.bossDmg, b0.bossDmg * (1 + 0.02 * 10)));
-  check('刻印で解放される強化は、刻印つきでクリアするまで買えない', metaLocked({ ...base, maxThreatCleared: 20 }, 'm_heatgold') && !metaLocked({ ...base, maxThreatCleared: 20, maxHeat: 3 }, 'm_heatgold'));
+  const at = gaugeAt('m_heatgold')!;
+  check(`刻印ゲージの強化（刻印の報酬）はゲージ${at}まで買えない`, metaLocked({ ...base, maxThreatCleared: 20, bestHeat: { 3: at - 1 } }, 'm_heatgold') && !metaLocked({ ...base, maxThreatCleared: 20, bestHeat: { 3: at } }, 'm_heatgold'));
+}
+
+// ── 刻印ゲージ ──
+{
+  const sv = newSave();
+  sv.bestHeat = { 0: 5, 3: 999, 7: 2 };
+  sv.dailyLog = { last: '2026-10-10', streak: 1, bestStreak: 1, clears: 3 };
+  check(`刻印ゲージ: 危険度ごとの最高記録（最大${MAX_HEAT}）の合計＋日替わり×${GAUGE.perDaily}`, heatGauge(sv) === 5 + MAX_HEAT + 2 + 3 * GAUGE.perDaily, `${heatGauge(sv)}`);
+  // replaying the same threat with the same heat adds nothing, a higher heat adds only the difference
+  const run = (threat: number, heat: Record<string, number>) => {
+    const sav = sv;
+    sav.maxThreatCleared = 20;
+    const g: any = new Game(makeRunConfig({ ...sav, heat }, 1, { threat }));
+    g.phase = 'victory';
+    return applyRunResult(sav, g, 60);
+  };
+  const r1 = run(0, { hp: 2, dmg: 2, speed: 1 });
+  const r2 = run(0, { hp: 2, dmg: 2, speed: 1 });
+  check('刻印ゲージ: 同じ危険度は最高記録の差分だけ増える（同じ刻印で何度クリアしても増えない）', r1.gaugeGain === 0 && r2.gaugeGain === 0);
+  const r3 = run(0, { hp: 4, dmg: 3, speed: 1 });
+  check('刻印ゲージ: 記録を超えると差分だけ増える', r3.gaugeGain === 8 - 5, `${r3.gaugeGain}`);
+  const fresh = newSave();
+  fresh.maxThreatCleared = 20;
+  const first = GAUGE_UNLOCKS[0];
+  check(`刻印ゲージの報酬: ゲージ${first.at}未満では「${first.id}」が手に入らない`, !isCardUnlocked(fresh, first.id) && !researchList().some((r) => r.id === first.id));
+  const g: any = new Game(makeRunConfig({ ...fresh, heat: { hp: 4, dmg: 3 } }, 1, { threat: 2 }));
+  g.phase = 'victory';
+  const rew = applyRunResult(fresh, g, 60);
+  check(`刻印ゲージの報酬: ゲージが${first.at}に届くと手に入り、結果に表示される`, isCardUnlocked(fresh, first.id) && rew.unlocked.some((u) => u.id === first.id), JSON.stringify(rew.unlocked));
+  check('刻印ゲージの報酬のダイスは研究なしで使える', !isDiceUnlocked(newSave(), 'd_gambler') && isDiceUnlocked({ ...newSave(), bestHeat: { 1: gaugeAt('d_gambler')! } }, 'd_gambler'));
+}
+
+// ── 鎖の呪縛 / 影分身 / 反射の鏡 と進化 ──
+{
+  const g = setup({ shackle: 3 });
+  const e = dummy(g, 'grunt', 0, -20);
+  e.speed = 2;
+  g.onDieHit(e);
+  const z0 = e.z;
+  run(g, SK.shackleTime(3) * 0.8);
+  check(`鎖の呪縛 Lv3: ${SK.shackleTime(3)}秒 動けない`, near(e.z, z0) && e.rootT > 0);
+  g.onDieHit(e);
+  check(`鎖の呪縛: ${SKILLS.shackle.cooldown}秒間は縛り直せない`, e.rootT < SK.shackleTime(3));
+  const boss = dummy(g, 'boss_ogre', 3, -25);
+  g.onDieHit(boss);
+  check(`鎖の呪縛: ボスは${SKILLS.shackle.bossMul}倍の時間`, near(boss.rootT, SK.shackleTime(3) * SKILLS.shackle.bossMul));
+  const h = setup({ shackle: 5, moat: 1, evo_hellchain: 1 });
+  const a = dummy(h, 'grunt', 0, -20);
+  const b = dummy(h, 'grunt', 2, -20);
+  h.onDieHit(a);
+  h.damage(a, 100, 'impact');
+  const d = (h.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
+  check(`冥府の鎖: 縛った敵は被ダメ+${EVOS.hellchain.vulnPct}%、近くの敵にも鎖`, near(d, 100 * (1 + EVOS.hellchain.vulnPct / 100)) && b.rootT > 0, `dmg ${d}`);
+
+  const sh = setup({ shadow: 5 });
+  let extra = 0;
+  for (let i = 0; i < 200; i++) {
+    sh.stock = 9;
+    const n0 = sh.dice.length;
+    sh.throwVolley(0, -20);
+    extra += sh.dice.length - n0 - sh.stats.dicePerThrow;
+    sh.dice = [];
+  }
+  check(`影分身 Lv5: およそ${Math.round(SK.shadowChance(5) * 100)}%で影のダイスが増える`, Math.abs(extra / 200 - SK.shadowChance(5)) < 0.1, `${extra}/200`);
+  const ph = setup({ shadow: 5, multi: 1, evo_phantom: 1 });
+  ph.stock = 9;
+  ph.throwVolley(0, -20);
+  const shadows = ph.dice.filter((x: any) => x.shadow);
+  check('千の影: 影のダイスが必ず出て威力100%', shadows.length >= EVOS.phantom.always && shadows.every((x: any) => x.mul === 1));
+
+  const m = setup({ mirror: 5 });
+  m.invincible = false;
+  const shooter = dummy(m, 'archer', 0, -24);
+  let reflected = 0;
+  for (let i = 0; i < 100; i++) {
+    m.projectiles.push({ id: 90000 + i, from: shooter.id, kind: 'arrow', x: 0, y: 1, z: -24, sx: 0, sy: 1, sz: -24, t: 0.99, dur: 1, dmg: 1 });
+    const hp0 = m.wallHp;
+    m.updateProjectiles(0.02);
+    if (m.wallHp === hp0) reflected++;
+  }
+  check(`反射の鏡 Lv5: およそ${Math.round(SK.mirrorChance(5) * 100)}%の弾を跳ね返し、撃った敵にダメージ`, Math.abs(reflected / 100 - SK.mirrorChance(5)) < 0.15 && shooter.hp < shooter.maxHp, `${reflected}/100`);
+  const mc = setup({ mirror: 5, closeguard: 1, evo_mirrorcastle: 1 });
+  mc.invincible = false;
+  dummy(mc, 'archer', 0, -24);
+  const hp1 = mc.wallHp;
+  for (let i = 0; i < 20; i++) {
+    mc.projectiles.push({ id: 91000 + i, from: mc.enemies[0].id, kind: 'arrow', x: 0, y: 1, z: -24, sx: 0, sy: 1, sz: -24, t: 0.99, dur: 1, dmg: 5 });
+    mc.updateProjectiles(0.02);
+  }
+  check('鏡の城: 敵の弾をすべて跳ね返す', mc.wallHp === hp1);
+
+  const gr = setup({ midas: 5, greed: 1, evo_goldrush: 1 });
+  const ge = dummy(gr, 'grunt', 0, -20, 1);
+  const near2 = dummy(gr, 'grunt', 1, -20);
+  gr.onDieHit(ge);
+  check(`ミダス王の宝庫: 金の被ダメ増加×${EVOS.goldrush.vulnMul}`, near(ge.goldVuln, SK.midasVuln(5) * EVOS.goldrush.vulnMul));
+  gr.damage(ge, 10, 'impact');
+  check('ミダス王の宝庫: 金の敵を倒すと周りにダメージ', near2.hp < near2.maxHp);
+
+  const ca = setup({ sanctuary: 5, armor: 1, evo_cathedral: 1 });
+  const ce = dummy(ca, 'grunt', 0, -(SK.bellRange(5) + EVOS.cathedral.extraRange) + 1);
+  let rang = 0;
+  run(ca, SK.bellEvery(5) * EVOS.cathedral.everyMul + 0.1, (ev) => { if (ev.t === 'bell') rang++; });
+  check(`大聖堂の鐘: 間隔×${EVOS.cathedral.everyMul}・届く距離+${EVOS.cathedral.extraRange}m・敵が動けなくなる`, rang === 1 && ce.hp < ce.maxHp && ce.freezeT > 0, `rang ${rang}`);
+}
+
+// ── 新しい強化カード ──
+{
+  const base = snapshot(30);
+  const withHeat = setupHeat({ hp: 2, dmg: 2 });
+  const noHeat = setupHeat({});
+  check('刻印の力: 刻印をつけていない時は出ない', !CARD_MAP.brand.requires!({}, noHeat.stats, 0) && CARD_MAP.brand.requires!({}, withHeat.stats, 0));
+  const atk0 = withHeat.stats.atk;
+  withHeat.debugCard('brand', 1);
+  check(`刻印の力 Lv1: 刻印1ptごとに攻撃力 +${STATS.brand.perPtPct[0]}%`, near(withHeat.stats.atk, atk0 * (1 + (STATS.brand.perPtPct[0] / 100) * 4)));
+  const dx = setup({});
+  const r0 = dx.stats.reloadTime;
+  dx.debugCard('dexterity', 2);
+  check('熟練の手: 装填速度と会心率が上がる', near(dx.stats.reloadTime, r0 / (1 + (STATS.dexterity.reloadPct / 100) * 2)) && near(dx.stats.critChance, (STATS.dexterity.critPct / 100) * 2));
+  void base;
 }
 
 // ── 台風 / 大嵐 ──

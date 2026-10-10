@@ -104,11 +104,16 @@ export const SK = {
   bellHeal: (lv: number) => at(K.sanctuary.heal, lv),
   bellRange: (lv: number) => at(K.sanctuary.range, lv),
   bellMul: (lv: number) => at(K.sanctuary.mul, lv),
+  shackleTime: (lv: number) => at(K.shackle.time, lv),
+  shadowChance: (lv: number) => at(K.shadow.chance, lv),
+  shadowMul: (lv: number) => at(K.shadow.mul, lv),
+  mirrorChance: (lv: number) => at(K.mirror.chance, lv),
+  mirrorMul: (lv: number) => at(K.mirror.mul, lv),
 };
 
 
 /** skills whose damage 魔力増幅 boosts */
-export const SKILL_DAMAGE_CARDS = ['lightning', 'explosion', 'fire', 'poison', 'combo', 'gravity', 'turret', 'thorns', 'split', 'bounce', 'typhoon', 'chain', 'soldier', 'meteor', 'sanctuary'];
+export const SKILL_DAMAGE_CARDS = ['lightning', 'explosion', 'fire', 'poison', 'combo', 'gravity', 'turret', 'thorns', 'split', 'bounce', 'typhoon', 'chain', 'soldier', 'meteor', 'sanctuary', 'mirror'];
 
 /** enemy shields appear from this threat level on */
 export const SHIELD_THREAT = 3;
@@ -177,6 +182,22 @@ export const CARDS: CardDef[] = ([
     id: 'greed', name: '強欲', icon: 'coin', rarity: 'common', kind: 'stat', maxLv: 3,
     vars: (lv, sub) => ({ gold: ST.greed.goldPct, total: lv * ST.greed.goldPct }),
     apply: (s, lv) => { s.goldMul *= 1 + (ST.greed.goldPct / 100) * lv; },
+  },
+  {
+    id: 'brand', name: '刻印の力', icon: 'flame', rarity: 'rare', kind: 'stat', maxLv: 3,
+    vars: (lv) => ({ per: at(ST.brand.perPtPct, lv) }),
+    apply: (s, lv) => { s.atk *= 1 + (at(ST.brand.perPtPct, lv) / 100) * s.heat; },
+    requires: (_o, s) => s.heat > 0,
+  },
+  {
+    id: 'dexterity', name: '熟練の手', icon: 'timer', rarity: 'common', kind: 'stat', maxLv: 5,
+    vars: (lv, sub) => ({ reload: ST.dexterity.reloadPct, crit: ST.dexterity.critPct, totalReload: lv * ST.dexterity.reloadPct, totalCrit: lv * ST.dexterity.critPct }),
+    apply: (s, lv) => { s.reloadTime /= 1 + (ST.dexterity.reloadPct / 100) * lv; s.critChance += (ST.dexterity.critPct / 100) * lv; },
+  },
+  {
+    id: 'fortune', name: '金運', icon: 'clover', rarity: 'rare', kind: 'stat', maxLv: 3,
+    vars: (lv, sub) => ({ gold: ST.fortune.goldPct, luck: ST.fortune.luck, totalGold: lv * ST.fortune.goldPct }),
+    apply: (s, lv) => { s.goldMul *= 1 + (ST.fortune.goldPct / 100) * lv; s.luck += ST.fortune.luck * lv; },
   },
   {
     id: 'loaded', name: 'イカサマ', icon: 'loaded', rarity: 'rare', kind: 'stat', maxLv: 3,
@@ -388,6 +409,21 @@ export const CARDS: CardDef[] = ([
     vars: (lv) => ({ every: SK.bellEvery(lv), heal: SK.bellHeal(lv), range: SK.bellRange(lv), mul: SK.bellMul(lv) }),
     apply: skill('sanctuary'),
   },
+  {
+    id: 'shackle', name: '鎖の呪縛', icon: 'weight', rarity: 'rare', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ time: SK.shackleTime(lv), boss: num(SK.shackleTime(lv) * K.shackle.bossMul), cd: K.shackle.cooldown }),
+    apply: skill('shackle'),
+  },
+  {
+    id: 'shadow', name: '影分身', icon: 'split', rarity: 'epic', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ chance: pct(SK.shadowChance(lv)), mul: pct(SK.shadowMul(lv)) }),
+    apply: skill('shadow'),
+  },
+  {
+    id: 'mirror', name: '反射の鏡', icon: 'glass', rarity: 'rare', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ chance: pct(SK.mirrorChance(lv)), mul: SK.mirrorMul(lv) }),
+    apply: skill('mirror'),
+  },
 
   // ───────────── EVOLUTIONS ─────────────
   {
@@ -454,6 +490,36 @@ export const CARDS: CardDef[] = ([
     vars: (lv, sub) => ({ interval: EVOS.megalaser.intervalMul, width: EVOS.megalaser.widthMul, mul: EVOS.megalaser.dmgMul }),
     apply: evo('evo_megalaser'),
     evo: { skill: 'turret', partner: 'stock' },
+  },
+  {
+    id: 'evo_goldrush', name: 'ミダス王の宝庫', icon: 'coin', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ vuln: EVOS.goldrush.vulnMul, radius: EVOS.goldrush.radius, pct: EVOS.goldrush.burstPct }),
+    apply: evo('evo_goldrush'),
+    evo: { skill: 'midas', partner: 'greed' },
+  },
+  {
+    id: 'evo_cathedral', name: '大聖堂の鐘', icon: 'castle', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ every: EVOS.cathedral.everyMul, range: EVOS.cathedral.extraRange, stun: EVOS.cathedral.stun }),
+    apply: evo('evo_cathedral'),
+    evo: { skill: 'sanctuary', partner: 'armor' },
+  },
+  {
+    id: 'evo_hellchain', name: '冥府の鎖', icon: 'weight', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ vuln: EVOS.hellchain.vulnPct, range: EVOS.hellchain.range, n: EVOS.hellchain.extra }),
+    apply: evo('evo_hellchain'),
+    evo: { skill: 'shackle', partner: 'moat' },
+  },
+  {
+    id: 'evo_phantom', name: '千の影', icon: 'split', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ n: EVOS.phantom.always }),
+    apply: evo('evo_phantom'),
+    evo: { skill: 'shadow', partner: 'multi' },
+  },
+  {
+    id: 'evo_mirrorcastle', name: '鏡の城', icon: 'glass', rarity: 'legendary', kind: 'evo', maxLv: 1,
+    vars: () => ({ radius: EVOS.mirrorcastle.radius, mul: EVOS.mirrorcastle.dmgMul }),
+    apply: evo('evo_mirrorcastle'),
+    evo: { skill: 'mirror', partner: 'closeguard' },
   },
   {
     id: 'evo_doom', name: '死の宣告', icon: 'eye', rarity: 'legendary', kind: 'evo', maxLv: 1,

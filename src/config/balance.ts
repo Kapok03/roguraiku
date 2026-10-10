@@ -203,7 +203,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_heatgold: {
     name: '刻印の報酬', effect: '刻印ボーナスのコイン +{v}%', before: '刻印をつけた時のボーナスコインを増やす',
-    maxLv: 20, baseCost: 15_000, growth: 1.25, perLv: 5, reqHeat: 3, // 刻印ボーナス +%
+    maxLv: 20, baseCost: 15_000, growth: 1.25, perLv: 5, // 刻印ボーナス +%（刻印ゲージで買えるようになる）
   },
   m_chest: {
     name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる',
@@ -329,16 +329,25 @@ export const DICE: Record<string, DiceCfg> = {
     atkMul: 0.5,
     cost: 20000, reqClear: 8,
   },
+  // ── 刻印ゲージで手に入るダイス（config/endgame.ts の GAUGE_UNLOCKS。研究は不要）──
   d_gambler: {
     name: '賭博師のダイス',
     desc: '会心率 +30%・会心のダメージ ×3・幸運 +2。そのかわり攻撃力 {atk}%。',
     atkMul: 0.75,
-    cost: 25000, reqHeat: 4,
+  },
+  d_shadow: {
+    name: '影のダイス',
+    desc: '影分身 Lv2 を持って始まる。攻撃力 {atk}%。',
+    atkMul: 0.9,
+  },
+  d_chain: {
+    name: '鎖のダイス',
+    desc: '鎖の呪縛 Lv2 を持って始まる。貫通 +2・大きさ +10%。',
+    sizeMul: 1.1,
   },
   d_star: {
     name: '星詠みのダイス',
     desc: '出目が 2〜7。カードの選択肢 +1・幸運 +3。そのかわり最大ライフ -15%。',
-    cost: 60000, reqHeat: 10,
   },
 };
 

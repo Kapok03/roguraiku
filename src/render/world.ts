@@ -13,6 +13,7 @@ import { fmt } from '../core/format';
 const MAGIC_COLOR: Record<string, number> = {
   lightning: 0xbde0fe, explosion: 0xff7b00, frost: 0x90e0ef, fire: 0xff4800, poison: 0x9ef01a, curse: 0x9d4edd,
   gravity: 0x5a189a, meteor: 0xffb703, typhoon: 0xcaf0f8, chain: 0xff5400, bounce: 0xffd166, split: 0xff70a6, soldier: 0x7dd3fc,
+  midas: 0xffc300, sanctuary: 0xffe8a3, shackle: 0xadb5bd, shadow: 0x7b2cbf, mirror: 0xe0fbfc,
 };
 import { HALLOWEEN_LOOK, LOOKS, THEMES } from '../core/themes';
 import { visualScale } from '../core/enemies';
@@ -136,6 +137,7 @@ export class World {
   private poisonColor = new THREE.Color(0x70e000);
   private curseColor = new THREE.Color(0x9d4edd);
   private goldColor = new THREE.Color(0xffc300);
+  private rootColor = new THREE.Color(0x8a96a6);
   private flashColor = new THREE.Color(0xffffff);
   private eliteColor = new THREE.Color(0xffb703);
 
@@ -876,6 +878,9 @@ export class World {
     } else if (e.slow > 0) {
       em = this.freezeColor;
       amt = 0.3;
+    } else if (e.rootT > 0) {
+      em = this.rootColor;
+      amt = 0.5;
     } else if (e.goldT > 0) {
       em = this.goldColor;
       amt = 0.45 + Math.sin(t * 7) * 0.12;
@@ -903,8 +908,26 @@ export class World {
 
   private barQueue: [number, number, number, number, number, boolean, number][] = [];
 
+  /** 影分身: see-through, darkened copies of the current dice materials */
+  private shadowMats: { src: THREE.Material[]; mats: THREE.Material[] } | null = null;
+  private shadowDieMats(): THREE.Material[] {
+    const src = this.dieMats as THREE.Material[];
+    if (this.shadowMats?.src !== src) {
+      const mats = src.map((m) => {
+        const c = m.clone() as THREE.MeshStandardMaterial;
+        c.transparent = true;
+        c.opacity = 0.5;
+        if (c.color) c.color.multiplyScalar(0.45);
+        c.emissive?.setHex(0x3a1a6a);
+        return c;
+      });
+      this.shadowMats = { src, mats };
+    }
+    return this.shadowMats.mats;
+  }
+
   private createDieView(d: Die): DieView {
-    const mesh = new THREE.Mesh(this.dieGeo, this.dieMats);
+    const mesh = new THREE.Mesh(this.dieGeo, d.shadow ? this.shadowDieMats() : this.dieMats);
     mesh.castShadow = true;
     const s = 0.72 * d.size;
     mesh.scale.setScalar(s);

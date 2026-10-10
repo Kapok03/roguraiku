@@ -6,10 +6,10 @@ import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
 import { affordable, freeGold, dailyActive, dailyDone, dailyReward, dailyUnlocked, endlessActive, endlessUnlocked, heatUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, todaysPlan, type RunReward } from '../core/progress';
-import { HEAT_IDS, HEAT_MODS, MAX_HEAT, dayDiff, heatCoinMul, heatDesc, heatPoints } from '../core/heat';
+import { GAUGE, GAUGE_UNLOCKS, HEAT_IDS, HEAT_MODS, MAX_HEAT, dayDiff, gaugeAt, heatCoinMul, heatDesc, heatGauge, heatPoints, nextGaugeUnlock } from '../core/heat';
 import { fmt } from '../render/world';
 import { TEXT_COLORS, fillText, type TextColor } from '../config/cards';
-import { DICE_MAP, isDiceUnlocked } from '../core/meta';
+import { DICE_MAP, META_MAP, isDiceUnlocked } from '../core/meta';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
 import { skillPips } from './hud';
@@ -274,9 +274,36 @@ function heatPanel(save: SaveData): string {
     </div>`;
   }).join('');
   return `<div class="heat-panel ${pts ? 'lit' : ''}">
+    ${gaugeBar(save)}
     <button class="heat-head" data-act="heat-toggle">${icon('flame', 16)}<span>刻印</span><b>${pts}<small>/${MAX_HEAT}pt</small></b><em>${pts ? `コイン +${Math.round((heatCoinMul(pts) - 1) * 100)}%` : '自分で難しくして報酬アップ'}</em>${icon(open ? 'up' : 'plus', 14)}</button>
-    ${open ? `<div class="heat-body"><p>付けた刻印の合計ポイントが多いほど獲得コインが増え、記録が残る。刻印つきでクリアすると新しいダイスや強化が解放される。</p>${rows}${pts ? '<button class="btn-sub heat-clear" data-act="heat-clear">すべて外す</button>' : ''}</div>` : ''}
+    ${open ? `<div class="heat-body"><p>付けた刻印の合計ポイントが多いほど獲得コインが増える。刻印をつけてクリアすると、その危険度の記録（最高ポイント）が<b>刻印ゲージ</b>に加わり、ゲージが貯まると新しいスキル・ダイス・強化が手に入る。同じ危険度は最高記録しか数えないので、いろいろな危険度で記録を伸ばそう。日替わりの試練のクリアでも +${GAUGE.perDaily}。</p>${rows}${pts ? '<button class="btn-sub heat-clear" data-act="heat-clear">すべて外す</button>' : ''}${gaugeList(save)}</div>` : ''}
   </div>`;
+}
+
+/** name of a 刻印ゲージ reward */
+export function gaugeItemName(id: string, kind: string): string {
+  if (kind === 'dice') return DICE_MAP[id]?.name ?? id;
+  if (kind === 'upgrade') return `${META_MAP[id]?.name ?? id}（永久強化）`;
+  const c = CARD_MAP[id];
+  return c ? `${c.name}${c.kind === 'evo' ? '（進化）' : c.kind === 'skill' ? '（スキル）' : '（強化カード）'}` : id;
+}
+
+/** 刻印ゲージ: value, progress to the next reward */
+function gaugeBar(save: SaveData): string {
+  const g = heatGauge(save);
+  const next = nextGaugeUnlock(save);
+  const prev = [...GAUGE_UNLOCKS].reverse().find((u) => u.at <= g)?.at ?? 0;
+  const k = next ? Math.max(0, Math.min(1, (g - prev) / (next.at - prev))) : 1;
+  return `<div class="gauge-row">
+    <div class="gauge-top">${icon('flame', 14)}<span>刻印ゲージ</span><b>${g}</b>${next ? `<em>次：${gaugeItemName(next.id, next.kind)}（${next.at}）</em>` : '<em>すべて解放！</em>'}</div>
+    <div class="gauge-bar"><i style="width:${(k * 100).toFixed(1)}%"></i></div>
+  </div>`;
+}
+
+/** every 刻印ゲージ reward, got or not */
+function gaugeList(save: SaveData): string {
+  const g = heatGauge(save);
+  return `<div class="gauge-list"><div class="section-title">刻印ゲージの報酬</div>${GAUGE_UNLOCKS.map((u) => `<div class="gauge-item ${g >= u.at ? 'got' : ''}"><b>${u.at}</b><span>${gaugeItemName(u.id, u.kind)}</span>${g >= u.at ? icon('check', 14) : icon('lock', 12)}</div>`).join('')}</div>`;
 }
 
 /** 日替わりの試練: the day's fixed rules instead of the dice / threat pickers */
@@ -303,7 +330,7 @@ function dailyPanel(save: SaveData, modeRow: string): string {
       <div class="daily-line"><small>ステージ</small><b>${threatLabel(plan.threat)}</b></div>
       <div class="daily-line"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}${isDiceUnlocked(save, dice.id) ? '' : '<em>（未所持でも使える）</em>'}</b></div>
       <ul class="daily-mods">${mods}</ul>
-      <div class="daily-reward">${done ? `${icon('check', 14)} 今日はクリア済み（報酬は明日また受け取れる）` : `${icon('coin', 14)} 初クリア報酬 <b>${fmt(dailyReward(plan.threat, streakNext))}</b>${streakNext > 1 ? `（${streakNext}日連続ボーナス込み）` : ''}`}</div>
+      <div class="daily-reward">${done ? `${icon('check', 14)} 今日はクリア済み（報酬は明日また受け取れる）` : `${icon('coin', 14)} 初クリア報酬 <b>${fmt(dailyReward(plan.threat, streakNext))}</b>${streakNext > 1 ? `（${streakNext}日連続ボーナス込み）` : ''}${GAUGE.perDaily ? ` ＋ 刻印ゲージ +${GAUGE.perDaily}` : ''}`}</div>
     </div>
     <div class="sel-desc">${hiNum(dice.desc)}</div>
   </div>
@@ -451,7 +478,8 @@ export function researchTab(save: SaveData): string {
 function codexTab(save: SaveData): string {
   const card = (c: CardDef) => {
     const ok = isCardUnlocked(save, c.id);
-    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? hiNum(c.desc(1)) : '研究で解放'}</p></div></div>`;
+    const gat = gaugeAt(c.id);
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? hiNum(c.desc(1)) : gat !== undefined ? `刻印ゲージ${gat}で解放` : '研究で解放'}</p></div></div>`;
   };
   const groups: [string, CardDef[]][] = [
     ['スキル（枠を使う・最大Lv5）', CARDS.filter((c) => c.kind === 'skill')],
@@ -462,9 +490,10 @@ function codexTab(save: SaveData): string {
     .map((c) => `<div class="evo-recipe">${icon(c.icon, 16)}<b>${c.name}</b><span>＝ ${evoNeeds(c).map(([n, lv]) => `${CARD_MAP[n].name}${lv > 1 ? ` Lv${lv}` : ''}`).join(' ＋ ')}</span></div>`)
     .join('');
   const dice = DICE_TYPES.map((d) => {
-    const ok = !d.unlock || !!save.research[d.id];
+    const ok = isDiceUnlocked(save, d.id);
+    const gat = gaugeAt(d.id);
     const col = d.color.toString(16).padStart(6, '0');
-    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${hiNum(d.desc)}${ok ? '' : '（研究で解放）'}</p></div></div>`;
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${hiNum(d.desc)}${ok ? '' : gat !== undefined ? `（刻印ゲージ${gat}で解放）` : '（研究で解放）'}</p></div></div>`;
   }).join('');
   const enemies = Object.values(ENEMIES)
     .filter((e) => e.desc && enemyPasses(e))
@@ -764,7 +793,7 @@ export function pauseHtml(g: Game): string {
 
 export const SRC_LABEL: Record<string, string> = {
   impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
-  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星', pit: '落とし穴', trinity: '三元素', bell: '聖域の鐘',
+  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星', pit: '落とし穴', trinity: '三元素', bell: '聖域の鐘', mirror: '反射', gold: '金貨',
 };
 
 export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: number): string {
@@ -799,6 +828,8 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
       </div>
       <div class="reward-total">${icon('coin', 26)}<span id="reward-count">0</span></div>
       ${rew.newBestHeat ? `<div class="hint">${icon('flame', 16)}${threatLabel(rew.threat)}の刻印記録を更新！（${rew.heat}pt）</div>` : ''}
+      ${rew.gaugeGain > 0 ? `<div class="hint">${icon('flame', 16)}刻印ゲージ +${rew.gaugeGain}（${rew.gauge}）</div>` : ''}
+      ${rew.unlocked.map((u) => `<div class="hint unlock">${icon('star', 16)}刻印ゲージの報酬：<b>${gaugeItemName(u.id, u.kind)}</b>が手に入った！</div>`).join('')}
       ${g.cfg.daily && win && !rew.dailyGold ? `<div class="hint">${icon('flag', 16)}今日の試練はクリア済み。また明日挑戦しよう</div>` : ''}
       ${rew.newThreat && rew.threat < MAX_THREAT ? `<div class="hint">${icon('star', 16)}「危険度 ${rew.threat + 1}」${rew.threat + 1 > 10 ? `（${themeOf(rew.threat + 1).name}）` : ''}が解放された！より強い敵とより多くのコインが待つ。</div>` : ''}
       ${affordable.length ? `<div class="hint">${icon('book', 16)}研究所で新しいカードを解放できます（${affordable.length}件）</div>` : canResearch.length ? `<div class="hint">${icon('book', 16)}研究可能なカードがあります。コインを貯めて解放しよう</div>` : ''}

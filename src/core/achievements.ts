@@ -3,6 +3,7 @@ import { fillText } from '../config/cards';
 import { fmt } from './format';
 import { themeOf } from './themes';
 import type { SaveData } from './meta';
+import { heatGauge } from './heat';
 
 export { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES };
 export type { AchievementCfg, AchievementType };
@@ -76,6 +77,8 @@ export function achValue(save: SaveData, type: AchievementType, run?: RunProgres
       return ACHIEVEMENTS.filter((a) => !a.hidden && achState(save, a.id) > 0).length;
     case 'heat':
       return save.maxHeat ?? 0;
+    case 'gauge':
+      return heatGauge(save);
     case 'daily':
       return save.dailyLog?.clears ?? 0;
     case 'streak':

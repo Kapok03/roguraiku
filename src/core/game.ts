@@ -24,7 +24,7 @@ const PIT_EDGE = 0.3;
 export const MAX_THROW_Z = -0.8;
 /** damage sources that count as skill effects (魔力増幅) */
 const SKILL_SOURCES = new Set<DamageSource>([
-  'lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop', 'typhoon', 'chain', 'soldier', 'meteor', 'trinity', 'bell',
+  'lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop', 'typhoon', 'chain', 'soldier', 'meteor', 'trinity', 'bell', 'mirror', 'gold',
 ]);
 /** damage dealt by the thrown dice themselves (会心 can trigger, 誘爆 starts from these) */
 const DIE_SOURCES = new Set<DamageSource>(['impact', 'roll', 'hop', 'mini']);
@@ -80,6 +80,9 @@ export interface Enemy {
   /** 呪い: seconds left and the damage multiplier while cursed */
   curseT: number;
   curseMul: number;
+  /** 鎖の呪縛: seconds left bound in place / until it can be bound again */
+  rootT: number;
+  rootCd: number;
   /** 黄金の手: seconds left as gold, damage taken +, coins + on death */
   goldT: number;
   goldVuln: number;
@@ -127,6 +130,8 @@ export interface Die {
   traveled: number;
   /** enemy struck mid-air (counts as a direct hit) */
   bodyHit: number;
+  /** 影分身: a shadow copy (drawn see-through) */
+  shadow?: boolean;
 }
 
 export interface Zone {
@@ -172,6 +177,8 @@ export interface Meteor {
 
 export interface Projectile {
   id: number;
+  /** the enemy that fired it (反射の鏡 sends it back there) */
+  from?: number;
   kind: MissileKind;
   x: number;
   y: number;
@@ -186,7 +193,7 @@ export interface Projectile {
 
 export type DamageSource =
   | 'impact' | 'roll' | 'hop' | 'mini' | 'lightning' | 'explosion' | 'fire' | 'poison'
-  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor' | 'pit' | 'trinity' | 'bell';
+  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor' | 'pit' | 'trinity' | 'bell' | 'mirror' | 'gold';
 
 export type GameEvent =
   | { t: 'throw'; n: number; tx: number; tz: number; turret?: number }
@@ -582,6 +589,8 @@ export class Game {
       goldT: 0,
       goldVuln: 0,
       goldBonus: 0,
+      rootT: 0,
+      rootCd: 0,
     };
     this.setBarrier(e);
     if (def.boss) this.bossAlive = true;
@@ -625,6 +634,7 @@ export class Game {
     [tx, tz] = this.clampTarget(tx, tz);
     this.launch(THROW_ORIGIN.x, THROW_ORIGIN.y, THROW_ORIGIN.z, tx, tz, this.stats.dicePerThrow, false);
     this.emit({ t: 'throw', n: this.stats.dicePerThrow, tx, tz });
+    this.shadowDice(tx, tz);
     this.throws++;
     this.meteorShower();
     return true;
@@ -784,6 +794,7 @@ export class Game {
     if (s.adversityMul > 1 && this.wallHp <= s.wallMaxHp * (STATS.adversity.lifeBelowPct / 100)) amount *= s.adversityMul;
     if (e.curseT > 0) amount *= e.curseMul;
     if (e.goldT > 0) amount *= 1 + e.goldVuln;
+    if (e.rootT > 0 && s.evos.evo_hellchain) amount *= 1 + EVOS.hellchain.vulnPct / 100;
     if (s.critChance > 0 && DIE_SOURCES.has(src) && this.rng.chance(s.critChance)) {
       amount *= s.critMul;
       if (show) this.emit({ t: 'crit', x: e.x, y: e.y, z: e.z });
@@ -834,8 +845,20 @@ export class Game {
     const ml = s.skills.midas ?? 0;
     if (ml) {
       e.goldT = SK.midasTime(ml);
-      e.goldVuln = SK.midasVuln(ml);
+      e.goldVuln = SK.midasVuln(ml) * (s.evos.evo_goldrush ? EVOS.goldrush.vulnMul : 1);
       e.goldBonus = SK.midasGold(ml);
+    }
+    const shl = s.skills.shackle ?? 0;
+    if (shl && e.rootCd <= 0) {
+      this.bind(e, shl);
+      // 冥府の鎖: the chain jumps on to more enemies nearby
+      if (s.evos.evo_hellchain) {
+        for (const o of this.nearestEnemies(e.x, e.z, EVOS.hellchain.range, EVOS.hellchain.extra, new Set([e.id]), true)) {
+          if (o.rootCd > 0) continue;
+          this.bind(o, shl);
+          this.emit({ t: 'soldiermagic', x: e.x, z: e.z, tx: o.x, tz: o.z, skill: 'shackle' });
+        }
+      }
     }
     const fl = s.skills.frost ?? 0;
     if (fl) {
@@ -874,6 +897,12 @@ export class Game {
     this.gainXp(xp);
     this.emit({ t: 'kill', id: e.id, x: e.x, y: e.y, z: e.z, kind: e.kind, gold, xp, color: e.def.color, boss: !!e.def.boss });
     this.chainExplode(e);
+    // ミダス王の宝庫: a gold enemy bursts into coins that hurt everything around
+    if (e.goldT > 0 && s.evos.evo_goldrush && !e.swept) {
+      const r = EVOS.goldrush.radius;
+      this.emit({ t: 'chainboom', x: e.x, z: e.z, r });
+      this.aoe(e.x, e.z, r, e.maxHp * (EVOS.goldrush.burstPct / 100), 'gold');
+    }
     const split = e.def.splitInto;
     if (split && !e.swept) {
       for (let i = 0; i < split.n; i++) {
@@ -1328,6 +1357,8 @@ export class Game {
       if (e.freezeT > 0) e.freezeT -= dt;
       if (e.curseT > 0) e.curseT -= dt;
       if (e.goldT > 0) e.goldT -= dt;
+      if (e.rootT > 0) e.rootT -= dt;
+      if (e.rootCd > 0) e.rootCd -= dt;
       e.calmT += dt;
       if (e.def.regen && e.calmT > 2 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.def.regen * dt);
       if (e.poison > 0) {
@@ -1343,7 +1374,7 @@ export class Game {
       if (e.enraged) sp *= 1.8;
       if (e.z > -STATS.moat.range && s.moatSlow > 0 && !e.flying) sp *= 1 - s.moatSlow;
       if (s.evos.evo_fortress && thornLv && !e.flying && e.z > WALL_Z - SK.thornsRange(thornLv) - EVOS.fortress.extraRange) sp *= 1 - EVOS.fortress.slow;
-      if (e.freezeT > 0) sp = 0;
+      if (e.freezeT > 0 || e.rootT > 0) sp = 0;
       if (e.pullT > 0) {
         const k = Math.min(1, dt / e.pullT);
         e.x += (e.pullX - e.x) * k;
@@ -1383,7 +1414,7 @@ export class Game {
           e.atkT = 2.4;
           const kind = e.def.missile ?? 'arrow';
           this.projectiles.push({
-            id: this.nextId++, kind, x: e.x, y: e.y + 1, z: e.z, sx: e.x, sy: e.y + 1, sz: e.z,
+            id: this.nextId++, from: e.id, kind, x: e.x, y: e.y + 1, z: e.z, sx: e.x, sy: e.y + 1, sz: e.z,
             t: 0, dur: kind === 'arrow' ? 1.1 : 1.3, dmg: e.dps * 2.4,
           });
           this.emit({ t: 'shoot', id: e.id });
@@ -1481,7 +1512,7 @@ export class Game {
       e.abilityT = ai.shootEvery * pace;
       if (e.state !== 'walk') return;
       this.projectiles.push({
-        id: this.nextId++, kind: ai.missile ?? 'fireball', x: e.x, y: e.y + 1, z: e.z, sx: e.x, sy: e.y + 1, sz: e.z,
+        id: this.nextId++, from: e.id, kind: ai.missile ?? 'fireball', x: e.x, y: e.y + 1, z: e.z, sx: e.x, sy: e.y + 1, sz: e.z,
         t: 0, dur: 1.3, dmg: e.dps * 0.55,
       });
       this.emit({ t: 'shoot', id: e.id });
@@ -1652,14 +1683,60 @@ export class Game {
     }
   }
 
+  /** 鎖の呪縛: bind an enemy in place (bosses only briefly) */
+  private bind(e: Enemy, lv: number) {
+    e.rootT = SK.shackleTime(lv) * (e.def.boss ? SKILLS.shackle.bossMul : 1);
+    e.rootCd = SKILLS.shackle.cooldown;
+  }
+
+  /** 影分身: a shadow die now and then (千の影: always, at full power) */
+  private shadowDice(tx: number, tz: number) {
+    const s = this.stats;
+    const lv = s.skills.shadow ?? 0;
+    if (!lv) return;
+    const phantom = !!s.evos.evo_phantom;
+    const n = (phantom ? EVOS.phantom.always : 0) + (this.rng.chance(SK.shadowChance(lv)) ? 1 : 0);
+    const mul = phantom ? 1 : SK.shadowMul(lv);
+    for (let i = 0; i < n; i++) {
+      const before = this.dice.length;
+      this.launch(THROW_ORIGIN.x, THROW_ORIGIN.y, THROW_ORIGIN.z, tx + this.rng.range(-2.2, 2.2), tz + this.rng.range(-2.5, 1.5), 1, false);
+      for (let k = before; k < this.dice.length; k++) {
+        this.dice[k].mul *= mul;
+        this.dice[k].shadow = true;
+      }
+    }
+  }
+
+  /** 反射の鏡: a shot about to hit home may fly back to whoever fired it (鏡の城: always, and it explodes) */
+  private reflect(p: Projectile): boolean {
+    const s = this.stats;
+    const lv = s.skills.mirror ?? 0;
+    if (!lv) return false;
+    const castle = !!s.evos.evo_mirrorcastle;
+    if (!castle && !this.rng.chance(SK.mirrorChance(lv))) return false;
+    const src = this.enemies.find((e) => e.id === p.from && e.alive);
+    const dmg = s.atk * SK.mirrorMul(lv) * (castle ? EVOS.mirrorcastle.dmgMul : 1);
+    if (src) {
+      this.emit({ t: 'soldiermagic', x: p.x, z: p.z, tx: src.x, tz: src.z, skill: 'mirror' });
+      if (castle) {
+        this.emit({ t: 'explosion', x: src.x, z: src.z, r: EVOS.mirrorcastle.radius, big: false });
+        this.aoe(src.x, src.z, EVOS.mirrorcastle.radius, dmg, 'mirror');
+      } else this.damage(src, dmg, 'mirror');
+    }
+    return true;
+  }
+
   /** 聖域の鐘 rings: life back, and the enemies near home are thrown back and hurt */
   private ringBell(lv: number) {
     const s = this.stats;
-    const range = SK.bellRange(lv);
+    const cat = !!s.evos.evo_cathedral;
+    const range = SK.bellRange(lv) + (cat ? EVOS.cathedral.extraRange : 0);
     this.healWall(s.wallMaxHp * (SK.bellHeal(lv) / 100));
     this.emit({ t: 'bell', r: range });
     for (const e of this.enemies) {
       if (!e.alive || WALL_Z - e.z > range + e.radius) continue;
+      // 大聖堂の鐘: the toll stuns (bosses only briefly)
+      if (cat) e.freezeT = Math.max(e.freezeT, EVOS.cathedral.stun * (e.def.boss ? SKILLS.shackle.bossMul : 1));
       if (!e.flying) e.z = Math.max(SPAWN_Z + 2, e.z - SKILLS.sanctuary.push * (e.def.boss ? 0.5 : 1));
       if (e.state === 'wall') e.state = 'walk';
       this.damage(e, s.atk * SK.bellMul(lv), 'bell');
@@ -1707,6 +1784,7 @@ export class Game {
       p.z = p.sz * (1 - k) + (WALL_Z - 0.3) * k;
       p.y = p.sy + (1.0 - p.sy) * k + 6 * k * (1 - k);
       if (k >= 1) {
+        if (this.reflect(p)) continue;
         const dmg = this.hurtWall(p.dmg * (1 - this.stats.armor));
         if (dmg > 0) this.emit({ t: 'wallhit', dmg, x: p.x });
       }
@@ -1807,7 +1885,7 @@ export class Game {
     const bl = s.skills.sanctuary ?? 0;
     if (bl) {
       this.bellT += dt;
-      if (this.bellT >= SK.bellEvery(bl)) {
+      if (this.bellT >= SK.bellEvery(bl) * (s.evos.evo_cathedral ? EVOS.cathedral.everyMul : 1)) {
         this.bellT = 0;
         this.ringBell(bl);
       }

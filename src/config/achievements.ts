@@ -39,6 +39,7 @@ export type AchievementType =
   | 'upgrades' // 永久強化の合計レベル
   | 'badges' // 手に入れたバッジの数（隠しバッジは数えない）
   | 'heat' // 刻印をつけてクリアした最高ポイント
+  | 'gauge' // 刻印ゲージ
   | 'daily' // 日替わりの試練をクリアした回数
   | 'streak' // 日替わりの試練の最長連続日数
   | 'playtime' // 総プレイ時間（target は分。説明文の {time} は「30分」「10時間」のように表示）
@@ -62,6 +63,7 @@ export const ACHIEVEMENT_TYPES: Record<AchievementType, { label: string; color: 
   upgrades: { label: '永久強化', color: '#2a9d8f' },
   badges: { label: 'バッジ収集', color: '#ffd166' },
   heat: { label: '刻印', color: '#d9480f' },
+  gauge: { label: '刻印ゲージ', color: '#e85d04' },
   daily: { label: '日替わりの試練', color: '#0096c7' },
   streak: { label: '連続挑戦', color: '#48cae4' },
   playtime: { label: 'プレイ時間', color: '#adb5bd' },
@@ -265,6 +267,12 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'heat16', type: 'heat', target: 16, name: '鋼の意志', desc: '刻印を{n}pt以上つけてクリアする', reward: 600_000, icon: 'flame' },
   { id: 'heat20', type: 'heat', target: 20, name: '炎の王冠', desc: '刻印を{n}pt以上つけてクリアする', reward: 1_500_000, icon: 'crown' },
   { id: 'heat26', type: 'heat', target: 26, name: '刻印の極致', desc: 'すべての刻印（{n}pt）をつけてクリアする', reward: 5_000_000, icon: 'crown', rainbow: true },
+  { id: 'gauge10', type: 'gauge', target: 10, name: '火種', desc: '刻印ゲージを{n}にする', reward: 10_000, icon: 'flame' },
+  { id: 'gauge30', type: 'gauge', target: 30, name: '燃え広がる', desc: '刻印ゲージを{n}にする', reward: 40_000, icon: 'flame' },
+  { id: 'gauge60', type: 'gauge', target: 60, name: '業火の記録', desc: '刻印ゲージを{n}にする', reward: 120_000, icon: 'flame' },
+  { id: 'gauge100', type: 'gauge', target: 100, name: '百の焔', desc: '刻印ゲージを{n}にする', reward: 400_000, icon: 'flame' },
+  { id: 'gauge200', type: 'gauge', target: 200, name: '焔の書', desc: '刻印ゲージを{n}にする', reward: 1_500_000, icon: 'book' },
+  { id: 'gauge350', type: 'gauge', target: 350, name: '刻まれし伝説', desc: '刻印ゲージを{n}にする', reward: 5_000_000, icon: 'crown' },
   { id: 'daily1', type: 'daily', target: 1, name: '今日の挑戦者', desc: '日替わりの試練を{n}回クリアする', reward: 1000, icon: 'timer' },
   { id: 'daily7', type: 'daily', target: 7, name: '試練の常連', desc: '日替わりの試練を{n}回クリアする', reward: 8000, icon: 'timer' },
   { id: 'daily30', type: 'daily', target: 30, name: 'ひと月の修行', desc: '日替わりの試練を{n}回クリアする', reward: 50_000, icon: 'timer' },
@@ -281,7 +289,7 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'badge75', type: 'badges', target: 75, name: '博物館', desc: 'バッジを{n}個手に入れる', reward: 40_000, icon: 'trophy' },
   { id: 'badge100', type: 'badges', target: 100, name: '伝説の収集家', desc: 'バッジを{n}個手に入れる', reward: 150_000, icon: 'trophy' },
   { id: 'badge125', type: 'badges', target: 125, name: '殿堂入り', desc: 'バッジを{n}個手に入れる', reward: 1_000_000, icon: 'trophy' },
-  { id: 'badge150', type: 'badges', target: 150, name: 'コンプリート', desc: 'バッジを{n}個手に入れる（すべてのバッジ）', reward: 3_000_000, icon: 'trophy', rainbow: true },
+  { id: 'badge150', type: 'badges', target: 157, name: 'コンプリート', desc: 'バッジを{n}個手に入れる（すべてのバッジ）', reward: 3_000_000, icon: 'trophy', rainbow: true },
   // 隠し（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
   { id: 'dev', type: 'debug', target: 1, name: '開発者の鍵', desc: '開発者モードを有効にする', reward: 0, icon: 'wrench', hidden: true, rainbow: true },
   { id: 'devm', type: 'code', target: 1, name: '開発者の力', desc: '開発者モード(コイン変更)を有効にする', reward: 0, icon: 'wrench', code: 'kapokm', hidden: true, rainbow: true },

@@ -16,12 +16,16 @@ export type SkillId =
   | 'soldier'
   | 'meteor'
   | 'midas'
-  | 'sanctuary';
+  | 'sanctuary'
+  | 'shackle'
+  | 'shadow'
+  | 'mirror';
 
 export type EvoId =
   | 'evo_thunder' | 'evo_meteor' | 'evo_zero' | 'evo_mitosis' | 'evo_jackpot' | 'evo_blackhole'
   | 'evo_fortress' | 'evo_inferno' | 'evo_plague' | 'evo_pinball' | 'evo_megalaser'
-  | 'evo_doom' | 'evo_storm' | 'evo_chainblast' | 'evo_army' | 'evo_cataclysm' | 'evo_trinity';
+  | 'evo_doom' | 'evo_storm' | 'evo_chainblast' | 'evo_army' | 'evo_cataclysm' | 'evo_trinity'
+  | 'evo_goldrush' | 'evo_cathedral' | 'evo_hellchain' | 'evo_phantom' | 'evo_mirrorcastle';
 
 /** All numbers the simulation needs during a run. Built from meta + dice type + cards. */
 export interface RunStats {
@@ -99,6 +103,8 @@ export interface RunStats {
   startPick: boolean;
   /** times life refills instead of the run ending (不屈の魂) */
   revives: number;
+  /** 刻印 points of this run (刻印の力) */
+  heat: number;
 }
 
 export function baseStats(): RunStats {
@@ -153,5 +159,6 @@ export function baseStats(): RunStats {
     singleDie: false,
     startPick: false,
     revives: 0,
+    heat: 0,
   };
 }

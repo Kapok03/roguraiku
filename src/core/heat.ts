@@ -1,7 +1,8 @@
-import { DAILY, HEAT, HEAT_MODS, type HeatId } from '../config/endgame';
+import { DAILY, GAUGE, GAUGE_UNLOCKS, HEAT, HEAT_MODS, type HeatId } from '../config/endgame';
 import type { RunStats } from './stats';
+import type { SaveData } from './meta';
 
-export { HEAT_MODS, HEAT, DAILY, type HeatId };
+export { HEAT_MODS, HEAT, DAILY, GAUGE, GAUGE_UNLOCKS, type HeatId };
 export const HEAT_IDS = Object.keys(HEAT_MODS) as HeatId[];
 
 /** chosen rank of every 刻印 (0 = off) */
@@ -44,6 +45,7 @@ export function runMods(r: HeatRanks): RunMods {
 /** the player-side 刻印 (applied to the stats a run starts with) */
 export function applyHeatStats(s: RunStats, r: HeatRanks) {
   const p = (id: HeatId) => (rank(r, id) * HEAT_MODS[id].per) / 100;
+  s.heat = heatPoints(r);
   if (rank(r, 'reload')) s.reloadTime /= Math.max(0.1, 1 - p('reload'));
   if (rank(r, 'life')) s.wallMaxHp *= Math.max(0.1, 1 - p('life'));
   if (rank(r, 'slot')) s.skillSlots = Math.max(1, s.skillSlots - rank(r, 'slot') * HEAT_MODS.slot.per);
@@ -59,6 +61,33 @@ export function applyHeatStats(s: RunStats, r: HeatRanks) {
 export function heatDesc(id: HeatId, rk: number): string {
   const m = HEAT_MODS[id];
   return m.desc.replace('{v}', String(Math.round(m.per * Math.max(1, rk) * 100) / 100));
+}
+
+// ───────────────────────── 刻印ゲージ ─────────────────────────
+
+/**
+ * 刻印ゲージ: the best 刻印 cleared on each threat (capped at the max) added up,
+ * plus GAUGE.perDaily for every 日替わりの試練 cleared. Replaying a low threat adds nothing new.
+ */
+export function heatGauge(save: SaveData): number {
+  let g = 0;
+  for (const v of Object.values(save.bestHeat ?? {})) g += Math.max(0, Math.min(MAX_HEAT, v));
+  return g + (save.dailyLog?.clears ?? 0) * GAUGE.perDaily;
+}
+
+const GAUGE_AT = new Map(GAUGE_UNLOCKS.map((u) => [u.id, u.at]));
+/** gauge value that unlocks this id (undefined = not a gauge reward) */
+export function gaugeAt(id: string): number | undefined {
+  return GAUGE_AT.get(id);
+}
+export function gaugeUnlocked(save: SaveData, id: string): boolean {
+  const at = GAUGE_AT.get(id);
+  return at === undefined || !!save.debug || heatGauge(save) >= at;
+}
+/** the next gauge reward still to come */
+export function nextGaugeUnlock(save: SaveData): { at: number; id: string; kind: string } | null {
+  const g = heatGauge(save);
+  return GAUGE_UNLOCKS.find((u) => u.at > g) ?? null;
 }
 
 /** coin multiplier for a run with this many 刻印 points */

@@ -6,7 +6,7 @@ import type { Game, RunConfig } from './game';
 import {
   CLEAR_REWARD, DICE_MAP, DICE_TYPES, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
 } from './meta';
-import { DAILY, HEAT, applyHeatStats, dailyPlan, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
+import { DAILY, HEAT, applyHeatStats, dailyPlan, gaugeAt, gaugeUnlocked, heatGauge, GAUGE_UNLOCKS, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
 
 export interface RunOptions {
   dice?: string;
@@ -100,6 +100,10 @@ export interface RunReward {
   daily?: string;
   dailyGold: number;
   dailyStreak: number;
+  /** 刻印ゲージ after the run and the rewards it unlocked just now */
+  gauge: number;
+  gaugeGain: number;
+  unlocked: { id: string; kind: string }[];
 }
 
 export function clearReward(threat: number): number {
@@ -135,6 +139,7 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
     } else clearGold = Math.round(clearReward(threat) * CLEAR_REWARD.clearRepeat);
   }
   // 刻印: more coins for every point; record the best cleared heat per threat
+  const gauge0 = heatGauge(save);
   const heat = g.mods.heat;
   const heatGold = heat > 0 ? Math.round((runGold + clearGold) * (heatCoinMul(heat) - 1) * (1 + ((save.upgrades.m_heatgold ?? 0) * (UPGRADES.m_heatgold?.perLv ?? 0)) / 100)) : 0;
   let newBestHeat = false;
@@ -173,7 +178,9 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
   save.totalKills += g.kills;
   save.playTime += playSeconds;
   creditRun(save, g.runProgress());
-  return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat, heat, heatGold, newBestHeat, daily, dailyGold, dailyStreak };
+  const gauge = heatGauge(save);
+  const unlocked = GAUGE_UNLOCKS.filter((u) => u.at > gauge0 && u.at <= gauge).map((u) => ({ id: u.id, kind: u.kind }));
+  return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat, heat, heatGold, newBestHeat, daily, dailyGold, dailyStreak, gauge, gaugeGain: gauge - gauge0, unlocked };
 }
 
 /** highest threat the player may pick (debug mode lets you jump ahead) */
@@ -213,6 +220,7 @@ export function canBuyUpgrade(save: SaveData, id: string): boolean {
 export function metaLocked(save: SaveData, id: string): boolean {
   const m = META_MAP[id];
   if (!m || save.debug) return false;
+  if (!gaugeUnlocked(save, id)) return true; // 刻印ゲージの報酬
   if (!waveReqMet(save, m.reqWave)) return true;
   if (m.reqHeat !== undefined && (save.maxHeat ?? 0) < m.reqHeat) return true;
   return m.reqClear !== undefined && save.maxThreatCleared < m.reqClear;
@@ -294,7 +302,9 @@ export function researchLocked(save: SaveData, it: { reqWave?: number; reqClear?
 }
 
 /** what is still needed to unlock (wave first, then threat) */
-export function reqText(save: SaveData, it: { reqWave?: number; reqClear?: number; reqHeat?: number }, verb: string): string {
+export function reqText(save: SaveData, it: { id?: string; reqWave?: number; reqClear?: number; reqHeat?: number }, verb: string): string {
+  const gat = it.id ? gaugeAt(it.id) : undefined;
+  if (gat !== undefined && !gaugeUnlocked(save, it.id!)) return `刻印ゲージ${gat}で${verb}`;
   if (!waveReqMet(save, it.reqWave)) return `ウェーブ${it.reqWave}クリアで${verb}`;
   if (it.reqClear !== undefined && save.maxThreatCleared < it.reqClear) return `危険度${it.reqClear}クリアで${verb}`;
   return `刻印${it.reqHeat}pt以上でクリアすると${verb}`;

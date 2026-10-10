@@ -1,6 +1,6 @@
 import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
-import type { HeatRanks } from './heat';
+import { gaugeAt, gaugeUnlocked, type HeatRanks } from './heat';
 import { CARDS, CARD_MAP } from './cards';
 import { STATS, fillText } from '../config/cards';
 import { CLEAR_REWARD, COST_SOFT, DICE, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
@@ -162,6 +162,16 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.faces = [2, 3, 4, 5, 6, 7]; s.choices += 1; s.luck += 3; s.wallMaxHp *= 0.85; },
   },
   {
+    id: 'd_shadow', name: '影のダイス', desc: '', color: 0x3c2a5a, pip: '#c8b6ff',
+    startCards: { shadow: 2 },
+    apply: (s) => { s.atk *= DICE.d_shadow?.atkMul ?? 0.9; },
+  },
+  {
+    id: 'd_chain', name: '鎖のダイス', desc: '', color: 0x6c757d, pip: '#f8f9fa',
+    startCards: { shackle: 2 },
+    apply: (s) => { s.pierce += 2; s.size *= DICE.d_chain?.sizeMul ?? 1.1; },
+  },
+  {
     id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
     color: 0xe63946, pip: '#fff3b0',
     apply: (s) => { s.size *= 3; s.pierce = 999; s.atk *= 1.5; s.reloadTime /= 0.7; s.singleDie = true; },
@@ -267,12 +277,16 @@ export function newSave(): SaveData {
 
 export function isCardUnlocked(save: SaveData, id: string): boolean {
   const c = CARD_MAP[id];
-  return !!c && (!c.unlock || !!save.research[id]);
+  if (!c) return false;
+  if (gaugeAt(id) !== undefined) return gaugeUnlocked(save, id); // 刻印ゲージの報酬
+  return !c.unlock || !!save.research[id];
 }
 
 export function isDiceUnlocked(save: SaveData, id: string): boolean {
   const d = DICE_MAP[id];
-  return !!d && (!d.unlock || !!save.research[id]);
+  if (!d) return false;
+  if (gaugeAt(id) !== undefined) return gaugeUnlocked(save, id);
+  return !d.unlock || !!save.research[id];
 }
 
 export interface ResearchItem {
@@ -291,14 +305,14 @@ export interface ResearchItem {
 export function researchList(): ResearchItem[] {
   const items: ResearchItem[] = [];
   for (const c of CARDS) {
-    if (!c.unlock) continue;
+    if (!c.unlock || gaugeAt(c.id) !== undefined) continue;
     items.push({
       id: c.id, kind: 'card', name: c.name, icon: c.icon, cost: c.unlock.cost, reqWave: c.unlock.reqWave, reqClear: c.unlock.reqClear, reqHeat: c.unlock.reqHeat,
       desc: c.desc(1), rarity: c.rarity,
     });
   }
   for (const d of DICE_TYPES) {
-    if (!d.unlock) continue;
+    if (!d.unlock || gaugeAt(d.id) !== undefined) continue;
     items.push({ id: d.id, kind: 'dice', name: d.name, icon: 'dice', cost: d.unlock.cost, reqWave: d.unlock.reqWave, reqClear: d.unlock.reqClear, reqHeat: d.unlock.reqHeat, desc: d.desc });
   }
   items.sort((a, b) => (a.reqHeat ?? 0) - (b.reqHeat ?? 0) || (a.reqClear ?? 0) - (b.reqClear ?? 0) || (a.reqWave ?? 0) - (b.reqWave ?? 0) || a.cost - b.cost);
