@@ -222,7 +222,7 @@ export const EVOS = {
   blackhole: {
     name: 'ブラックホール',
     desc: '【進化】重力の範囲×{mul}・ダメージ×{dmg}、吸い込んだ敵に継続ダメージ（ボス・大型の敵は吸い込みにくい）',
-    radiusMul: 1.6, duration: 1.6, dpsMul: 0.9, dmgMul: 2, // dmgMul: 重力ダイスの圧縮ダメージと継続ダメージの倍率
+    radiusMul: 1.4, duration: 1.4, dpsMul: 0.9, dmgMul: 1.6, // dmgMul: 重力ダイスの圧縮ダメージと継続ダメージの倍率
   },
   /** 茨の要塞（トゲ + お守り） */
   fortress: {
@@ -289,10 +289,10 @@ export const EVOS = {
   trinity: {
     name: '三元素の極み',
     desc: '【進化】雷撃・炎の威力×{mul}。止まったダイスが元素の大爆発を起こす（半径{radius}m・{burst}ダメージ）。巻き込んだ敵は{freeze}秒凍りつき、炎と雷に包まれる',
-    dmgMul: 1.5, // 雷撃のダメージ・炎の毎秒ダメージの倍率
+    dmgMul: 2, // 雷撃のダメージ・炎の毎秒ダメージの倍率
     radius: 3, // 大爆発の半径(m)
-    burstMul: 1.2, // 大爆発のダメージ = ダイスのダメージ × これ
-    freezeTime: 1, // 凍りつく秒数（ボスは凍らない）
+    burstMul: 1.5, // 大爆発のダメージ = ダイスのダメージ × これ
+    freezeTime: 2, // 凍りつく秒数（ボスは凍らない）
   },
 };
 
