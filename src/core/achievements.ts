@@ -141,6 +141,14 @@ export function fmtMinutes(min: number): string {
   return m % 60 ? `${h}時間${m % 60}分` : `${h}時間`;
 }
 
+/** the mode codes that are switched on in this save (開発者モード / ゴールド編集モード) */
+function activeModeCodes(save: SaveData): string[] {
+  const out: string[] = [];
+  if (save.debug) out.push('kapok');
+  if (save.coinDebug) out.push('kapokm');
+  return out;
+}
+
 /** mark newly reached achievements; returns them (for a toast) */
 export function checkAchievements(save: SaveData, run?: RunProgress): AchievementCfg[] {
   save.achievements ??= {};
@@ -150,7 +158,15 @@ export function checkAchievements(save: SaveData, run?: RunProgress): Achievemen
     added = false;
     for (const a of ACHIEVEMENTS) {
       if (achState(save, a.id) === 1 && a.reward <= 0) save.achievements[a.id] = 2; // nothing to take
-      if (achState(save, a.id) || a.type === 'code') continue;
+      if (achState(save, a.id)) continue;
+      // a code badge tied to a mode code (kapok / kapokm) is earned while that mode is on
+      if (a.type === 'code') {
+        if (!a.code || !activeModeCodes(save).includes(a.code)) continue;
+        save.achievements[a.id] = a.reward > 0 ? 1 : 2;
+        fresh.push(a);
+        added = true;
+        continue;
+      }
       if (achDone(save, a, run)) {
         // nothing to take → straight to "taken" (no claim button / red dot)
         save.achievements[a.id] = a.reward > 0 ? 1 : 2;

@@ -708,6 +708,8 @@ class App {
       audio.play('victory');
       this.toast('ゴールド編集モードON：メニューのゴールドをタップで編集');
       this.screen(settingsHtml(this.save), 'dim', false);
+      // 隠し実績「開発者の力」（config/achievements.ts で code: 'kapokm' のバッジ）
+      window.setTimeout(() => this.noteAchievements(), 1400);
     } else if (badge) {
       // コードで手に入る隠しバッジ（config/achievements.ts の code）
       const r = badge;

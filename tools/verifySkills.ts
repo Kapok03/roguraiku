@@ -1088,7 +1088,14 @@ for (const cat of [false, true]) {
   check('シーズン（ハロウィン）は最初はOFF', newSave().settings.season === 'none');
   const t600 = ACHIEVEMENTS.find((a) => a.id === 'time600')!;
   check('プレイ時間の実績: 「K」ではなく時間で表示（600分 → 10時間、30分 → 30分、90分 → 1時間30分）', achDesc(t600) === '合計10時間遊ぶ' && fmtMinutes(30) === '30分' && fmtMinutes(90) === '1時間30分' && ACHIEVEMENTS.filter((a) => a.type === 'playtime').every((a) => !/K/.test(achDesc(a))), achDesc(t600));
-  check('コードのバッジ: 普通には達成しない / 違うコードは無効', !checkAchievements({ ...newSave(), debug: true } as any).some((a) => a.type === 'code') && redeemCode(cs, 'nope') === null);
+  {
+    const km: any = { ...newSave() };
+    check('開発者の力: ゴールド編集モードでないうちは手に入らない', !checkAchievements(km).some((a) => a.id === 'devm'));
+    km.coinDebug = true;
+    const got = checkAchievements(km).map((a) => a.id);
+    check('開発者の力: コード kapokm（ゴールド編集モード）で自動で手に入る', got.includes('devm') && achState(km, 'devm') === 2 && !got.includes('dev'), got.join());
+  }
+  check('コードのバッジ: 普通には達成しない / 違うコードは無効', !checkAchievements({ ...newSave(), debug: true } as any).some((a) => a.type === 'code' && a.code !== 'kapok') && redeemCode(cs, 'nope') === null);
   check('報酬0の実績は受け取り済みになる（赤い点が残らない）', achState(devSave, 'dev') === 2 && unclaimedCount({ ...newSave(), achievements: { dev: 2 } } as any) === 0);
   // a run in progress counts toward lifetime goals
   const run = { damage: 150_000, maxHit: 1200, kills: 30, bosses: 1, evos: 1, level: 21, wave: 11, endless: false };
