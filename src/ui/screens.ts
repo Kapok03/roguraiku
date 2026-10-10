@@ -299,8 +299,8 @@ function playTab(save: SaveData): string {
     ・着弾したサイコロは奥へ転がり敵をなぎ倒す。群れの少し<b style="color:var(--text)">手前</b>に落とすと一網打尽！<br>
     ・飛んでいる途中でも敵の体に当たればヒット！硬い敵やボスには<b style="color:var(--text)">直撃</b>を狙おう（ダメージ2倍）。<br>
     ・敵の駒が手前の金色の<b style="color:var(--text)">自陣</b>に入ると<b style="color:var(--text)">ライフ</b>が減る。0でゲームオーバー。<br>
-    ・レベルアップで3択のカードを選んでビルドを作ろう。<br>
-    ・倒れても<b style="color:var(--gold)">コイン</b>は持ち帰れる。強化と研究でどんどん先へ！
+    ・レベルアップでスキルを選んでビルドを作ろう。<br>
+    ・倒れても<b style="color:var(--gold)">コイン</b>は持ち帰れる。強化と研究でどんどん強くなろう！
   </div>`;
 }
 
