@@ -133,7 +133,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_xp: {
     name: '戦術書庫', effect: '獲得経験値 +{v}%',
-    maxLv: 20, baseCost: 80, growth: 1.85, perLv: 6, // 獲得経験値 +%
+    maxLv: 20, baseCost: 80, growth: 1.65, perLv: 6, // 獲得経験値 +%
   },
   m_luck: {
     name: '幸運のお守り', effect: '幸運 +{v}[#ffd166]（レアカード出現率UP）[/]',
