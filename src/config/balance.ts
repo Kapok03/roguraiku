@@ -133,7 +133,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_xp: {
     name: '戦術書庫', effect: '獲得経験値 +{v}%',
-    maxLv: 15, baseCost: 80, growth: 1.85, perLv: 6, // 獲得経験値 +%
+    maxLv: 20, baseCost: 80, growth: 1.65, perLv: 6, // 獲得経験値 +%
   },
   m_luck: {
     name: '幸運のお守り', effect: '幸運 +{v}[#ffd166]（レアカード出現率UP）[/]',
@@ -260,7 +260,7 @@ export const DICE: Record<string, DiceCfg> = {
   },
   d_jackpot: {
     name: '一発勝負のダイス',
-    desc: '出目が 0,0,0,0,0,50。50が出ると分裂・誘爆・呪い（Lv{bonus}）の効果が付き、分裂した小ダイスは必ず50。大きさ+50%・攻撃力+100%。イカサマが出やすい（出現率×6）。',
+    desc: '出目が 0,0,0,0,0,50。50が出ると分裂・誘爆・呪い（すべてLv{bonus}）の効果が付き、分裂した小ダイスは必ず50。大きさ+50%・攻撃力+100%。イカサマが出やすい（出現率×6）。',
     bonusLv: 3, // 50が出た時の 分裂・誘爆・呪い のLv
     cost: 8000, reqWave: 12,
   },
