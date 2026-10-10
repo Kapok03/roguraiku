@@ -1158,6 +1158,8 @@ body { font-family: var(--font); }
 .n-mul { color: var(--n-mul, #d9a8ff); }
 .n-val { color: var(--n-val, #ffd166); }
 .hw { color: var(--c); }
+.n-mark { color: var(--c); font-weight: 800; white-space: nowrap; }
+.lcard .n-mark { color: var(--c2, var(--c)); }
 .hw-b { font-weight: 800; }
 /* the level-up cards are printed on light paper → darker inks */
 .lcard .n-up { color: var(--n-up-card, #12804a); }

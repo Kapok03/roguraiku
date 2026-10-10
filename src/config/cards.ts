@@ -51,6 +51,12 @@ export function fillText(tpl: string, vars: Record<string, string | number>): st
  *     例) '会心': '#ffb703'   /   '凍結': ['#8ecae6', '#1d6fa3']
  *     長い文字が優先される（'猛毒' と '毒' を両方書くと、「猛毒」は '猛毒' の色になる）。
  *   wordsBold : true なら words の文字を太字にする
+ *
+ *   ★ 1か所の数字だけ色を変えたい時は、説明文の数字（または {○○}）の直前に [#カラーコード] を書く。
+ *     例) effect: '最初から1投で[#ff4444]2個'        → 「2個」だけ赤
+ *         desc: '攻撃力 [#ff4444]+{atk}%'            → 「+20%」などがその色
+ *         [#ff8888,#b3261e] と2つ書くと [暗い画面での色, レベルアップのカードでの色]
+ *     [#…] 自体は画面に表示されない。カード・永久強化・研究・ダイス・敵、どの説明文でも使える。
  */
 export type TextColor = string | [string, string];
 export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {

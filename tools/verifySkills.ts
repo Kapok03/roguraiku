@@ -11,6 +11,7 @@ import { snapshot } from './balance';
 import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, badgeColor, achDesc, achHiddenFor, achState, countedAchievements, fmtMinutes, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, claimAllAchievements, forceAllAchievements, resetAllAchievements, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave } from '../src/core/meta';
 import { applyRunResult } from '../src/core/progress';
+import { hiNum, stripMarks } from '../src/ui/screens';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
 import { DICE, UPGRADES } from '../src/config/balance';
 import { ENEMY_STATS, THREATS } from '../src/config/enemies';
@@ -1172,6 +1173,16 @@ for (const cat of [false, true]) {
   check('三元素の極み: 進化すると3つのスキルがスキル枠1つにまとまる', base.skillCount === 3 && g.skillCount === 1, `${base.skillCount} → ${g.skillCount}`);
   check('三元素の極み: 空いた枠に新しいスキルを入れられる', ((g.stats.skillSlots = 2), g.eligible(CARD_MAP.explosion)) && ((base.stats.skillSlots = 3), !base.eligible(CARD_MAP.explosion)));
   check(`三元素の極み: 雷撃のダメージ ×${T.dmgMul}`, near(lb(g), lb(base) * T.dmgMul), `${lb(g)} / ${lb(base)}`);
+}
+
+{
+  console.log('\n── 説明文の文字色 ──');
+  const h = hiNum('最初から1投で[#ff4444]2個');
+  check('[#色] の直後の数字だけその色になり、[#色] は表示されない', h.includes('--c:#ff4444') && h.includes('>2個<') && !h.includes('[#') && h.includes('n-val">1<'), h);
+  const h2 = hiNum('攻撃力 [#ff8888,#b3261e]+15%');
+  check('[#色,#色] で暗い画面とカードの色を別々に指定できる', h2.includes('--c:#ff8888;--c2:#b3261e">+15%<'), h2);
+  check('レベルの差分表示でも [#色] の文字が残らない', !hiNum('[#ff4444]<span class="d-old">1</span>→<b class="d-new">2</b>').includes('[#'));
+  check('文字だけを表示する所では [#色] を取り除く', stripMarks('1投で[#ff4444]2個') === '1投で2個');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');

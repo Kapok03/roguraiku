@@ -502,6 +502,8 @@ if (typeof document !== 'undefined') {
     document.documentElement.style.setProperty(`--n-${k}-card`, light);
   }
 }
+/** [#ff4444] (or [#ff4444,#b3261e] = dark screens, light level-up cards) right before a number colours just that number */
+const MARK_RE = new RegExp(`\\[(#[0-9a-fA-F]{3,8})(?:[,/](#[0-9a-fA-F]{3,8}))?\\]\\s*(${NUM_SRC})?`, 'g');
 export function hiNum(html: string): string {
   let depth = 0;
   return html
@@ -511,17 +513,31 @@ export function hiNum(html: string): string {
         if (!/^<(br|img|svg|path|circle|rect|line|polyline|polygon|use)\b|\/>$/.test(seg)) depth += seg.startsWith('</') ? -1 : 1;
         return seg;
       }
-      if (depth > 0) return seg;
-      return seg.replace(HI_RE, (m, word: string | undefined, _n: string, sign: string | undefined) => {
-        if (word) {
-          const [dark, light] = pair(TEXT_COLORS.words[word]);
-          return `<span class="hw${TEXT_COLORS.wordsBold ? ' hw-b' : ''}" style="--c:${dark};--c2:${light}">${m}</span>`;
-        }
-        const k = !sign ? 'val' : /[+＋]/.test(sign) ? 'up' : sign.includes('×') ? 'mul' : 'down';
-        return `<span class="n-${k}">${m}</span>`;
+      // colour marks first; they become placeholders so the automatic colouring below skips them
+      const held: string[] = [];
+      seg = seg.replace(MARK_RE, (_m, dark: string, light: string | undefined, n: string | undefined) => {
+        if (!n || depth > 0) return n ?? '';
+        held.push(`<span class="n-mark" style="--c:${dark};--c2:${light ?? dark}">${n}</span>`);
+        return `\uE000${String.fromCharCode(0xe100 + held.length - 1)}`;
       });
+      if (depth === 0) {
+        seg = seg.replace(HI_RE, (m, word: string | undefined, _n: string, sign: string | undefined) => {
+          if (word) {
+            const [dark, light] = pair(TEXT_COLORS.words[word]);
+            return `<span class="hw${TEXT_COLORS.wordsBold ? ' hw-b' : ''}" style="--c:${dark};--c2:${light}">${m}</span>`;
+          }
+          const k = !sign ? 'val' : /[+＋]/.test(sign) ? 'up' : sign.includes('×') ? 'mul' : 'down';
+          return `<span class="n-${k}">${m}</span>`;
+        });
+      }
+      return seg.replace(/\uE000(.)/g, (_m, c: string) => held[c.charCodeAt(0) - 0xe100]);
     })
     .join('');
+}
+
+/** remove [#color] marks for places that show a description as plain text */
+export function stripMarks(text: string): string {
+  return text.replace(/\[#[0-9a-fA-F]{3,8}(?:[,/]#[0-9a-fA-F]{3,8})?\]\s*/g, '');
 }
 
 function descDiff(prev: string, next: string): string {

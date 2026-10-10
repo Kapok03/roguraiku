@@ -12,7 +12,7 @@ import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
 import { DebugInfo } from './ui/debugInfo';
 import { lookIndex, themeIndex, themeOf } from './core/themes';
-import { toggleEnemyFilter, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -1310,7 +1310,7 @@ class App {
         this.hud.onWave(g);
         if (e.boss) {
           audio.play('boss');
-          this.hud.bannerShow(`BOSS ${ENEMIES[e.boss].name}`, ENEMIES[e.boss].desc, true);
+          this.hud.bannerShow(`BOSS ${ENEMIES[e.boss].name}`, stripMarks(ENEMIES[e.boss].desc), true);
           this.world.addShake(0.6);
         } else {
           audio.play('wave');
