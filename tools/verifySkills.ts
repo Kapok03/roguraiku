@@ -1182,6 +1182,9 @@ for (const cat of [false, true]) {
   const h2 = hiNum('攻撃力 [#ff8888,#b3261e]+15%');
   check('[#色,#色] で暗い画面とカードの色を別々に指定できる', h2.includes('--c:#ff8888;--c2:#b3261e">+15%<'), h2);
   check('レベルの差分表示でも [#色] の文字が残らない', !hiNum('[#ff4444]<span class="d-old">1</span>→<b class="d-new">2</b>').includes('[#'));
+  const h3 = hiNum("最初から1投で['#ff4444']2個 / [\"#ff8888\", \"#b3261e\"]+15%");
+  check("['#色'] のように ' や \" で囲んでも使える", h3.includes('--c:#ff4444;--c2:#ff4444">2個<') && h3.includes('--c:#ff8888;--c2:#b3261e">+15%<') && !h3.includes('['), h3);
+  check("['#色'] も文字だけの所では取り除く", stripMarks("1投で['#ff4444']2個") === '1投で2個');
   check('文字だけを表示する所では [#色] を取り除く', stripMarks('1投で[#ff4444]2個') === '1投で2個');
 }
 

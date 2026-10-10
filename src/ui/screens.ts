@@ -503,7 +503,10 @@ if (typeof document !== 'undefined') {
   }
 }
 /** [#ff4444] (or [#ff4444,#b3261e] = dark screens, light level-up cards) right before a number colours just that number */
-const MARK_RE = new RegExp(`\\[(#[0-9a-fA-F]{3,8})(?:[,/](#[0-9a-fA-F]{3,8}))?\\]\\s*(${NUM_SRC})?`, 'g');
+// each colour may be wrapped in quotes: ['#ff4444'] / ["#ff4444", "#b3261e"]
+const Q = `['"‘’＇]?`;
+const MARK_SRC = `\\[${Q}(#[0-9a-fA-F]{3,8})${Q}(?:\\s*[,/、]\\s*${Q}(#[0-9a-fA-F]{3,8})${Q})?\\]`;
+const MARK_RE = new RegExp(`${MARK_SRC}\\s*(${NUM_SRC})?`, 'g');
 export function hiNum(html: string): string {
   let depth = 0;
   return html
@@ -537,7 +540,7 @@ export function hiNum(html: string): string {
 
 /** remove [#color] marks for places that show a description as plain text */
 export function stripMarks(text: string): string {
-  return text.replace(/\[#[0-9a-fA-F]{3,8}(?:[,/]#[0-9a-fA-F]{3,8})?\]\s*/g, '');
+  return text.replace(new RegExp(`${MARK_SRC}\\s*`, 'g'), '');
 }
 
 function descDiff(prev: string, next: string): string {

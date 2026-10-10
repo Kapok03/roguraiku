@@ -57,6 +57,8 @@ export function fillText(tpl: string, vars: Record<string, string | number>): st
  *         desc: '攻撃力 [#ff4444]+{atk}%'            → 「+20%」などがその色
  *         [#ff8888,#b3261e] と2つ書くと [暗い画面での色, レベルアップのカードでの色]
  *     [#…] 自体は画面に表示されない。カード・永久強化・研究・ダイス・敵、どの説明文でも使える。
+ *     カラーコードは ' や " で囲んでもよい： ['#ff4444']  /  ['#ff8888', '#b3261e']
+ *       （' で囲む時は説明文全体を " で囲む → effect: "最初から1投で['#ff4444']2個"）
  */
 export type TextColor = string | [string, string];
 export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {
