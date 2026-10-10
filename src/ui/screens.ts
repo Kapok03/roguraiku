@@ -290,7 +290,7 @@ function playTab(save: SaveData): string {
         <button class="arrow" data-act="threat-next" ${t >= maxThreat ? 'disabled' : ''}>▶</button>
       </div>`}
     </div>
-    <div class="sel-desc">${owned ? '' : `<span class="dice-lock-note">${icon('lock', 13)} 研究で解放${dice.unlock ? `（${icon('coin', 12)}${fmt(dice.unlock.cost)}${researchLocked(save, dice.unlock) ? `・${reqText(save, dice.unlock, '研究可能')}` : ''}）` : ''}</span><br>`}${dice.desc}<br>${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
+    <div class="sel-desc">${owned ? '' : `<span class="dice-lock-note">${icon('lock', 13)} 研究で解放${dice.unlock ? `（${icon('coin', 12)}${fmt(dice.unlock.cost)}${researchLocked(save, dice.unlock) ? `・${reqText(save, dice.unlock, '研究可能')}` : ''}）` : ''}</span><br>`}${hiNum(dice.desc)}<br>${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
   </div>
   ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}クリア</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
@@ -328,7 +328,7 @@ export function upgradeTab(save: SaveData): string {
           const locked = metaLocked(save, m.id);
           const lockTxt = reqText(save, m, '解放');
           const cost = metaCost(m, lv);
-          const eff = max ? m.effect(lv) : lv === 0 ? `<b>${m.effect(1)}</b>` : `${m.effect(lv)} → <b>${m.effect(lv + 1)}</b>`;
+          const eff = max ? hiNum(m.effect(lv)) : lv === 0 ? hiNum(m.effect(1)) : `${hiNum(m.effect(lv))} → ${hiNum(m.effect(lv + 1))}`;
           return `
           <div class="up-row ${locked ? 'locked' : ''}">
             <div class="up-ico">${icon(locked ? 'lock' : m.icon, 22)}</div>
@@ -367,7 +367,7 @@ export function researchTab(save: SaveData): string {
         <div class="up-ico ${rar}">${icon(locked && !owned ? 'lock' : r.icon, 22)}</div>
         <div class="up-info">
           <div class="up-name">${r.name}${tag}</div>
-          <div class="up-eff">${locked && !owned ? `<span class="req">${reqText(save, r, '研究可能')}</span><br>` : ''}${r.desc}</div>
+          <div class="up-eff">${locked && !owned ? `<span class="req">${reqText(save, r, '研究可能')}</span><br>` : ''}${hiNum(r.desc)}</div>
         </div>
         ${owned && save.debug ? `<button class="btn-sub dbg-step" data-unresearch="${r.id}" aria-label="研究を取り消す">−</button>` : ''}
         ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || !affordable(save, r.cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
@@ -384,7 +384,7 @@ export function researchTab(save: SaveData): string {
 function codexTab(save: SaveData): string {
   const card = (c: CardDef) => {
     const ok = isCardUnlocked(save, c.id);
-    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? c.desc(1) : '研究で解放'}</p></div></div>`;
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? hiNum(c.desc(1)) : '研究で解放'}</p></div></div>`;
   };
   const groups: [string, CardDef[]][] = [
     ['スキル（枠を使う・最大Lv5）', CARDS.filter((c) => c.kind === 'skill')],
@@ -397,7 +397,7 @@ function codexTab(save: SaveData): string {
   const dice = DICE_TYPES.map((d) => {
     const ok = !d.unlock || !!save.research[d.id];
     const col = d.color.toString(16).padStart(6, '0');
-    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${d.desc}${ok ? '' : '（研究で解放）'}</p></div></div>`;
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${hiNum(d.desc)}${ok ? '' : '（研究で解放）'}</p></div></div>`;
   }).join('');
   const enemies = Object.values(ENEMIES)
     .filter((e) => e.desc && enemyPasses(e))
@@ -448,7 +448,7 @@ export function debugCardsHtml(g: Game): string {
     return `
       <div class="up-row dbg-card ${lv ? 'owned' : ''}">
         <div class="up-ico r-${c.rarity}">${icon(c.icon, 20)}</div>
-        <div class="up-info"><div class="up-name">${c.name}<em>Lv ${lv}/${g.maxLvOf(c)}</em></div><div class="up-eff">${c.desc(Math.max(1, lv))}</div></div>
+        <div class="up-info"><div class="up-name">${c.name}<em>Lv ${lv}/${g.maxLvOf(c)}</em></div><div class="up-eff">${hiNum(c.desc(Math.max(1, lv)))}</div></div>
         <button class="btn-sub dbg-step" data-dbgcard="${c.id}" data-delta="-1" ${lv <= 0 ? 'disabled' : ''}>−</button>
         <button class="btn-buy dbg-step" data-dbgcard="${c.id}" data-delta="1" ${lv >= g.maxLvOf(c) ? 'disabled' : ''}>＋</button>
       </div>`;
@@ -483,6 +483,30 @@ export function codexPageHtml(save: SaveData): string {
 
 // ───────────────────────────── level up ─────────────────────────────
 /** the card text at the next level, with every number that changes shown as "old→new" */
+/**
+ * Colour the numbers in a description so the effect reads at a glance:
+ * +20% → green, -30% → red, ×2 → violet, plain values (3秒 / 4体 / 半径2m) → amber.
+ * Text already inside a tag (e.g. the old/new numbers of a level diff) is left alone.
+ */
+const NUM_RE = /([+＋\-−×]\s?)?\d+(?:\.\d+)?(?:%|秒|m|倍|体|回|個|連鎖|スタック)?/g;
+export function hiNum(html: string): string {
+  let depth = 0;
+  return html
+    .split(/(<[^>]+>)/)
+    .map((seg) => {
+      if (seg.startsWith('<')) {
+        if (!/^<(br|img|svg|path|circle|rect|line|polyline|polygon|use)\b|\/>$/.test(seg)) depth += seg.startsWith('</') ? -1 : 1;
+        return seg;
+      }
+      if (depth > 0) return seg;
+      return seg.replace(NUM_RE, (m, sign: string | undefined) => {
+        const k = !sign ? 'val' : /[+＋]/.test(sign) ? 'up' : sign.includes('×') ? 'mul' : 'down';
+        return `<span class="n-${k}">${m}</span>`;
+      });
+    })
+    .join('');
+}
+
 function descDiff(prev: string, next: string): string {
   if (prev === next) return next;
   const re = /(\d+(?:\.\d+)?)/;
@@ -513,7 +537,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
         <div class="up-ico r-${c.rarity}">${icon(c.icon, 28)}</div>
         <div style="min-width:0">
           <div class="lname">${c.name}<span class="tags">${KIND_TAG[c.kind]}${lvTxt}${hintTxt}</span></div>
-          <div class="ldesc">${lv >= 2 ? descDiff(c.desc(lv - 1), c.desc(lv)) : c.desc(lv)}</div>
+          <div class="ldesc">${hiNum(lv >= 2 ? descDiff(c.desc(lv - 1), c.desc(lv)) : c.desc(lv))}</div>
           ${evoReqHtml(c, g)}
         </div>
       </button>`;
@@ -559,7 +583,7 @@ export function pauseHtml(g: Game): string {
       </div>
       <div class="section-title">現在のビルド</div>
       ${g.banished.size ? `<div class="banned-row">${icon('ban', 14)} 除外したカード：${[...g.banished].map((id) => `<span>${CARD_MAP[id]?.name ?? id}</span>`).join('')}</div>` : ''}
-      <div class="codex-grid pause-build">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${c.desc(g.owned[c.id])}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
+      <div class="codex-grid pause-build">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${hiNum(c.desc(g.owned[c.id]))}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
       <button class="btn-main gold" data-act="resume">${icon('play', 18)}再開</button>
       <button class="btn-main ghost" data-act="pause-codex">${icon('book', 18)}図鑑（カード・敵・進化）</button>
       <button class="btn-main ghost" data-act="settings">${icon('gear', 18)}設定</button>
