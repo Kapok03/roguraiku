@@ -80,7 +80,7 @@ export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextC
     会心: ['#ffb703', '#b86e00'],
     凍結: ['#8ecae6', '#1d6fa3'],
     ボス: ['#ff8fa3', '#b3263e'],
-    無敵: ['#8fffc1', '#34b970'],
+    無敵: ['#ffd88f', '#be8437'],
   },
   wordsBold: true,
 };

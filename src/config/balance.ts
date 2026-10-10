@@ -144,7 +144,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 5, baseCost: 200, growth: 1.8, perLv: 1, reqWave: 3 ,costs: [200, 500, 1200, 9500, 65500], // リロール回数 +
   },
   m_banish: {
-    name: '禁書指定', effect: '除外 {v}回/ラン[#ff7a6b]（そのカードは二度と出ない）[/]',
+    name: '禁書指定', effect: '除外 {v}回/ラン[#ff7a6b]（そのカードはそのラン中出なくなる）[/]',
     maxLv: 5, baseCost: 300, growth: 2.2, perLv: 1, reqWave: 7 ,costs: [300, 1800, 70000, 240_000, 500_000], // 除外回数 +
   },
   m_choice: {
@@ -156,7 +156,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 2, baseCost: 1500, growth: 2.5, perLv: 1, reqWave: 12 ,costs: [10_000, 500_000], // スキル枠 +
   },
   m_auto: {
-    name: '自動装填手', effect: 'ストック満タン時に自動投擲', before: 'ストック満タン時に自動で投擲',
+    name: '自動装填手', effect: 'ストック満タン時に[#ffd166]自動投擲[/]', before: 'ストック満タン時に自動で投擲',
     maxLv: 1, baseCost: 800, growth: 1, perLv: 1, reqWave: 3, // （ON/OFF）
   },
   m_start: {
