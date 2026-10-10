@@ -6,7 +6,7 @@ import { CARD_MAP } from './core/cards';
 import { ENEMIES, FINAL_WAVE, type EnemyKind } from './core/enemies';
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
-import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
+import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
@@ -318,6 +318,20 @@ class App {
       return;
     }
     switch (d.act) {
+      // debug: every upgrade / research bought or undone at once (free, no refund)
+      case 'up-all':
+      case 'up-reset':
+      case 'res-all':
+      case 'res-reset': {
+        const fn = { 'up-all': debugMaxAllUpgrades, 'up-reset': debugResetAllUpgrades, 'res-all': debugResearchAll, 'res-reset': debugResetAllResearch }[d.act];
+        const n = fn(this.save);
+        audio.play(n ? 'buy' : 'click');
+        const what = d.act.startsWith('up') ? '強化' : '研究';
+        this.toast(n === 0 ? `変更はありません` : d.act.endsWith('all') ? (what === '強化' ? `強化を${n}レベル分 購入しました` : `${n}件を研究しました`) : `${what}を${n}件 無かったことにしました`);
+        this.persist();
+        this.refreshMeta();
+        return;
+      }
       // debug: all normal achievements reached / undone (hidden badges untouched)
       case 'ach-force-all':
       case 'ach-reset-all': {

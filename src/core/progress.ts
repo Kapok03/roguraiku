@@ -150,6 +150,49 @@ export function undoUpgrade(save: SaveData, id: string): boolean {
   return true;
 }
 
+/** debug: every title-screen upgrade to its max level for free; returns how many levels were added */
+export function debugMaxAllUpgrades(save: SaveData): number {
+  if (!save.debug) return 0;
+  let n = 0;
+  for (const m of Object.values(META_MAP)) {
+    const lv = save.upgrades[m.id] ?? 0;
+    if (lv < m.maxLv) {
+      n += m.maxLv - lv;
+      save.upgrades[m.id] = m.maxLv;
+    }
+  }
+  return n;
+}
+
+/** debug: every title-screen upgrade back to Lv0 (no refund); returns how many upgrades were reset */
+export function debugResetAllUpgrades(save: SaveData): number {
+  if (!save.debug) return 0;
+  const n = Object.values(save.upgrades).filter((lv) => lv > 0).length;
+  save.upgrades = {};
+  return n;
+}
+
+/** debug: research everything for free; returns how many were added */
+export function debugResearchAll(save: SaveData): number {
+  if (!save.debug) return 0;
+  let n = 0;
+  for (const r of researchList()) {
+    if (save.research[r.id]) continue;
+    save.research[r.id] = true;
+    n++;
+  }
+  return n;
+}
+
+/** debug: forget every research (the selected dice falls back to the basic one); returns how many were forgotten */
+export function debugResetAllResearch(save: SaveData): number {
+  if (!save.debug) return 0;
+  const n = Object.keys(save.research).filter((id) => save.research[id]).length;
+  save.research = {};
+  save.selectedDice = 'd_basic';
+  return n;
+}
+
 /** debug: forget a research (a forgotten dice can no longer stay selected) */
 export function undoResearch(save: SaveData, id: string): boolean {
   if (!save.debug || !save.research[id]) return false;
