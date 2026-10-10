@@ -191,11 +191,11 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   // ── やり込み用の強化（後半の危険度・刻印で解放。maxLv が大きいものは COST_SOFT で値上がりが緩やか）──
   m_atk2: {
     name: '極・投擲訓練', effect: '攻撃力 さらに +{v}%', before: '投擲訓練の先へ。攻撃力をさらに上げる',
-    maxLv: 300, baseCost: 20_000, growth: 1.03, perLv: 2, reqClear: 7, // 攻撃力 +%（投擲訓練と掛け算）
+    maxLv: 300, baseCost: 50_000, growth: 1.04, perLv: 2, reqClear: 7, // 攻撃力 +%（投擲訓練と掛け算）
   },
   m_hp2: {
     name: '極・ライフ上限', effect: '最大ライフ さらに +{v}%', before: 'ライフ上限の先へ。最大ライフをさらに上げる',
-    maxLv: 300, baseCost: 12_000, growth: 1.03, perLv: 2, reqClear: 7, // 最大ライフ +%（ライフ上限と掛け算）
+    maxLv: 300, baseCost: 35_000, growth: 1.04, perLv: 2, reqClear: 7, // 最大ライフ +%（ライフ上限と掛け算）
   },
   m_boss: {
     name: '竜殺しの技', effect: 'ボスへのダメージ +{v}%',

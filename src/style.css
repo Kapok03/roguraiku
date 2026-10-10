@@ -1234,3 +1234,9 @@ body { font-family: var(--font); }
 .heat-info { text-align: left; }
 .daily-box .n-down { color: #2f6a8a; }
 .daily-box .n-mul { color: #7b3fb5; }
+.heat-record { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; font-size: 11.5px; font-weight: 800; color: #ffb27a; }
+.heat-record b { color: #ff7a3d; font-size: 13px; }
+.heat-record em { font-style: normal; color: #a08a6c; font-size: 10.5px; }
+.heat-record.none { color: #a08a6c; font-weight: 700; }
+.heat-item b em { font-style: normal; font-size: 10px; color: #ff9a5a; margin-left: 6px; }
+.heat-item .up-ico { background: #8a2b17; color: #ffe0c2; }

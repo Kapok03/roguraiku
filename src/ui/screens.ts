@@ -122,6 +122,13 @@ export function threatDesc(t: number): string {
   return `${stage}（出現：${foes}）<br>敵HP ×${threatHp(t).toFixed(1)}・攻撃/速度UP ／ コイン ×${threatGold(t).toFixed(2)}`;
 }
 
+/** best 刻印 cleared on a threat, shown under the threat picker */
+function heatRecord(save: SaveData, t: number): string {
+  const best = save.bestHeat?.[t] ?? 0;
+  if (!best) return save.maxThreatCleared >= t && heatUnlocked(save) ? `<div class="heat-record none">${icon('flame', 13)}この危険度の刻印クリア記録：なし</div>` : '';
+  return `<div class="heat-record">${icon('flame', 13)}この危険度の刻印クリア記録：<b>${best}pt</b><em>/${MAX_HEAT}</em></div>`;
+}
+
 export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
   const up = META_UPGRADES.some((m) => {
     const lv = save.upgrades[m.id] ?? 0;
@@ -348,7 +355,7 @@ function playTab(save: SaveData): string {
         <button class="arrow" data-act="threat-next" ${t >= maxThreat ? 'disabled' : ''}>▶</button>
       </div>`}
     </div>
-    <div class="sel-desc">${owned ? '' : `<span class="dice-lock-note">${icon('lock', 13)} 研究で解放${dice.unlock ? `（${icon('coin', 12)}${fmt(dice.unlock.cost)}${researchLocked(save, dice.unlock) ? `・${reqText(save, dice.unlock, '研究可能')}` : ''}）` : ''}</span><br>`}${hiNum(dice.desc)}<br>${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
+    <div class="sel-desc">${owned ? '' : `<span class="dice-lock-note">${icon('lock', 13)} 研究で解放${dice.unlock ? `（${icon('coin', 12)}${fmt(dice.unlock.cost)}${researchLocked(save, dice.unlock) ? `・${reqText(save, dice.unlock, '研究可能')}` : ''}）` : ''}</span><br>`}${hiNum(dice.desc)}<br>${endless ? '' : heatRecord(save, t)}${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
   </div>
   ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}クリア</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
@@ -716,6 +723,22 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
   </div>`;
 }
 
+/** 一時停止: the 刻印 (and 日替わりの試練) this run is played with */
+function heatDeckHtml(g: Game): string {
+  const r = g.cfg.heat ?? {};
+  const ids = HEAT_IDS.filter((id) => (r[id] ?? 0) > 0);
+  if (!ids.length && !g.cfg.daily) return '';
+  const rows = ids
+    .map((id) => {
+      const m = HEAT_MODS[id];
+      const rk = Math.min(m.maxRank, r[id] ?? 0);
+      return `<div class="codex-item heat-item"><div class="up-ico">${icon(m.icon, 18)}</div><div><b>${m.name}${m.maxRank > 1 ? ` ランク${rk}` : ''}<em>${rk * m.pt}pt</em></b><p>${hiNum(heatDesc(id, rk))}</p></div></div>`;
+    })
+    .join('');
+  return `<div class="section-title">${g.cfg.daily ? `日替わりの試練（${g.cfg.daily}）` : '刻印'}${g.mods.heat ? ` ・ ${g.mods.heat}pt（コイン +${Math.round((heatCoinMul(g.mods.heat) - 1) * 100)}%）` : ''}</div>
+      <div class="codex-grid pause-build">${rows || '<div class="up-eff">刻印なし</div>'}</div>`;
+}
+
 export function pauseHtml(g: Game): string {
   const owned = CARDS.filter((c) => c.kind !== 'util' && (g.owned[c.id] ?? 0) > 0);
   return `
@@ -727,6 +750,7 @@ export function pauseHtml(g: Game): string {
         <div><small>レベル</small><b>${g.level}</b></div>
         <div><small>撃破</small><b>${g.kills}</b></div>
       </div>
+      ${heatDeckHtml(g)}
       <div class="section-title">現在のビルド</div>
       ${g.banished.size ? `<div class="banned-row">${icon('ban', 14)} 除外したカード：${[...g.banished].map((id) => `<span>${CARD_MAP[id]?.name ?? id}</span>`).join('')}</div>` : ''}
       <div class="codex-grid pause-build">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${hiNum(c.desc(g.owned[c.id]))}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
