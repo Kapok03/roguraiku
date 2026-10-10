@@ -151,6 +151,13 @@ export const WAVE = {
   countBase: 8, // 1ウェーブの敵の数 = countBase + countPerWave × ウェーブ + countQuad × ウェーブ²
   countPerWave: 2,
   countQuad: 0.03,
+  // ── エンドレスの後半（softFrom より後のウェーブ）──
+  // それまでの「毎ウェーブ ×1.27 前後」の伸びを、ウェーブが進むほど (softFrom ÷ ウェーブ)^softDecay の割合に弱める。
+  // softDecay 1 → W60でW30の約130倍・W100で約5000倍（毎ウェーブの伸びが W40で+18% → W60で+12% → W100で+7%）。
+  // 数字を大きくするほど後半がゆるやか（1.5 なら W100 で約300倍）。0 にすると今までどおり（伸びが落ちない）。
+  // 敵の数も softFrom 以降は加速せず、一定のペースで増える。ステージ（最大W30）には影響しない。
+  softFrom: 30,
+  softDecay: 1,
   goldBase: 0.34, // 倒した時のコイン倍率 = goldBase × (1 + goldPerWave × (ウェーブ-1))
   goldPerWave: 0.06,
 };

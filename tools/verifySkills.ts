@@ -13,6 +13,8 @@ import { newSave, researchList } from '../src/core/meta';
 const researchListAll = () => researchList().map((r) => r.id);
 import { applyRunResult } from '../src/core/progress';
 import { hiNum, stripMarks } from '../src/ui/screens';
+import { hpScale, threatWaveHp, waveEnemyCount, waveHpMul } from '../src/core/enemies';
+import { WAVE as WAVE_CFG } from '../src/config/enemies';
 import { EVOS as EVO_CFG, ITEMS, SKILLS, STATS, fillText } from '../src/config/cards';
 import { DICE, UPGRADES } from '../src/config/balance';
 import { ENEMY_STATS, THREATS } from '../src/config/enemies';
@@ -1174,6 +1176,18 @@ for (const cat of [false, true]) {
   check('三元素の極み: 進化すると3つのスキルがスキル枠1つにまとまる', base.skillCount === 3 && g.skillCount === 1, `${base.skillCount} → ${g.skillCount}`);
   check('三元素の極み: 空いた枠に新しいスキルを入れられる', ((g.stats.skillSlots = 2), g.eligible(CARD_MAP.explosion)) && ((base.stats.skillSlots = 3), !base.eligible(CARD_MAP.explosion)));
   check(`三元素の極み: 雷撃のダメージ ×${T.dmgMul}`, near(lb(g), lb(base) * T.dmgMul), `${lb(g)} / ${lb(base)}`);
+}
+
+{
+  console.log('\n── 敵の強さの伸び（エンドレス後半） ──');
+  const W0 = WAVE_CFG.softFrom;
+  const T = 5;
+  const raw = (w: number) => hpScale(w) * threatWaveHp(T, w);
+  check(`W${W0}までは今までどおりの伸び`, [1, 10, 20, W0].every((w) => near(waveHpMul(T, w), raw(w))));
+  const step = (w: number) => waveHpMul(T, w) / waveHpMul(T, w - 1);
+  check(`W${W0}の直後で伸びが急に変わらない`, Math.abs(step(W0 + 1) / step(W0) - 1) < 0.02, `${step(W0).toFixed(3)} → ${step(W0 + 1).toFixed(3)}`);
+  check('後半は1ウェーブごとの伸びがだんだん小さくなる', step(40) > step(60) && step(60) > step(100) && step(100) > 1, `${step(40).toFixed(3)} / ${step(60).toFixed(3)} / ${step(100).toFixed(3)}`);
+  check('敵の数は後半も増え続けるが加速しない', waveEnemyCount(60) > waveEnemyCount(40) && (waveEnemyCount(100) - waveEnemyCount(90)) / 10 <= waveEnemyCount(W0) - waveEnemyCount(W0 - 1) + 1);
 }
 
 {

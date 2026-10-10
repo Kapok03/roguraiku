@@ -1,6 +1,6 @@
 import { Rng } from './rng';
 import {
-  ENEMIES, STAGE_BOSSES, mixedBossPool, shieldFrac, stageHpMul, type MissileKind, FINAL_WAVE, goldScale, hpScale, visualScale, dmgScale, speedScale, waveEnemyCount, threatHp, threatWaveDmg, threatWaveHp, threatGold,
+  ENEMIES, STAGE_BOSSES, mixedBossPool, shieldFrac, stageHpMul, type MissileKind, FINAL_WAVE, goldScale, visualScale, dmgScale, speedScale, waveEnemyCount, waveHpMul, threatHp, threatWaveDmg, threatGold,
   type BossAI, type EnemyDef, type EnemyKind,
 } from './enemies';
 import { THEMES, themeIndex } from './themes';
@@ -518,7 +518,7 @@ export class Game {
   private spawnEnemy(kind: EnemyKind, x: number, z = SPAWN_Z - this.rng.range(0, 3), minion = false): Enemy {
     const def = ENEMIES[kind];
     const w = this.wave;
-    const hp = def.hp * hpScale(w) * threatHp(this.threat) * threatWaveHp(this.threat, w) * stageHpMul(this.theme);
+    const hp = def.hp * waveHpMul(this.threat, w) * threatHp(this.threat) * stageHpMul(this.theme);
     const e: Enemy = {
       id: this.nextId++,
       kind,

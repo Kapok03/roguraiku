@@ -471,6 +471,23 @@ export function hpScale(wave: number): number {
   return Math.pow(WAVE.hpGrowth, w) * (1 + WAVE.hpLinear * w) * (1 + WAVE.lateHp * Math.max(0, wave - WAVE.lateFrom));
 }
 
+/**
+ * Wave HP multiplier including the threat's per-wave growth.
+ * Up to WAVE.softFrom it is the usual compound curve; after that the per-wave growth rate
+ * fades as (softFrom / wave)^softDecay, so endless keeps getting harder without a sudden wall
+ * (softDecay 1 → the curve turns into a power law: ×(wave/30)^k instead of ×1.27 every wave).
+ */
+export function waveHpMul(threat: number, wave: number): number {
+  const raw = (w: number) => hpScale(w) * threatWaveHp(threat, w);
+  const w0 = WAVE.softFrom;
+  if (!(w0 > 1) || wave <= w0) return raw(wave);
+  const base = raw(w0);
+  const s0 = Math.log(base / raw(w0 - 1)); // growth per wave right at the soft-cap wave
+  const a = WAVE.softDecay;
+  const grown = Math.abs(a - 1) < 1e-6 ? s0 * w0 * Math.log(wave / w0) : (s0 * Math.pow(w0, a) * (Math.pow(wave, 1 - a) - Math.pow(w0, 1 - a))) / (1 - a);
+  return base * Math.exp(grown);
+}
+
 export function dmgScale(wave: number): number {
   return 1 + WAVE.dmgPerWave * (wave - 1);
 }
@@ -480,7 +497,11 @@ export function speedScale(wave: number): number {
 }
 
 export function waveEnemyCount(wave: number): number {
-  return Math.floor(WAVE.countBase + WAVE.countPerWave * wave + WAVE.countQuad * wave * wave);
+  const raw = (w: number) => WAVE.countBase + WAVE.countPerWave * w + WAVE.countQuad * w * w;
+  const w0 = WAVE.softFrom;
+  // past the soft-cap wave the count keeps its last per-wave increase instead of accelerating
+  if (w0 > 1 && wave > w0) return Math.floor(raw(w0) + (raw(w0) - raw(w0 - 1)) * (wave - w0));
+  return Math.floor(raw(wave));
 }
 
 /** threat (difficulty after first clear) multipliers — see THREATS in config/enemies.ts */
