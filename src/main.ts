@@ -583,7 +583,7 @@ class App {
     const now = performance.now();
     this.secretTaps = this.secretTaps.filter((t) => now - t < 2500);
     this.secretTaps.push(now);
-    if (this.secretTaps.length < 5) return;
+    if (this.secretTaps.length < 3) return; // 総プレイ時間を3回タップでコード入力
     this.secretTaps = [];
     audio.play('chest');
     this.openModal(`
