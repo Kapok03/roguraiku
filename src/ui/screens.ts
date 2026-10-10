@@ -634,7 +634,7 @@ export function settingsHtml(save: SaveData): string {
         <div class="set-row"><span>直撃・会心などの文字</span>${tog('popups', s.popups)}</div>
       </details>
       <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
-      <div class="set-row"><span>シーズン<small class="set-sub">🎃 ハロウィン</small></span>${tog('season', s.season === 'halloween')}</div>
+      <div class="set-row"><span>シーズン<small class="set-sub">ハロウィン</small></span>${tog('season', s.season === 'halloween')}</div>
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
       ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} デバッグモード ON</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
       ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ゴールド編集モード ON</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
