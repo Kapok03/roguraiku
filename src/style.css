@@ -1151,14 +1151,17 @@ body { font-family: var(--font); }
 .toggle::after { top: 1px; left: 1px; width: 24px; height: 24px; }
 .toggle.on::after { transform: translateX(22px); }
 
-/* numbers inside skill / upgrade descriptions (hiNum) */
+/* numbers / words inside skill / upgrade descriptions (hiNum) — colours come from config/cards.ts TEXT_COLORS */
 .n-up, .n-down, .n-mul, .n-val { font-weight: 800; white-space: nowrap; }
-.n-up { color: #6fdc8c; }
-.n-down { color: #ff7a6b; }
-.n-mul { color: #d9a8ff; }
-.n-val { color: #ffd166; }
+.n-up { color: var(--n-up, #6fdc8c); }
+.n-down { color: var(--n-down, #ff7a6b); }
+.n-mul { color: var(--n-mul, #d9a8ff); }
+.n-val { color: var(--n-val, #ffd166); }
+.hw { color: var(--c); }
+.hw-b { font-weight: 800; }
 /* the level-up cards are printed on light paper → darker inks */
-.lcard .n-up { color: #12804a; }
-.lcard .n-down { color: #c0392b; }
-.lcard .n-mul { color: #7b3fb5; }
-.lcard .n-val { color: #a35c00; }
+.lcard .n-up { color: var(--n-up-card, #12804a); }
+.lcard .n-down { color: var(--n-down-card, #c0392b); }
+.lcard .n-mul { color: var(--n-mul-card, #7b3fb5); }
+.lcard .n-val { color: var(--n-val-card, #a35c00); }
+.lcard .hw { color: var(--c2, var(--c)); }

@@ -7,7 +7,7 @@ import {
 } from '../core/meta';
 import { affordable, freeGold, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, type RunReward } from '../core/progress';
 import { fmt } from '../render/world';
-import { fillText } from '../config/cards';
+import { TEXT_COLORS, fillText, type TextColor } from '../config/cards';
 import { isDiceUnlocked } from '../core/meta';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
@@ -406,7 +406,7 @@ function codexTab(save: SaveData): string {
       const stages = (own.length ? own : e.themes ?? []).map((t) => THEMES[t].name).join('・');
       const where = e.boss ? bossWhere(e.kind) : e.themes ? `（${stages}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
       const col = e.color.toString(16).padStart(6, '0');
-      return `<div class="codex-item"><div class="up-ico" style="background:#${col};color:${inkOn(e.color)};box-shadow:inset 0 0 0 2px rgba(0,0,0,0.25)">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${e.desc}${where}</p></div></div>`;
+      return `<div class="codex-item"><div class="up-ico" style="background:#${col};color:${inkOn(e.color)};box-shadow:inset 0 0 0 2px rgba(0,0,0,0.25)">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${hiNum(e.desc)}${where}</p></div></div>`;
     })
     .join('');
   return `${groups.map(([t, cs]) => `<div class="section-title">${t}</div><div class="codex-grid">${cs.map(card).join('')}</div>`).join('')}
@@ -488,7 +488,20 @@ export function codexPageHtml(save: SaveData): string {
  * +20% → green, -30% → red, ×2 → violet, plain values (3秒 / 4体 / 半径2m) → amber.
  * Text already inside a tag (e.g. the old/new numbers of a level diff) is left alone.
  */
-const NUM_RE = /([+＋\-−×]\s?)?\d+(?:\.\d+)?(?:%|秒|m|倍|体|回|個|連鎖|スタック)?/g;
+const NUM_SRC = /([+＋\-−×]\s?)?\d+(?:\.\d+)?(?:%|秒|m|倍|体|回|個|連鎖|スタック)?/.source;
+const pair = (c: TextColor): [string, string] => (Array.isArray(c) ? c : [c, c]);
+const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** words from config/cards.ts TEXT_COLORS, longest first so '猛毒' wins over '毒' */
+const WORDS = Object.keys(TEXT_COLORS.words).filter(Boolean).sort((a, b) => b.length - a.length);
+const HI_RE = new RegExp(`${WORDS.length ? `(${WORDS.map(escRe).join('|')})|` : '((?!x)x)|'}(${NUM_SRC})`, 'g');
+// number colours → CSS variables (dark panels / light level-up cards)
+if (typeof document !== 'undefined') {
+  for (const [k, c] of Object.entries(TEXT_COLORS.numbers)) {
+    const [dark, light] = pair(c);
+    document.documentElement.style.setProperty(`--n-${k}`, dark);
+    document.documentElement.style.setProperty(`--n-${k}-card`, light);
+  }
+}
 export function hiNum(html: string): string {
   let depth = 0;
   return html
@@ -499,7 +512,11 @@ export function hiNum(html: string): string {
         return seg;
       }
       if (depth > 0) return seg;
-      return seg.replace(NUM_RE, (m, sign: string | undefined) => {
+      return seg.replace(HI_RE, (m, word: string | undefined, _n: string, sign: string | undefined) => {
+        if (word) {
+          const [dark, light] = pair(TEXT_COLORS.words[word]);
+          return `<span class="hw${TEXT_COLORS.wordsBold ? ' hw-b' : ''}" style="--c:${dark};--c2:${light}">${m}</span>`;
+        }
         const k = !sign ? 'val' : /[+＋]/.test(sign) ? 'up' : sign.includes('×') ? 'mul' : 'down';
         return `<span class="n-${k}">${m}</span>`;
       });

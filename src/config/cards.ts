@@ -36,6 +36,38 @@ export function fillText(tpl: string, vars: Record<string, string | number>): st
   return tpl.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
+/**
+ * ■ 説明文の文字色（TEXT_COLORS）
+ *   レベルアップ・図鑑・強化・研究・ダイス選択の説明文の色を指定する。
+ *   色は '#ff8800' のように書く。['#ffd166', '#a35c00'] と2つ書くと
+ *   [暗い画面（図鑑・強化など）での色, 明るいレベルアップのカードでの色] になる（1つだけなら両方同じ色）。
+ *
+ *   numbers : 数字の色（自動で見分ける）
+ *     up   … +20% など増えるもの
+ *     down … -30% など減るもの
+ *     mul  … ×2 などの倍率
+ *     val  … 3秒・4体・37% など、符号のない値
+ *   words   : 色を付けたい文字と色。説明文の中にその文字があれば全部その色になる。
+ *     例) '会心': '#ffb703'   /   '凍結': ['#8ecae6', '#1d6fa3']
+ *     長い文字が優先される（'猛毒' と '毒' を両方書くと、「猛毒」は '猛毒' の色になる）。
+ *   wordsBold : true なら words の文字を太字にする
+ */
+export type TextColor = string | [string, string];
+export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {
+  numbers: {
+    up: ['#6fdc8c', '#12804a'],
+    down: ['#ff7a6b', '#c0392b'],
+    mul: ['#d9a8ff', '#7b3fb5'],
+    val: ['#ffd166', '#a35c00'],
+  },
+  words: {
+    会心: ['#ffb703', '#b86e00'],
+    凍結: ['#8ecae6', '#1d6fa3'],
+    ボス: ['#ff8fa3', '#b3263e'],
+  },
+  wordsBold: true,
+};
+
 export const SKILLS = {
   /** 雷撃ダイス：止まったダイスから近くの敵へ連鎖 */
   lightning: {
