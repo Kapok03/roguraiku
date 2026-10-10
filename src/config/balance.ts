@@ -91,7 +91,7 @@ export interface DiceCfg {
 export const UPGRADES: Record<string, UpgradeCfg> = {
   m_atk: {
     name: '投擲訓練', effect: '攻撃力 +{v}%',
-    maxLv: 200, baseCost: 97, growth: 1.06, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 攻撃力 +%
+    maxLv: 200, baseCost: 55, growth: 1.08, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 攻撃力 +%
   },
   m_reload: {
     name: '装填機構', effect: '装填速度 +{v}%',
@@ -123,7 +123,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_hp: {
     name: 'ライフ上限', effect: '最大ライフ +{v}%',
-    maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3, softFrom: 20, // 最大ライフ +%
+    maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3, softFrom: 22, // 最大ライフ +%
   },
   m_regen: {
     name: '回復の加護', effect: '毎秒 最大ライフの{v}%回復',
@@ -143,7 +143,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_gold: {
     name: '徴税官', effect: '獲得コイン +{v}%',
-    maxLv: 200, baseCost: 97, growth: 1.06, perLv: 4, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 獲得コイン +%
+    maxLv: 200, baseCost: 55, growth: 1.08, perLv: 4, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 獲得コイン +%
   },
   m_xp: {
     name: '戦術書庫', effect: '獲得経験値 +{v}%',
