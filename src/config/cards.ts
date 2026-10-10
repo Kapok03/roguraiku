@@ -59,6 +59,11 @@ export function fillText(tpl: string, vars: Record<string, string | number>): st
  *         カード・永久強化・研究・ダイス・敵、どの説明文でも使える。
  *     カラーコードは ' や " で囲んでもよい： ['#ff4444']  /  ['#ff8888', '#b3261e']
  *       （' で囲む時は説明文全体を " で囲む → effect: "最初から1投で['#ff4444']2個"）
+ *
+ *   ★ 文字に色を付けたい時は、[#カラーコード] と [/] で囲む（[/] までの全部がその色・太字になる）。
+ *     例) desc: '当たった敵を[#8ecae6]必ず凍結[/]させる'      → 「必ず凍結」が水色
+ *         desc: '[#ff8888,#b3261e]ボスには効かない[/]'       → 2色指定（暗い画面用, カード用）
+ *         desc: "['#ffd166']攻撃力 +{atk}%[/]"               → 中の数字も同じ色になる
  */
 export type TextColor = string | [string, string];
 export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {

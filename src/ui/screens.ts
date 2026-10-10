@@ -507,6 +507,10 @@ if (typeof document !== 'undefined') {
 const Q = `['"‘’＇]?`;
 const MARK_SRC = `\\[${Q}(#[0-9a-fA-F]{3,8})${Q}(?:\\s*[,/、]\\s*${Q}(#[0-9a-fA-F]{3,8})${Q})?\\]`;
 const MARK_RE = new RegExp(`${MARK_SRC}\\s*(${NUM_SRC})?`, 'g');
+/** [#ff4444]文字[/] colours everything up to [/] (another [#…] can't start inside it) */
+const CLOSE_SRC = `\\[\\s*/\\s*\\]`;
+const RANGE_RE = new RegExp(`${MARK_SRC}((?:(?!\\[${Q}#)[\\s\\S])*?)${CLOSE_SRC}`, 'g');
+const CLOSE_RE = new RegExp(CLOSE_SRC, 'g');
 export function hiNum(html: string): string {
   let depth = 0;
   return html
@@ -518,11 +522,18 @@ export function hiNum(html: string): string {
       }
       // colour marks first; they become placeholders so the automatic colouring below skips them
       const held: string[] = [];
+      const hold = (html: string) => {
+        held.push(html);
+        return `\uE000${String.fromCharCode(0xe100 + held.length - 1)}`;
+      };
+      seg = seg.replace(RANGE_RE, (_m, dark: string, light: string | undefined, text: string) =>
+        depth > 0 || !text ? text : hold(`<span class="n-mark t-mark" style="--c:${dark};--c2:${light ?? dark}">${text}</span>`),
+      );
       seg = seg.replace(MARK_RE, (_m, dark: string, light: string | undefined, n: string | undefined) => {
         if (!n || depth > 0) return n ?? '';
-        held.push(`<span class="n-mark" style="--c:${dark};--c2:${light ?? dark}">${n}</span>`);
-        return `\uE000${String.fromCharCode(0xe100 + held.length - 1)}`;
+        return hold(`<span class="n-mark" style="--c:${dark};--c2:${light ?? dark}">${n}</span>`);
       });
+      seg = seg.replace(CLOSE_RE, ''); // a [/] whose start got split off (e.g. by a level diff)
       if (depth === 0) {
         seg = seg.replace(HI_RE, (m, word: string | undefined, _n: string, sign: string | undefined) => {
           if (word) {
@@ -538,9 +549,9 @@ export function hiNum(html: string): string {
     .join('');
 }
 
-/** remove [#color] marks for places that show a description as plain text */
+/** remove [#color] / [/] marks for places that show a description as plain text */
 export function stripMarks(text: string): string {
-  return text.replace(new RegExp(`${MARK_SRC}\\s*`, 'g'), '');
+  return text.replace(new RegExp(`${MARK_SRC}\\s*`, 'g'), '').replace(CLOSE_RE, '');
 }
 
 function descDiff(prev: string, next: string): string {
