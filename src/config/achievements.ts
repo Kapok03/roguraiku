@@ -38,6 +38,9 @@ export type AchievementType =
   | 'research' // 研究した数
   | 'upgrades' // 永久強化の合計レベル
   | 'badges' // 手に入れたバッジの数（隠しバッジは数えない）
+  | 'heat' // 刻印をつけてクリアした最高ポイント
+  | 'daily' // 日替わりの試練をクリアした回数
+  | 'streak' // 日替わりの試練の最長連続日数
   | 'playtime' // 総プレイ時間（target は分。説明文の {time} は「30分」「10時間」のように表示）
   | 'debug' // 開発者モードをONにした（target は 1）
   | 'code'; // コード入力で手に入る（code に入力する文字を書く）
@@ -58,6 +61,9 @@ export const ACHIEVEMENT_TYPES: Record<AchievementType, { label: string; color: 
   research: { label: '研究', color: '#3a86ff' },
   upgrades: { label: '永久強化', color: '#2a9d8f' },
   badges: { label: 'バッジ収集', color: '#ffd166' },
+  heat: { label: '刻印', color: '#d9480f' },
+  daily: { label: '日替わりの試練', color: '#0096c7' },
+  streak: { label: '連続挑戦', color: '#48cae4' },
   playtime: { label: 'プレイ時間', color: '#adb5bd' },
   debug: { label: '隠し', color: '#06d6a0' },
   code: { label: '特別', color: '#ff70a6' },
@@ -110,17 +116,17 @@ export const ACHIEVEMENT_TEXT = {
 
 export const ACHIEVEMENTS: AchievementCfg[] = [
   // ステージ
-  { id: 'clear0', type: 'clear', target: 0, name: 'はじめての勝利', desc: '{stage}をクリアする', reward: 200, icon: 'flag' },
-  { id: 'clear1', type: 'clear', target: 1, name: '砂を越えて', desc: '{stage}をクリアする', reward: 500, icon: 'flag' },
-  { id: 'clear2', type: 'clear', target: 2, name: '雪原の踏破者', desc: '{stage}をクリアする', reward: 900, icon: 'flag' },
-  { id: 'clear3', type: 'clear', target: 3, name: '火口の向こう', desc: '{stage}をクリアする', reward: 1500, icon: 'flag' },
-  { id: 'clear4', type: 'clear', target: 4, name: '墓守を越えて', desc: '{stage}をクリアする', reward: 2500, icon: 'flag' },
-  { id: 'clear5', type: 'clear', target: 5, name: '魔界踏破', desc: '{stage}をクリアする', reward: 5000, icon: 'flag' },
-  { id: 'clear6', type: 'clear', target: 6, name: '天空の覇者', desc: '{stage}をクリアする', reward: 8000, icon: 'flag' },
-  { id: 'clear7', type: 'clear', target: 7, name: '深海の探索者', desc: '{stage}をクリアする', reward: 12_000, icon: 'flag' },
-  { id: 'clear8', type: 'clear', target: 8, name: '鉄の心臓', desc: '{stage}をクリアする', reward: 17_000, icon: 'flag' },
-  { id: 'clear9', type: 'clear', target: 9, name: '毒沼を渡る', desc: '{stage}をクリアする', reward: 23_000, icon: 'flag' },
-  { id: 'clear10', type: 'clear', target: 10, name: '混沌を制す者', desc: '{stage}をクリアする', reward: 30_000, icon: 'castle' },
+  { id: 'clear0', type: 'clear', target: 0, name: 'はじめての勝利', desc: '{stage}をクリアする', reward: 1000, icon: 'flag' },
+  { id: 'clear1', type: 'clear', target: 1, name: '砂を越えて', desc: '{stage}をクリアする', reward: 2000, icon: 'flag' },
+  { id: 'clear2', type: 'clear', target: 2, name: '雪原の踏破者', desc: '{stage}をクリアする', reward: 3500, icon: 'flag' },
+  { id: 'clear3', type: 'clear', target: 3, name: '火口の向こう', desc: '{stage}をクリアする', reward: 5000, icon: 'flag' },
+  { id: 'clear4', type: 'clear', target: 4, name: '墓守を越えて', desc: '{stage}をクリアする', reward: 7000, icon: 'flag' },
+  { id: 'clear5', type: 'clear', target: 5, name: '魔界踏破', desc: '{stage}をクリアする', reward: 10_000, icon: 'flag' },
+  { id: 'clear6', type: 'clear', target: 6, name: '天空の覇者', desc: '{stage}をクリアする', reward: 14_000, icon: 'flag' },
+  { id: 'clear7', type: 'clear', target: 7, name: '深海の探索者', desc: '{stage}をクリアする', reward: 19_000, icon: 'flag' },
+  { id: 'clear8', type: 'clear', target: 8, name: '鉄の心臓', desc: '{stage}をクリアする', reward: 25_000, icon: 'flag' },
+  { id: 'clear9', type: 'clear', target: 9, name: '毒沼を渡る', desc: '{stage}をクリアする', reward: 32_000, icon: 'flag' },
+  { id: 'clear10', type: 'clear', target: 10, name: '混沌を制す者', desc: '{stage}をクリアする', reward: 40_000, icon: 'castle' },
   { id: 'clear11', type: 'clear', target: 11, name: '極・砂漠', desc: '{stage}をクリアする', reward: 45_000, icon: 'flag' },
   { id: 'clear12', type: 'clear', target: 12, name: '極・氷雪', desc: '{stage}をクリアする', reward: 65_000, icon: 'flag' },
   { id: 'clear13', type: 'clear', target: 13, name: '極・火山', desc: '{stage}をクリアする', reward: 90_000, icon: 'flag' },
@@ -133,10 +139,10 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'clear20', type: 'clear', target: 20, name: 'ダイスの王', desc: '{stage}をクリアする', reward: 2_000_000, icon: 'crown', color: '#ffd700' },
   // ウェーブ
   { id: 'wave5', type: 'wave', target: 5, name: '最初の一歩', desc: 'ウェーブ{n}に到達する', reward: 50, icon: 'waves' },
-  { id: 'wave10', type: 'wave', target: 10, name: '防衛線', desc: 'ウェーブ{n}に到達する', reward: 100, icon: 'waves' },
-  { id: 'wave15', type: 'wave', target: 15, name: '踏ん張りどころ', desc: 'ウェーブ{n}に到達する', reward: 200, icon: 'waves' },
-  { id: 'wave20', type: 'wave', target: 20, name: '持久戦', desc: 'ウェーブ{n}に到達する', reward: 300, icon: 'waves' },
-  { id: 'wave30', type: 'wave', target: 30, name: '最後の砦', desc: 'ウェーブ{n}に到達する', reward: 1000, icon: 'waves' },
+  { id: 'wave10', type: 'wave', target: 10, name: '防衛線', desc: 'ウェーブ{n}に到達する', reward: 300, icon: 'waves' },
+  { id: 'wave15', type: 'wave', target: 15, name: '踏ん張りどころ', desc: 'ウェーブ{n}に到達する', reward: 500, icon: 'waves' },
+  { id: 'wave20', type: 'wave', target: 20, name: '持久戦', desc: 'ウェーブ{n}に到達する', reward: 800, icon: 'waves' },
+  { id: 'wave30', type: 'wave', target: 30, name: '最後の砦', desc: 'ウェーブ{n}に到達する', reward: 2000, icon: 'waves' },
   // エンドレス
   { id: 'endless10', type: 'endless', target: 10, name: '夜の入口', desc: 'エンドレスでウェーブ{n}に到達する', reward: 1000, icon: 'orbit' },
   { id: 'endless25', type: 'endless', target: 25, name: '眠れない夜', desc: 'エンドレスでウェーブ{n}に到達する', reward: 5000, icon: 'orbit' },
@@ -217,6 +223,7 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'runs50', type: 'runs', target: 50, name: 'やめられない', desc: '{n}回遊ぶ', reward: 3000, icon: 'dice' },
   { id: 'runs100', type: 'runs', target: 100, name: 'ダイス中毒', desc: '{n}回遊ぶ', reward: 10_000, icon: 'loaded' },
   { id: 'runs250', type: 'runs', target: 250, name: '盤上の求道者', desc: '{n}回遊ぶ', reward: 30_000, icon: 'loaded' },
+  { id: 'runs1000', type: 'runs', target: 1000, name: '盤上に生きる', desc: '{n}回遊ぶ', reward: 300_000, icon: 'loaded' },
   { id: 'runs500', type: 'runs', target: 500, name: '永遠の挑戦者', desc: '{n}回遊ぶ', reward: 100_000, icon: 'loaded' },
   // 研究
   { id: 'res1', type: 'research', target: 1, name: 'はじめての研究', desc: '{n}個研究する', reward: 50, icon: 'book' },
@@ -225,6 +232,8 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'res20', type: 'research', target: 20, name: '博士', desc: '{n}個研究する', reward: 5000, icon: 'book' },
   { id: 'res30', type: 'research', target: 30, name: '大賢者', desc: '{n}個研究する', reward: 20_000, icon: 'book' },
   { id: 'res40', type: 'research', target: 40, name: '全知', desc: '{n}個研究する', reward: 60_000, icon: 'book' },
+  { id: 'res50', type: 'research', target: 50, name: '叡智の書庫', desc: '{n}個研究する', reward: 150_000, icon: 'book' },
+  { id: 'res59', type: 'research', target: 59, name: '万象の研究者', desc: '{n}個研究する（すべての研究）', reward: 400_000, icon: 'book' },
   // 永久強化
   { id: 'up10', type: 'upgrades', target: 10, name: '準備運動', desc: '永久強化を合計Lv{n}にする', reward: 100, icon: 'hammer' },
   { id: 'up25', type: 'upgrades', target: 25, name: '鍛錬の日々', desc: '永久強化を合計Lv{n}にする', reward: 400, icon: 'hammer' },
@@ -235,6 +244,8 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'up500', type: 'upgrades', target: 500, name: '超越', desc: '永久強化を合計Lv{n}にする', reward: 100_000, icon: 'fist' },
   { id: 'up750', type: 'upgrades', target: 750, name: '無双', desc: '永久強化を合計Lv{n}にする', reward: 300_000, icon: 'fist' },
   { id: 'up1000', type: 'upgrades', target: 1000, name: '完全体', desc: '永久強化を合計Lv{n}にする', reward: 1_000_000, icon: 'fist' },
+  { id: 'up1250', type: 'upgrades', target: 1250, name: '極みの門', desc: '永久強化を合計Lv{n}にする', reward: 2_000_000, icon: 'fist' },
+  { id: 'up1500', type: 'upgrades', target: 1500, name: '天井知らず', desc: '永久強化を合計Lv{n}にする', reward: 4_000_000, icon: 'fist' },
   // プレイ時間
   { id: 'time10', type: 'playtime', target: 10, name: 'ちょっと一息', desc: '合計{time}遊ぶ', reward: 50, icon: 'timer' },
   { id: 'time30', type: 'playtime', target: 30, name: 'ハマってきた', desc: '合計{time}遊ぶ', reward: 200, icon: 'timer' },
@@ -245,13 +256,32 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'time3000', type: 'playtime', target: 3000, name: '人生の一部', desc: '合計{time}遊ぶ', reward: 100_000, icon: 'timer' },
   { id: 'time6000', type: 'playtime', target: 6000, name: '永住権', desc: '合計{time}遊ぶ', reward: 300_000, icon: 'timer' },
   // バッジ収集
+  { id: 'heat1', type: 'heat', target: 1, name: '最初の刻印', desc: '刻印を{n}pt以上つけてクリアする', reward: 3000, icon: 'flame' },
+  { id: 'heat3', type: 'heat', target: 3, name: '焼き付く覚悟', desc: '刻印を{n}pt以上つけてクリアする', reward: 8000, icon: 'flame' },
+  { id: 'heat5', type: 'heat', target: 5, name: '熱を帯びる', desc: '刻印を{n}pt以上つけてクリアする', reward: 20_000, icon: 'flame' },
+  { id: 'heat8', type: 'heat', target: 8, name: '灼熱の盤', desc: '刻印を{n}pt以上つけてクリアする', reward: 50_000, icon: 'flame' },
+  { id: 'heat10', type: 'heat', target: 10, name: '十の刻印', desc: '刻印を{n}pt以上つけてクリアする', reward: 100_000, icon: 'flame' },
+  { id: 'heat13', type: 'heat', target: 13, name: '業火の挑戦者', desc: '刻印を{n}pt以上つけてクリアする', reward: 250_000, icon: 'flame' },
+  { id: 'heat16', type: 'heat', target: 16, name: '鋼の意志', desc: '刻印を{n}pt以上つけてクリアする', reward: 600_000, icon: 'flame' },
+  { id: 'heat20', type: 'heat', target: 20, name: '炎の王冠', desc: '刻印を{n}pt以上つけてクリアする', reward: 1_500_000, icon: 'crown' },
+  { id: 'heat26', type: 'heat', target: 26, name: '刻印の極致', desc: 'すべての刻印（{n}pt）をつけてクリアする', reward: 5_000_000, icon: 'crown', rainbow: true },
+  { id: 'daily1', type: 'daily', target: 1, name: '今日の挑戦者', desc: '日替わりの試練を{n}回クリアする', reward: 1000, icon: 'timer' },
+  { id: 'daily7', type: 'daily', target: 7, name: '試練の常連', desc: '日替わりの試練を{n}回クリアする', reward: 8000, icon: 'timer' },
+  { id: 'daily30', type: 'daily', target: 30, name: 'ひと月の修行', desc: '日替わりの試練を{n}回クリアする', reward: 50_000, icon: 'timer' },
+  { id: 'daily100', type: 'daily', target: 100, name: '百日の試練', desc: '日替わりの試練を{n}回クリアする', reward: 300_000, icon: 'timer' },
+  { id: 'daily365', type: 'daily', target: 365, name: '一年の盤', desc: '日替わりの試練を{n}回クリアする', reward: 2_000_000, icon: 'timer', rainbow: true },
+  { id: 'streak3', type: 'streak', target: 3, name: '三日坊主じゃない', desc: '日替わりの試練を{n}日続けてクリアする', reward: 3000, icon: 'star' },
+  { id: 'streak7', type: 'streak', target: 7, name: '一週間の誓い', desc: '日替わりの試練を{n}日続けてクリアする', reward: 15_000, icon: 'star' },
+  { id: 'streak14', type: 'streak', target: 14, name: '二週間の継続', desc: '日替わりの試練を{n}日続けてクリアする', reward: 50_000, icon: 'star' },
+  { id: 'streak30', type: 'streak', target: 30, name: '皆勤賞', desc: '日替わりの試練を{n}日続けてクリアする', reward: 200_000, icon: 'star' },
   { id: 'badge5', type: 'badges', target: 5, name: 'コレクター見習い', desc: 'バッジを{n}個手に入れる', reward: 300, icon: 'trophy' },
   { id: 'badge10', type: 'badges', target: 10, name: 'バッジ好き', desc: 'バッジを{n}個手に入れる', reward: 800, icon: 'trophy' },
   { id: 'badge25', type: 'badges', target: 25, name: '収集家', desc: 'バッジを{n}個手に入れる', reward: 3000, icon: 'trophy' },
   { id: 'badge50', type: 'badges', target: 50, name: '陳列棚', desc: 'バッジを{n}個手に入れる', reward: 12_000, icon: 'trophy' },
   { id: 'badge75', type: 'badges', target: 75, name: '博物館', desc: 'バッジを{n}個手に入れる', reward: 40_000, icon: 'trophy' },
   { id: 'badge100', type: 'badges', target: 100, name: '伝説の収集家', desc: 'バッジを{n}個手に入れる', reward: 150_000, icon: 'trophy' },
-  { id: 'badge125', type: 'badges', target: 125, name: 'コンプリート', desc: 'バッジを{n}個手に入れる', reward: 1_000_000, icon: 'trophy' },
+  { id: 'badge125', type: 'badges', target: 125, name: '殿堂入り', desc: 'バッジを{n}個手に入れる', reward: 1_000_000, icon: 'trophy' },
+  { id: 'badge150', type: 'badges', target: 150, name: 'コンプリート', desc: 'バッジを{n}個手に入れる（すべてのバッジ）', reward: 3_000_000, icon: 'trophy', rainbow: true },
   // 隠し（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
   { id: 'dev', type: 'debug', target: 1, name: '開発者の鍵', desc: '開発者モードを有効にする', reward: 0, icon: 'wrench', hidden: true, rainbow: true },
   { id: 'devm', type: 'code', target: 1, name: '開発者の力', desc: '開発者モード(コイン変更)を有効にする', reward: 0, icon: 'wrench', code: 'kapokm', hidden: true, rainbow: true },

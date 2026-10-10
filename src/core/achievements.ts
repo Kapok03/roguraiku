@@ -74,6 +74,12 @@ export function achValue(save: SaveData, type: AchievementType, run?: RunProgres
       return save.debug ? 1 : 0;
     case 'badges':
       return ACHIEVEMENTS.filter((a) => !a.hidden && achState(save, a.id) > 0).length;
+    case 'heat':
+      return save.maxHeat ?? 0;
+    case 'daily':
+      return save.dailyLog?.clears ?? 0;
+    case 'streak':
+      return save.dailyLog?.bestStreak ?? 0;
     case 'code':
       return 0; // only ever given by redeemCode
   }

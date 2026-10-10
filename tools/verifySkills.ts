@@ -751,6 +751,17 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('日替わり: 刻印の記録には残らない', !(ds.bestHeat ?? {})[dcfg.threat]);
 }
 
+// ── 刻印・日替わりの実績 ──
+{
+  const sv = newSave();
+  sv.maxHeat = 5;
+  sv.dailyLog = { last: '2026-10-10', streak: 3, bestStreak: 7, clears: 7 };
+  checkAchievements(sv);
+  const got = (id: string) => achState(sv, id) > 0;
+  check('実績: 刻印5ptでクリア → 刻印1・3・5の実績', got('heat1') && got('heat3') && got('heat5') && !got('heat8'));
+  check('実績: 日替わり7回・最長7日連続 → 対応する実績', got('daily1') && got('daily7') && !got('daily30') && got('streak3') && got('streak7') && !got('streak14'));
+}
+
 // ── 新しいダイス・強化 ──
 {
   const base = snapshot(30);
