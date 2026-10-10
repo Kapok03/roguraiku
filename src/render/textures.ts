@@ -253,27 +253,77 @@ export function diceFaceTextures(body: number, pip: string, values: number[] | n
 }
 
 /** Wooden tabletop planks. */
+/**
+ * The table top: oiled planks of slightly different widths and tones, long wavy grain,
+ * a few knots, staggered end joints and darker seams.
+ */
 export function woodTexture(): THREE.CanvasTexture {
-  const [c, g] = canvas(512, 512);
+  const S = 1024;
+  const [c, g] = canvas(S, S);
   const r = rand(21);
-  const plank = 64;
-  for (let y = 0; y < 512; y += plank) {
-    const base = 70 + r() * 25;
-    g.fillStyle = `rgb(${base + 40},${base + 12},${base - 18})`;
-    g.fillRect(0, y, 512, plank);
-    for (let i = 0; i < 60; i++) {
-      g.strokeStyle = `rgba(${40 + r() * 30},${20 + r() * 15},${5},${0.15 + r() * 0.2})`;
-      g.lineWidth = 1 + r() * 2;
-      const yy = y + r() * plank;
+  let y = 0;
+  while (y < S) {
+    const ph = Math.min(S - y, 88 + Math.floor(r() * 56));
+    // each plank its own tone (warm walnut → honey)
+    const hue = 24 + r() * 8;
+    const light = 24 + r() * 10;
+    g.fillStyle = `hsl(${hue}, ${42 + r() * 12}%, ${light}%)`;
+    g.fillRect(0, y, S, ph);
+    // slow tonal bands along the plank
+    for (let k = 0; k < 5; k++) {
+      g.fillStyle = `hsla(${hue}, 45%, ${light + (r() - 0.5) * 10}%, 0.35)`;
+      g.fillRect(0, y + r() * ph, S, 4 + r() * 18);
+    }
+    // long wavy grain lines
+    for (let k = 0; k < 46; k++) {
+      const yy = y + r() * ph;
+      const amp = 1 + r() * 4;
+      const freq = 0.004 + r() * 0.01;
+      const ph0 = r() * 10;
+      g.strokeStyle = `hsla(${hue - 4}, 50%, ${10 + r() * 10}%, ${0.12 + r() * 0.22})`;
+      g.lineWidth = 0.6 + r() * 1.6;
       g.beginPath();
-      g.moveTo(0, yy);
-      g.bezierCurveTo(170, yy + (r() - 0.5) * 10, 340, yy + (r() - 0.5) * 10, 512, yy + (r() - 0.5) * 6);
+      for (let x = 0; x <= S; x += 16) {
+        const yv = yy + Math.sin(x * freq + ph0) * amp;
+        if (x === 0) g.moveTo(x, yv);
+        else g.lineTo(x, yv);
+      }
       g.stroke();
     }
-    g.fillStyle = 'rgba(0,0,0,0.45)';
-    g.fillRect(0, y, 512, 3);
+    // knots with rings
+    const knots = r() < 0.6 ? 1 + Math.floor(r() * 2) : 0;
+    for (let k = 0; k < knots; k++) {
+      const kx = r() * S;
+      const ky = y + ph * (0.3 + r() * 0.4);
+      for (let ring = 5; ring >= 1; ring--) {
+        g.strokeStyle = `hsla(${hue - 6}, 55%, ${8 + ring * 3}%, 0.45)`;
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.ellipse(kx, ky, ring * 7, ring * 2.6, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.fillStyle = `hsla(${hue - 8}, 60%, 9%, 0.8)`;
+      g.beginPath();
+      g.ellipse(kx, ky, 5, 2.2, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    // staggered end joints
+    const joints = 1 + Math.floor(r() * 2);
+    for (let k = 0; k < joints; k++) {
+      const jx = r() * S;
+      g.fillStyle = 'rgba(0,0,0,0.5)';
+      g.fillRect(jx, y, 2, ph);
+      g.fillStyle = 'rgba(255,220,170,0.08)';
+      g.fillRect(jx + 2, y, 1, ph);
+    }
+    // seam between planks: dark gap + a faint highlight on the next edge
+    g.fillStyle = 'rgba(0,0,0,0.6)';
+    g.fillRect(0, y, S, 2);
+    g.fillStyle = 'rgba(255,220,170,0.07)';
+    g.fillRect(0, y + 2, S, 1);
+    y += ph;
   }
-  return tex(c, [8, 8]);
+  return tex(c, [6, 6]);
 }
 
 /**
@@ -317,21 +367,23 @@ export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromN
   g.fillStyle = p.inner;
   g.fillRect(bx - 6, 0, W - 2 * bx + 12, H);
   // squares (2m), each printed with a slightly different ink density
-  const tile = 2 * ppm;
+  const tile = 2 * ppm; // rows are 2m deep
   const cols = Math.round((2 * fieldHalf) / 2);
+  // columns share the field width exactly (15m / 8), so the right rail isn't covered by an extra half square
+  const tileW = (W - 2 * bx) / cols;
   const rows = Math.ceil(H / tile);
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      const x = bx + i * tile;
+      const x = bx + i * tileW;
       const y = H - (j + 1) * tile;
       const even = (i + j) % 2 === 0;
       g.fillStyle = shade(even ? p.tileA : p.tileB, (r() - 0.5) * 0.08);
-      g.fillRect(x, y, tile, tile);
+      g.fillRect(x, y, tileW, tile);
       // a little print wear in a corner now and then
       if (r() < 0.18) {
         g.fillStyle = 'rgba(255,255,255,0.10)';
         g.beginPath();
-        g.arc(x + (r() < 0.5 ? 4 : tile - 4), y + (r() < 0.5 ? 4 : tile - 4), 6 + r() * 8, 0, Math.PI * 2);
+        g.arc(x + (r() < 0.5 ? 4 : tileW - 4), y + (r() < 0.5 ? 4 : tile - 4), 6 + r() * 8, 0, Math.PI * 2);
         g.fill();
       }
     }
@@ -349,24 +401,23 @@ export function boardTexture(w: number, l: number, fieldHalf: number, homeZFromN
     }
     g.stroke();
   };
-  for (let i = 0; i <= cols; i++) wobbly(bx + i * tile, 0, bx + i * tile, H);
+  for (let i = 0; i <= cols; i++) wobbly(bx + i * tileW, 0, bx + i * tileW, H);
   for (let j = 0; j <= rows; j++) wobbly(bx, H - j * tile, W - bx, H - j * tile);
-  // the rails carry a numbered track, like the score track of a board game
-  g.font = `bold ${Math.round(tile * 0.32)}px sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
+  // the rails: a row of little inked diamonds, the same on both sides
   for (let j = 0; j < rows; j++) {
     const y = H - (j + 0.5) * tile;
     for (const x of [bx / 2, W - bx / 2]) {
-      g.fillStyle = shade(p.border, 0.12);
+      g.fillStyle = p.accent;
       g.beginPath();
-      g.arc(x, y, tile * 0.3, 0, Math.PI * 2);
+      g.moveTo(x, y - 7);
+      g.lineTo(x + 7, y);
+      g.lineTo(x, y + 7);
+      g.lineTo(x - 7, y);
+      g.closePath();
       g.fill();
       g.strokeStyle = 'rgba(0,0,0,0.35)';
-      g.lineWidth = 2;
+      g.lineWidth = 1.5;
       g.stroke();
-      g.fillStyle = p.accent;
-      g.fillText(String(j + 1), x, y + 1);
     }
   }
   // ink outline around the field
