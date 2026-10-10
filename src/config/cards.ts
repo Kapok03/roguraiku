@@ -66,21 +66,21 @@ export function fillText(tpl: string, vars: Record<string, string | number>): st
  *         desc: "['#ffd166']攻撃力 +{atk}%[/]"               → 中の数字も同じ色になる
  * 
  *          down: ['#ff7a6b', '#c0392b'],
+ *          凍結: ['#8ecae6', '#1d6fa3'],
+ *          ボス: ['#ff8fa3', '#b3263e'],
  * 
  */
 export type TextColor = string | [string, string];
 export const TEXT_COLORS: { numbers: Record<'up' | 'down' | 'mul' | 'val', TextColor>; words: Record<string, TextColor>; wordsBold: boolean } = {
   numbers: {
     up: ['#6fdc8c', '#12804a'],
-    down: ['#6fdc8c', '#12804a'],
+    down: ['#6f92dc', '#122680'],
     mul: ['#d9a8ff', '#7b3fb5'],
     val: ['#ffd166', '#a35c00'],
   },
   words: {
     会心: ['#ffb703', '#b86e00'],
-    凍結: ['#8ecae6', '#1d6fa3'],
-    ボス: ['#ff8fa3', '#b3263e'],
-    無敵: ['#8fffc1', '#34b970'],
+    無敵: ['#eeaf3b', '#bb9327'],
   },
   wordsBold: true,
 };
