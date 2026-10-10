@@ -1150,3 +1150,15 @@ body { font-family: var(--font); }
 /* switch knob: fits inside the 2px ink border (inner box 48×26) */
 .toggle::after { top: 1px; left: 1px; width: 24px; height: 24px; }
 .toggle.on::after { transform: translateX(22px); }
+
+/* numbers inside skill / upgrade descriptions (hiNum) */
+.n-up, .n-down, .n-mul, .n-val { font-weight: 800; white-space: nowrap; }
+.n-up { color: #6fdc8c; }
+.n-down { color: #ff7a6b; }
+.n-mul { color: #d9a8ff; }
+.n-val { color: #ffd166; }
+/* the level-up cards are printed on light paper → darker inks */
+.lcard .n-up { color: #12804a; }
+.lcard .n-down { color: #c0392b; }
+.lcard .n-mul { color: #7b3fb5; }
+.lcard .n-val { color: #a35c00; }
