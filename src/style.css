@@ -1190,3 +1190,44 @@ body { font-family: var(--font); }
 .hero-detail .n-mul { color: var(--n-mul-card, #7b3fb5); }
 .hero-detail .n-val { color: var(--n-val-card, #a35c00); }
 .hero-detail .hw, .hero-detail .n-mark { color: var(--c2, var(--c)); }
+
+/* mode buttons: three fit on a phone */
+.mode-btn { position: relative; padding: 8px 4px; font-size: 12.5px; gap: 4px; }
+.mode-btn .dot { position: absolute; top: 4px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--verm); box-shadow: 0 0 0 2px var(--ink); }
+
+/* 刻印 panel (play tab) */
+.heat-panel { margin: 0 0 10px; border: 2px solid var(--ink); border-radius: 6px; background: #2a1b12; box-shadow: var(--cut); }
+.heat-panel.lit { background: #3a1d12; border-color: #7a2a14; }
+.heat-head { width: 100%; display: flex; align-items: center; gap: 7px; padding: 9px 11px; background: none; border: 0; color: var(--paper); font-family: inherit; font-weight: 900; font-size: 13px; cursor: pointer; }
+.heat-head b { font-size: 18px; color: var(--mustard); font-family: var(--display); }
+.heat-head b small { font-size: 11px; color: #a08a6c; margin-left: 2px; }
+.heat-head em { flex: 1; text-align: right; font-style: normal; font-size: 11px; color: #d8b98a; }
+.heat-panel.lit .heat-head svg:first-child { color: #ff7a3d; }
+.heat-body { padding: 0 10px 10px; }
+.heat-body > p { font-size: 11px; color: #c9b08c; line-height: 1.5; margin-bottom: 8px; }
+.heat-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px dashed rgba(243, 230, 201, 0.15); }
+.heat-row .up-ico { width: 32px; height: 32px; border-radius: 6px; background: #4a3626; flex: none; }
+.heat-row.on .up-ico { background: #8a2b17; color: #ffe0c2; }
+.heat-info { flex: 1; min-width: 0; }
+.heat-info b { display: block; font-size: 12.5px; color: var(--paper); }
+.heat-info b em { font-style: normal; font-size: 10px; color: #a08a6c; margin-left: 6px; }
+.heat-info span { display: block; font-size: 11px; color: #d2bb9c; line-height: 1.35; }
+.heat-pips { display: flex; gap: 3px; margin-top: 3px; }
+.heat-pips i { width: 12px; height: 5px; border-radius: 2px; background: #4a3626; }
+.heat-pips i.on { background: #ff7a3d; }
+.heat-btn { width: 34px; height: 32px; padding: 0; font-size: 17px; font-weight: 900; flex: none; }
+.heat-clear { width: 100%; margin-top: 8px; padding: 7px; font-size: 12px; }
+
+/* 日替わりの試練 */
+.daily-box { margin-top: 10px; padding: 10px 12px; background: #f6ead0; background-image: var(--grain); color: #5c4630; border: 2px solid var(--ink); border-radius: 6px; box-shadow: var(--cut); }
+.daily-date { font-family: var(--display); font-size: 15px; color: var(--ink); margin-bottom: 6px; }
+.daily-line { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; margin: 3px 0; }
+.daily-line small { width: 52px; color: #8a7458; font-size: 11px; }
+.daily-line b { color: var(--ink); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.daily-line em { font-style: normal; font-size: 10.5px; color: #8a7458; font-weight: 700; }
+.daily-mods { list-style: none; margin: 6px 0; padding: 0; }
+.daily-mods li { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 0; }
+.daily-mods li b { color: #8a2b17; }
+.daily-reward { font-size: 12px; font-weight: 800; color: #5c4630; border-top: 1px dashed rgba(92, 70, 48, 0.35); padding-top: 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.daily-reward b { color: #a35c00; font-size: 14px; }
+.daily-box .n-up, .daily-box .n-val { color: #8a2b17; }

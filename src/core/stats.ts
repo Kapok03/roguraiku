@@ -14,7 +14,9 @@ export type SkillId =
   | 'typhoon'
   | 'chain'
   | 'soldier'
-  | 'meteor';
+  | 'meteor'
+  | 'midas'
+  | 'sanctuary';
 
 export type EvoId =
   | 'evo_thunder' | 'evo_meteor' | 'evo_zero' | 'evo_mitosis' | 'evo_jackpot' | 'evo_blackhole'

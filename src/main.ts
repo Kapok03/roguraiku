@@ -6,7 +6,8 @@ import { CARD_MAP } from './core/cards';
 import { ENEMIES, FINAL_WAVE, type EnemyKind } from './core/enemies';
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
-import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
+import { HEAT_MODS, type HeatId } from './core/heat';
+import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
@@ -101,6 +102,7 @@ class App {
 
   /** stage shown behind the hub = the one the next run will use */
   private hubTheme() {
+    if (dailyActive(this.save)) return lookIndex(todaysPlan(this.save).threat);
     return lookIndex(endlessActive(this.save) ? ENDLESS_THREAT : Math.min(this.save.selectedThreat, maxSelectableThreat(this.save)));
   }
 
@@ -160,7 +162,7 @@ class App {
 
   private onClick(e: Event) {
     const el = (e.target as HTMLElement).closest(
-      '[data-act],[data-startsel],[data-tab],[data-buy],[data-badge],[data-efilter],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
+      '[data-act],[data-heat],[data-startsel],[data-tab],[data-buy],[data-badge],[data-efilter],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
     ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
@@ -174,6 +176,18 @@ class App {
       this.showChoice('none');
       const g2 = this.screens.querySelector('.hero-grid');
       if (g2) g2.scrollTop = top;
+      return;
+    }
+    if (d.heat) {
+      const [id, step] = d.heat.split(':') as [HeatId, string];
+      const m = HEAT_MODS[id];
+      if (m) {
+        const r = (this.save.heat ??= {});
+        r[id] = Math.max(0, Math.min(m.maxRank, (r[id] ?? 0) + Number(step)));
+        audio.play(Number(step) > 0 ? 'buy' : 'click');
+        this.persist();
+        this.refreshHub();
+      }
       return;
     }
     if (d.efilter) {
@@ -372,12 +386,12 @@ class App {
       }
       case 'start':
         // a locked dice on show: no run (the button is disabled too)
-        if (uiFilter.dice && !isDiceUnlocked(this.save, uiFilter.dice)) {
+        if (!dailyActive(this.save) && uiFilter.dice && !isDiceUnlocked(this.save, uiFilter.dice)) {
           audio.play('error');
           break;
         }
         // the dice on show may have been researched since it was picked
-        if (uiFilter.dice) this.save.selectedDice = uiFilter.dice;
+        if (uiFilter.dice && isDiceUnlocked(this.save, uiFilter.dice)) this.save.selectedDice = uiFilter.dice;
         audio.play('click');
         this.startRun();
         break;
@@ -516,7 +530,21 @@ class App {
       }
       case 'mode-normal':
       case 'mode-endless':
+      case 'mode-daily':
         this.save.endless = d.act === 'mode-endless';
+        this.save.daily = d.act === 'mode-daily';
+        audio.play('click');
+        this.persist();
+        this.refreshHub();
+        break;
+      // 刻印
+      case 'heat-toggle':
+        uiFilter.heatOpen = !uiFilter.heatOpen;
+        audio.play('click');
+        this.refreshHub();
+        break;
+      case 'heat-clear':
+        this.save.heat = {};
         audio.play('click');
         this.persist();
         this.refreshHub();
@@ -915,17 +943,14 @@ class App {
     audio.startBgm();
     let cfg = makeRunConfig(this.save);
     if (resume) {
-      // same dice / stage / mode as the interrupted run, picked up at the start of its wave
-      const prevDice = this.save.selectedDice;
-      this.save.selectedDice = resume.dice;
-      cfg = makeRunConfig(this.save);
-      this.save.selectedDice = prevDice;
+      // same dice / stage / mode / 刻印 as the interrupted run, picked up at the start of its wave
+      cfg = makeRunConfig(this.save, undefined, { dice: resume.dice, heat: resume.heat ?? {}, daily: resume.daily, threat: resume.threat, endless: resume.endless });
       cfg.threat = resume.threat;
       cfg.endless = resume.endless;
       cfg.resume = resume.cp;
     }
     this.game = new Game(cfg);
-    this.runDice = resume?.dice ?? this.save.selectedDice;
+    this.runDice = cfg.dice ?? resume?.dice ?? this.save.selectedDice;
     const dice = DICE_MAP[this.runDice] ?? DICE_TYPES[0];
     this.world.setDiceLook({ color: dice.color, pip: dice.pip, values: this.game.stats.faces });
     this.world.setTheme(lookIndex(this.game.threat));
@@ -1322,6 +1347,9 @@ class App {
       case 'chainboom':
         audio.play('explosion', 0.5);
         break;
+      case 'bell':
+        audio.play('levelup', 0.6);
+        break;
       case 'shock':
         audio.play('explosion', 0.6);
         break;
@@ -1348,7 +1376,7 @@ class App {
           this.hud.bannerShow(`WAVE ${e.wave}`, e.wave === 1 ? `${themeOf(g.threat).name} — 魔物の群れが来るぞ！` : waveHint(e.wave, g.threat));
         }
         this.save.pending = { gold: g.gold, wave: g.wave - 1, kills: g.kills };
-        this.save.run = { threat: g.threat, endless: !!g.cfg.endless, dice: this.runDice, runTime: this.runTime, cp: g.checkpoint() };
+        this.save.run = { threat: g.threat, endless: !!g.cfg.endless, dice: this.runDice, heat: g.cfg.heat, daily: g.cfg.daily, runTime: this.runTime, cp: g.checkpoint() };
         this.persist();
         this.noteAchievements(g.runProgress());
         break;

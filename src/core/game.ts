@@ -11,6 +11,7 @@ import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
 import type { RunStats, SkillId } from './stats';
 import type { RunProgress } from './achievements';
+import { NO_MODS, type HeatRanks, type RunMods } from './heat';
 
 // ── World geometry ─────────────────────────────────────────────
 export const FIELD_HALF_W = 7.5;
@@ -23,7 +24,7 @@ const PIT_EDGE = 0.3;
 export const MAX_THROW_Z = -0.8;
 /** damage sources that count as skill effects (魔力増幅) */
 const SKILL_SOURCES = new Set<DamageSource>([
-  'lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop', 'typhoon', 'chain', 'soldier', 'meteor', 'trinity',
+  'lightning', 'explosion', 'fire', 'poison', 'thorns', 'shock', 'gravity', 'turret', 'mini', 'hop', 'typhoon', 'chain', 'soldier', 'meteor', 'trinity', 'bell',
 ]);
 /** damage dealt by the thrown dice themselves (会心 can trigger, 誘爆 starts from these) */
 const DIE_SOURCES = new Set<DamageSource>(['impact', 'roll', 'hop', 'mini']);
@@ -79,6 +80,10 @@ export interface Enemy {
   /** 呪い: seconds left and the damage multiplier while cursed */
   curseT: number;
   curseMul: number;
+  /** 黄金の手: seconds left as gold, damage taken +, coins + on death */
+  goldT: number;
+  goldVuln: number;
+  goldBonus: number;
   /** what dealt the last hit (誘爆 checks it) */
   lastSrc?: DamageSource;
 }
@@ -181,7 +186,7 @@ export interface Projectile {
 
 export type DamageSource =
   | 'impact' | 'roll' | 'hop' | 'mini' | 'lightning' | 'explosion' | 'fire' | 'poison'
-  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor' | 'pit' | 'trinity';
+  | 'thorns' | 'shock' | 'gravity' | 'turret' | 'typhoon' | 'chain' | 'soldier' | 'meteor' | 'pit' | 'trinity' | 'bell';
 
 export type GameEvent =
   | { t: 'throw'; n: number; tx: number; tz: number; turret?: number }
@@ -213,6 +218,7 @@ export type GameEvent =
   | { t: 'crit'; x: number; y: number; z: number }
   | { t: 'chainboom'; x: number; z: number; r: number }
   | { t: 'trinity'; x: number; z: number; r: number }
+  | { t: 'bell'; r: number }
   | { t: 'soldiermagic'; x: number; z: number; tx: number; tz: number; skill: string }
   | { t: 'pitfall'; x: number; z: number; die: boolean }
   | { t: 'soldierhit'; id: number; x: number; z: number; tx: number; tz: number }
@@ -240,6 +246,14 @@ export interface RunConfig {
   endless?: boolean;
   /** continue an interrupted run from the start of a saved wave */
   resume?: RunCheckpoint;
+  /** 刻印 / 日替わりの試練: enemy-side modifiers (player-side ones are already in `base`) */
+  mods?: RunMods;
+  /** 刻印 ranks of the run (kept for continuing it) */
+  heat?: HeatRanks;
+  /** date of the 日替わりの試練 this run is */
+  daily?: string;
+  /** dice of the run */
+  dice?: string;
 }
 
 /** everything needed to pick a run back up at the start of a wave (saved every wave) */
@@ -294,6 +308,8 @@ export class Game {
   stock: number;
   reloadProg = 0;
   turretT = 0;
+  /** 聖域の鐘: seconds since the last ring */
+  bellT = 0;
   turretSide = 1;
 
   level = 1;
@@ -345,8 +361,12 @@ export class Game {
     return this.phase === 'victory' ? this.wave : Math.max(0, this.wave - 1);
   }
 
+  /** 刻印 / 日替わりの試練 modifiers of this run */
+  readonly mods: RunMods;
+
   constructor(cfg: RunConfig) {
     this.cfg = cfg;
+    this.mods = cfg.mods ?? NO_MODS;
     this.rng = new Rng(cfg.seed ?? (Date.now() ^ (Math.random() * 1e9)));
     for (const [id, lv] of Object.entries(cfg.startCards ?? {})) this.owned[id] = lv;
     this.stats = computeStats(cfg.base, this.owned);
@@ -489,7 +509,7 @@ export class Game {
     }
     if (boss) q.push({ t: 1.5, kind: boss, x: 0 });
     // elites: tough, glowing, drop a treasure chest
-    else if (w >= ELITE.fromWave && this.rng.chance((ELITE.chance + w * ELITE.chancePerWave) * this.stats.eliteChanceMul)) {
+    else if (w >= ELITE.fromWave && this.rng.chance((ELITE.chance + w * ELITE.chancePerWave) * this.stats.eliteChanceMul * this.mods.eliteMul)) {
       const kinds = pool.filter((d) => d.kind !== 'archer').map((d) => d.kind);
       q.push({ t: this.rng.range(dur * 0.3, dur * 0.8), kind: this.rng.pick(kinds), x: this.rng.range(-5, 5), elite: true });
     }
@@ -518,7 +538,8 @@ export class Game {
   private spawnEnemy(kind: EnemyKind, x: number, z = SPAWN_Z - this.rng.range(0, 3), minion = false): Enemy {
     const def = ENEMIES[kind];
     const w = this.wave;
-    const hp = def.hp * waveHpMul(this.threat, w) * threatHp(this.threat) * stageHpMul(this.theme);
+    const m = this.mods;
+    const hp = def.hp * waveHpMul(this.threat, w) * threatHp(this.threat) * stageHpMul(this.theme) * m.enemyHp * (def.boss ? m.bossHp : 1);
     const e: Enemy = {
       id: this.nextId++,
       kind,
@@ -528,9 +549,9 @@ export class Game {
       z,
       hp,
       maxHp: hp,
-      speed: def.speed * speedScale(w) * (1 + 0.03 * Math.min(15, this.threat)) * this.rng.range(0.92, 1.08),
+      speed: def.speed * speedScale(w) * (1 + 0.03 * Math.min(15, this.threat)) * m.enemySpeed * this.rng.range(0.92, 1.08),
       radius: def.radius,
-      dps: def.dps * dmgScale(w) * (1 + 0.1 * this.threat) * threatWaveDmg(this.threat, w),
+      dps: def.dps * dmgScale(w) * (1 + 0.1 * this.threat) * threatWaveDmg(this.threat, w) * m.enemyDmg,
       slow: 0,
       slowT: 0,
       freezeT: 0,
@@ -558,6 +579,9 @@ export class Game {
       maxBarrier: 0,
       curseT: 0,
       curseMul: 1,
+      goldT: 0,
+      goldVuln: 0,
+      goldBonus: 0,
     };
     this.setBarrier(e);
     if (def.boss) this.bossAlive = true;
@@ -759,6 +783,7 @@ export class Game {
     if (e.flying) amount *= s.antiAirMul;
     if (s.adversityMul > 1 && this.wallHp <= s.wallMaxHp * (STATS.adversity.lifeBelowPct / 100)) amount *= s.adversityMul;
     if (e.curseT > 0) amount *= e.curseMul;
+    if (e.goldT > 0) amount *= 1 + e.goldVuln;
     if (s.critChance > 0 && DIE_SOURCES.has(src) && this.rng.chance(s.critChance)) {
       amount *= s.critMul;
       if (show) this.emit({ t: 'crit', x: e.x, y: e.y, z: e.z });
@@ -806,6 +831,12 @@ export class Game {
       e.curseMul = 1 + SK.curseVuln(cl) * (big ? EVOS.doom.bigMul : 1);
       e.curseT = SK.curseTime(cl) + (s.evos.evo_doom ? EVOS.doom.extraTime : 0);
     }
+    const ml = s.skills.midas ?? 0;
+    if (ml) {
+      e.goldT = SK.midasTime(ml);
+      e.goldVuln = SK.midasVuln(ml);
+      e.goldBonus = SK.midasGold(ml);
+    }
     const fl = s.skills.frost ?? 0;
     if (fl) {
       e.slow = Math.max(e.slow, SK.frostSlow(fl));
@@ -836,7 +867,7 @@ export class Game {
     this.kills++;
     const s = this.stats;
     const w = this.wave;
-    const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat) * (e.elite ? ELITE.rewardMul : 1);
+    const gold = e.minion ? 0 : e.def.gold * goldScale(w) * s.goldMul * threatGold(this.threat) * (e.elite ? ELITE.rewardMul : 1) * (e.goldT > 0 ? 1 + e.goldBonus : 1);
     const xp = e.fragment ? 0 : e.def.xp * (1 + 0.03 * (w - 1)) * s.xpMul * (e.elite ? ELITE.rewardMul : 1);
     if (e.elite && !this.blockLevelUps) this.pendingChests++;
     this.gold += gold;
@@ -901,6 +932,7 @@ export class Game {
   }
 
   healWall(v: number) {
+    if (this.mods.noHeal) return; // 刻印「枯れた泉」
     this.wallHp = Math.min(this.stats.wallMaxHp, this.wallHp + v);
   }
 
@@ -1295,6 +1327,7 @@ export class Game {
       }
       if (e.freezeT > 0) e.freezeT -= dt;
       if (e.curseT > 0) e.curseT -= dt;
+      if (e.goldT > 0) e.goldT -= dt;
       e.calmT += dt;
       if (e.def.regen && e.calmT > 2 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.def.regen * dt);
       if (e.poison > 0) {
@@ -1619,6 +1652,20 @@ export class Game {
     }
   }
 
+  /** 聖域の鐘 rings: life back, and the enemies near home are thrown back and hurt */
+  private ringBell(lv: number) {
+    const s = this.stats;
+    const range = SK.bellRange(lv);
+    this.healWall(s.wallMaxHp * (SK.bellHeal(lv) / 100));
+    this.emit({ t: 'bell', r: range });
+    for (const e of this.enemies) {
+      if (!e.alive || WALL_Z - e.z > range + e.radius) continue;
+      if (!e.flying) e.z = Math.max(SPAWN_Z + 2, e.z - SKILLS.sanctuary.push * (e.def.boss ? 0.5 : 1));
+      if (e.state === 'wall') e.state = 'walk';
+      this.damage(e, s.atk * SK.bellMul(lv), 'bell');
+    }
+  }
+
   /** 流星群: every few throws, meteors are called down onto enemies */
   private meteorShower() {
     const lv = this.stats.skills.meteor ?? 0;
@@ -1753,6 +1800,16 @@ export class Game {
           this.turretSide = -this.turretSide;
           this.fireLaser(this.turretSide * 6.2, 0.6, t[0], t[1], tl);
         }
+      }
+    }
+
+    // 聖域の鐘: heal + push back and hurt everything close to home
+    const bl = s.skills.sanctuary ?? 0;
+    if (bl) {
+      this.bellT += dt;
+      if (this.bellT >= SK.bellEvery(bl)) {
+        this.bellT = 0;
+        this.ringBell(bl);
       }
     }
 
@@ -1947,7 +2004,7 @@ export class Game {
       if (!c) break;
       picks.push(c.id);
     }
-    for (const f of ['u_heal', 'u_gold']) {
+    for (const f of this.mods.noHeal ? ['u_gold'] : ['u_heal', 'u_gold']) {
       if (picks.length < n) picks.push(f);
     }
     return picks;

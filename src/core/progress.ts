@@ -1,24 +1,74 @@
+import { UPGRADES } from '../config/balance';
 import { creditRun } from './achievements';
 import { CARDS } from './cards';
 import { FINAL_WAVE, MAX_THREAT } from './enemies';
 import type { Game, RunConfig } from './game';
 import {
-  CLEAR_REWARD, DICE_MAP, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
+  CLEAR_REWARD, DICE_MAP, DICE_TYPES, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
 } from './meta';
+import { DAILY, HEAT, applyHeatStats, dailyPlan, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
 
-export function makeRunConfig(save: SaveData, seed?: number): RunConfig {
+export interface RunOptions {
+  dice?: string;
+  heat?: HeatRanks;
+  /** date of a 日替わりの試練 (YYYY-MM-DD) */
+  daily?: string;
+  threat?: number;
+  endless?: boolean;
+}
+
+/**
+ * Everything a run starts with. Normal / endless runs use the hub's dice + 刻印;
+ * a 日替わりの試練 uses that day's plan (threat, dice, 刻印 and seed).
+ */
+export function makeRunConfig(save: SaveData, seed?: number, opt: RunOptions = {}): RunConfig {
   const unlocked = new Set<string>();
   for (const c of CARDS) if (isCardUnlocked(save, c.id)) unlocked.add(c.id);
-  const dice = DICE_MAP[save.selectedDice] ?? DICE_MAP.d_basic;
+  let plan: DailyPlan | null = null;
+  if (opt.daily) plan = dailyPlan(opt.daily, save.maxThreatCleared, DICE_TYPES.map((d) => d.id));
+  else if (opt.dice === undefined && dailyActive(save)) plan = todaysPlan(save);
+  const endless = plan ? false : opt.endless ?? endlessActive(save);
+  const diceId = plan?.dice ?? opt.dice ?? save.selectedDice;
+  const dice = DICE_MAP[diceId] ?? DICE_MAP.d_basic;
+  const heat: HeatRanks = plan ? plan.heat : opt.heat ?? (heatUnlocked(save) ? { ...(save.heat ?? {}) } : {});
+  const base = metaStats(save, dice.id);
+  applyHeatStats(base, heat);
   return {
-    base: metaStats(save),
+    base,
     unlocked,
     startCards: dice.startCards ? { ...dice.startCards } : undefined,
     startLevelUps: save.upgrades.m_start ?? 0,
-    threat: endlessActive(save) ? ENDLESS_THREAT : Math.max(0, Math.min(save.selectedThreat, maxSelectableThreat(save))),
-    endless: endlessActive(save),
-    seed,
+    threat: plan ? plan.threat : opt.threat ?? (endless ? ENDLESS_THREAT : Math.max(0, Math.min(save.selectedThreat, maxSelectableThreat(save)))),
+    endless,
+    seed: plan ? plan.seed : seed,
+    mods: runMods(heat),
+    heat,
+    daily: plan?.date,
+    dice: dice.id,
   };
+}
+
+/** 刻印 can be set after clearing HEAT.unlockClear */
+export function heatUnlocked(save: SaveData): boolean {
+  return !!save.debug || save.maxThreatCleared >= HEAT.unlockClear;
+}
+
+export function dailyUnlocked(save: SaveData): boolean {
+  return !!save.debug || save.maxThreatCleared >= DAILY.unlockClear;
+}
+export function dailyActive(save: SaveData): boolean {
+  return !!save.daily && dailyUnlocked(save);
+}
+export function todaysPlan(save: SaveData, date = todayKey()): DailyPlan {
+  return dailyPlan(date, save.maxThreatCleared, DICE_TYPES.map((d) => d.id));
+}
+/** already cleared today's challenge? */
+export function dailyDone(save: SaveData, date = todayKey()): boolean {
+  return save.dailyLog?.last === date;
+}
+/** reward for clearing a 日替わりの試練 for the first time that day (streak counts the day being cleared) */
+export function dailyReward(threat: number, streak: number): number {
+  return Math.round(clearReward(threat) * DAILY.rewardMul * (1 + (DAILY.streakBonus / 100) * Math.min(DAILY.streakMax, Math.max(0, streak - 1))));
 }
 
 /** endless mode is played on the demon-realm board at 危険度5 strength (and keeps scaling every wave) */
@@ -42,6 +92,14 @@ export interface RunReward {
   cleared: boolean;
   threat: number;
   newThreat: boolean;
+  /** 刻印 points of the run and the extra coins they gave */
+  heat: number;
+  heatGold: number;
+  newBestHeat: boolean;
+  /** 日替わりの試練: date, first clear of the day bonus and the streak after this run */
+  daily?: string;
+  dailyGold: number;
+  dailyStreak: number;
 }
 
 export function clearReward(threat: number): number {
@@ -76,6 +134,31 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
       newThreat = true;
     } else clearGold = Math.round(clearReward(threat) * CLEAR_REWARD.clearRepeat);
   }
+  // 刻印: more coins for every point; record the best cleared heat per threat
+  const heat = g.mods.heat;
+  const heatGold = heat > 0 ? Math.round((runGold + clearGold) * (heatCoinMul(heat) - 1) * (1 + ((save.upgrades.m_heatgold ?? 0) * (UPGRADES.m_heatgold?.perLv ?? 0)) / 100)) : 0;
+  let newBestHeat = false;
+  if (cleared && heat > 0 && !g.cfg.daily) {
+    save.bestHeat ??= {};
+    if (heat > (save.bestHeat[threat] ?? 0)) {
+      save.bestHeat[threat] = heat;
+      newBestHeat = true;
+    }
+  }
+  if (cleared && heat > (save.maxHeat ?? 0)) save.maxHeat = heat;
+  // 日替わりの試練: a bonus for the first clear of the day, with a streak for consecutive days
+  let dailyGold = 0;
+  let dailyStreak = save.dailyLog?.streak ?? 0;
+  const daily = g.cfg.daily;
+  if (daily && cleared && save.dailyLog?.last !== daily) {
+    const log = (save.dailyLog ??= { streak: 0, bestStreak: 0, clears: 0 });
+    log.streak = log.last && dayDiff(log.last, daily) === 1 ? log.streak + 1 : 1;
+    log.bestStreak = Math.max(log.bestStreak, log.streak);
+    log.clears++;
+    log.last = daily;
+    dailyStreak = log.streak;
+    dailyGold = dailyReward(threat, log.streak);
+  }
   const prevBest = endless ? (save.bestEndless ?? 0) : save.bestWaveByThreat[threat] ?? 0;
   const newBest = reached > prevBest;
   if (newBest) {
@@ -83,14 +166,14 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
     else save.bestWaveByThreat[threat] = reached;
   }
   save.bestWave = Math.max(save.bestWave, reached);
-  const total = runGold + milestoneGold + clearGold;
+  const total = runGold + milestoneGold + clearGold + heatGold + dailyGold;
   save.coins += total;
   save.totalCoins += total;
   save.runs++;
   save.totalKills += g.kills;
   save.playTime += playSeconds;
   creditRun(save, g.runProgress());
-  return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat };
+  return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat, heat, heatGold, newBestHeat, daily, dailyGold, dailyStreak };
 }
 
 /** highest threat the player may pick (debug mode lets you jump ahead) */
@@ -131,6 +214,7 @@ export function metaLocked(save: SaveData, id: string): boolean {
   const m = META_MAP[id];
   if (!m || save.debug) return false;
   if (!waveReqMet(save, m.reqWave)) return true;
+  if (m.reqHeat !== undefined && (save.maxHeat ?? 0) < m.reqHeat) return true;
   return m.reqClear !== undefined && save.maxThreatCleared < m.reqClear;
 }
 
@@ -202,15 +286,18 @@ export function undoResearch(save: SaveData, id: string): boolean {
 }
 
 /** a research still behind its wave / threat-clear requirement (debug mode ignores both) */
-export function researchLocked(save: SaveData, it: { reqWave?: number; reqClear?: number }): boolean {
+export function researchLocked(save: SaveData, it: { reqWave?: number; reqClear?: number; reqHeat?: number }): boolean {
   if (save.debug) return false;
   if (!waveReqMet(save, it.reqWave)) return true;
+  if (it.reqHeat !== undefined && (save.maxHeat ?? 0) < it.reqHeat) return true;
   return it.reqClear !== undefined && save.maxThreatCleared < it.reqClear;
 }
 
 /** what is still needed to unlock (wave first, then threat) */
-export function reqText(save: SaveData, it: { reqWave?: number; reqClear?: number }, verb: string): string {
-  return !waveReqMet(save, it.reqWave) ? `ウェーブ${it.reqWave}クリアで${verb}` : `危険度${it.reqClear}クリアで${verb}`;
+export function reqText(save: SaveData, it: { reqWave?: number; reqClear?: number; reqHeat?: number }, verb: string): string {
+  if (!waveReqMet(save, it.reqWave)) return `ウェーブ${it.reqWave}クリアで${verb}`;
+  if (it.reqClear !== undefined && save.maxThreatCleared < it.reqClear) return `危険度${it.reqClear}クリアで${verb}`;
+  return `刻印${it.reqHeat}pt以上でクリアすると${verb}`;
 }
 
 export function canResearch(save: SaveData, id: string): boolean {

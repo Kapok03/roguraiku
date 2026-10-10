@@ -22,6 +22,7 @@
  * ■ 研究（カード・ダイスの解放）
  *   cost: 必要コイン / reqWave: 研究できるようになるウェーブ（クリア）
  *   reqClear: その危険度をクリアすると研究できる（無ければ条件なし。reqWave と両方書くと両方必要）
+ *   reqHeat: 刻印をそのポイント以上付けてどこかの危険度をクリアすると研究・購入できる（強化にも書ける）
  *      例) d_chaos: { ..., cost: 12000, reqWave: 20, reqClear: 3 }
  *
  * ■ ダイス（DICE）
@@ -38,6 +39,8 @@ export interface ResearchCfg {
   cost: number;
   reqWave?: number;
   reqClear?: number;
+  /** 刻印をこのポイント以上付けて、どこかの危険度をクリアすると研究できる */
+  reqHeat?: number;
 }
 
 export interface UpgradeCfg {
@@ -56,6 +59,8 @@ export interface UpgradeCfg {
   reqClear?: number;
   /** 秒数（無敵の構え） */
   sec?: number;
+  /** 刻印をこのポイント以上付けてクリアすると購入できる */
+  reqHeat?: number;
   /** この強化だけ COST_SOFT の from / decay を変える時に書く */
   softFrom?: number;
   softDecay?: number;
@@ -87,6 +92,7 @@ export interface DiceCfg {
   cost?: number;
   reqWave?: number;
   reqClear?: number;
+  reqHeat?: number;
 }
 
 export const UPGRADES: Record<string, UpgradeCfg> = {
@@ -182,6 +188,23 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     name: '英雄の選択', effect: 'ゲーム開始時に全スキルから1つ選べる', before: 'ゲーム開始時にスキルを1つ選んで始められる',
     maxLv: 1, baseCost: 1_000_000, growth: 1, perLv: 1, reqClear: 10, // （ON/OFF）
   },
+  // ── やり込み用の強化（後半の危険度・刻印で解放。maxLv が大きいものは COST_SOFT で値上がりが緩やか）──
+  m_atk2: {
+    name: '極・投擲訓練', effect: '攻撃力 さらに +{v}%', before: '投擲訓練の先へ。攻撃力をさらに上げる',
+    maxLv: 300, baseCost: 20_000, growth: 1.03, perLv: 2, reqClear: 7, // 攻撃力 +%（投擲訓練と掛け算）
+  },
+  m_hp2: {
+    name: '極・ライフ上限', effect: '最大ライフ さらに +{v}%', before: 'ライフ上限の先へ。最大ライフをさらに上げる',
+    maxLv: 300, baseCost: 12_000, growth: 1.03, perLv: 2, reqClear: 7, // 最大ライフ +%（ライフ上限と掛け算）
+  },
+  m_boss: {
+    name: '竜殺しの技', effect: 'ボスへのダメージ +{v}%',
+    maxLv: 100, baseCost: 2500, growth: 1.06, perLv: 2, reqClear: 5, softFrom: 40, // ボスへのダメージ +%
+  },
+  m_heatgold: {
+    name: '刻印の報酬', effect: '刻印ボーナスのコイン +{v}%', before: '刻印をつけた時のボーナスコインを増やす',
+    maxLv: 20, baseCost: 15_000, growth: 1.25, perLv: 5, reqHeat: 3, // 刻印ボーナス +%
+  },
   m_chest: {
     name: '宝箱の目利き', effect: '宝箱でスキル・進化素材が出やすい（+{v}%）', before: '宝箱でスキルのレベルアップと進化素材が出やすくなる',
     maxLv: 3, baseCost: 20_000, growth: 3, perLv: 50, reqWave: 10, // 宝箱でスキル・進化素材が出やすい +%
@@ -220,6 +243,8 @@ export const RESEARCH: Record<string, ResearchCfg> = {
   chain: { cost: 1800, reqWave: 9 }, // 誘爆ダイス
   soldier: { cost: 2800, reqWave: 12 }, // 兵士ダイス
   meteor: { cost: 3200, reqWave: 13 }, // 流星群
+  midas: { cost: 9000, reqClear: 4 }, // 黄金の手
+  sanctuary: { cost: 16000, reqClear: 6 }, // 聖域の鐘
   evo_thunder: { cost: 4500, reqWave: 10 }, // 雷神の裁き
   evo_meteor: { cost: 4500, reqWave: 10 }, // メテオダイス
   evo_zero: { cost: 6000, reqWave: 12 }, // 絶対零度
@@ -290,6 +315,30 @@ export const DICE: Record<string, DiceCfg> = {
     sizeMul: 0.35, // 大きさの倍率（0.35 = 35%の大きさ）
     atkMul: 3, // 攻撃力の倍率（3 = 3倍）
     cost: 12000, reqWave: 25,
+  },
+  // ── やり込み用のダイス（後半の危険度・刻印で解放）──
+  d_mirror: {
+    name: '鏡のダイス',
+    desc: '1投で投げる数 +1。そのかわり攻撃力 {atk}%・大きさ -{size}%。たくさん投げて群れを削る。',
+    sizeMul: 0.85, atkMul: 0.6,
+    cost: 15000, reqClear: 6,
+  },
+  d_hourglass: {
+    name: '砂時計のダイス',
+    desc: '装填速度 2倍・最大ストック +2・満タンで自動投擲。そのかわり攻撃力 {atk}%。手数で押し切る。',
+    atkMul: 0.5,
+    cost: 20000, reqClear: 8,
+  },
+  d_gambler: {
+    name: '賭博師のダイス',
+    desc: '会心率 +30%・会心のダメージ ×3・幸運 +2。そのかわり攻撃力 {atk}%。',
+    atkMul: 0.75,
+    cost: 25000, reqHeat: 4,
+  },
+  d_star: {
+    name: '星詠みのダイス',
+    desc: '出目が 2〜7。カードの選択肢 +1・幸運 +3。そのかわり最大ライフ -15%。',
+    cost: 60000, reqHeat: 10,
   },
 };
 

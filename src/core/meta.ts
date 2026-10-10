@@ -1,5 +1,6 @@
 import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
+import type { HeatRanks } from './heat';
 import { CARDS, CARD_MAP } from './cards';
 import { STATS, fillText } from '../config/cards';
 import { CLEAR_REWARD, COST_SOFT, DICE, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
@@ -22,6 +23,8 @@ export interface MetaUpgrade {
   reqWave?: number;
   /** needs this threat level cleared (危険度 N クリア) */
   reqClear?: number;
+  /** needs a clear with at least this many 刻印 points */
+  reqHeat?: number;
   group: 'attack' | 'defense' | 'economy' | 'tactics';
 }
 
@@ -64,6 +67,11 @@ const APPLY: Record<string, Pick<MetaUpgrade, 'icon' | 'group' | 'apply'>> = {
   m_start: { icon: 'star', group: 'tactics', apply: () => {} },
   m_pick: { icon: 'trophy', group: 'tactics', apply: (s, lv) => { s.startPick = lv > 0; } },
   m_chest: { icon: 'chest', group: 'tactics', apply: (s, lv) => { s.chestEye = lv; } },
+  m_atk2: { icon: 'fist', group: 'attack', apply: (s, lv) => { s.atk *= 1 + (U.m_atk2.perLv / 100) * lv; } },
+  m_hp2: { icon: 'castle', group: 'defense', apply: (s, lv) => { s.wallMaxHp *= 1 + (U.m_hp2.perLv / 100) * lv; } },
+  m_boss: { icon: 'skullx', group: 'attack', apply: (s, lv) => { s.bossDmg *= 1 + (U.m_boss.perLv / 100) * lv; } },
+  // read by applyRunResult (刻印ボーナス), nothing to do in a run
+  m_heatgold: { icon: 'flame', group: 'economy', apply: () => {} },
 };
 
 export const META_UPGRADES: MetaUpgrade[] = Object.entries(U).map(([id, c]) => ({
@@ -78,6 +86,7 @@ export const META_UPGRADES: MetaUpgrade[] = Object.entries(U).map(([id, c]) => (
     : {}),
   reqWave: c.reqWave,
   reqClear: c.reqClear,
+  reqHeat: c.reqHeat,
   effect: (lv: number) => upgradeEffect(id, lv),
   ...APPLY[id],
 }));
@@ -137,6 +146,22 @@ export const DICE_TYPES: DiceType[] = [
     apply: (s) => { s.size *= DICE.d_tiny?.sizeMul ?? 0.35; s.atk *= DICE.d_tiny?.atkMul ?? 3; },
   },
   {
+    id: 'd_mirror', name: '鏡のダイス', desc: '', color: 0xcfd8dc, pip: '#2b3a4a',
+    apply: (s) => { s.dicePerThrow += 1; s.atk *= DICE.d_mirror?.atkMul ?? 0.6; s.size *= DICE.d_mirror?.sizeMul ?? 0.85; },
+  },
+  {
+    id: 'd_hourglass', name: '砂時計のダイス', desc: '', color: 0xd4a373, pip: '#3d2b1f',
+    apply: (s) => { s.reloadTime *= 0.5; s.maxStock += 2; s.autoThrow = true; s.atk *= DICE.d_hourglass?.atkMul ?? 0.5; },
+  },
+  {
+    id: 'd_gambler', name: '賭博師のダイス', desc: '', color: 0x2d6a4f, pip: '#ffd166',
+    apply: (s) => { s.critChance += 0.3; s.critMul = Math.max(s.critMul, 3); s.luck += 2; s.atk *= DICE.d_gambler?.atkMul ?? 0.75; },
+  },
+  {
+    id: 'd_star', name: '星詠みのダイス', desc: '', color: 0x1d3557, pip: '#ffe066',
+    apply: (s) => { s.faces = [2, 3, 4, 5, 6, 7]; s.choices += 1; s.luck += 3; s.wallMaxHp *= 0.85; },
+  },
+  {
     id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',
     color: 0xe63946, pip: '#fff3b0',
     apply: (s) => { s.size *= 3; s.pierce = 999; s.atk *= 1.5; s.reloadTime /= 0.7; s.singleDie = true; },
@@ -151,7 +176,7 @@ for (const d of DICE_TYPES) {
     bonus: c.bonusLv ?? 0, every: c.pit?.every ?? 0, time: c.pit?.time ?? 0,
     size: Math.round((1 - (c.sizeMul ?? 1)) * 100), atk: Math.round(((c.atkMul ?? 1) - 1) * 100),
   });
-  if (c.cost !== undefined) d.unlock = { cost: c.cost, reqWave: c.reqWave, reqClear: c.reqClear };
+  if (c.cost !== undefined) d.unlock = { cost: c.cost, reqWave: c.reqWave, reqClear: c.reqClear, reqHeat: c.reqHeat };
 }
 
 export const DICE_MAP: Record<string, DiceType> = Object.fromEntries(DICE_TYPES.map((d) => [d.id, d]));
@@ -194,12 +219,25 @@ export interface SaveData {
   achievements?: Record<string, number>;
   /** lifetime totals for 実績 */
   lifetime?: { damage: number; maxHit: number; bosses: number; evos: number; maxLevel: number };
+  /** 刻印 chosen for the next normal / endless run */
+  heat?: HeatRanks;
+  /** best 刻印 points cleared on each threat */
+  bestHeat?: Record<number, number>;
+  /** highest 刻印 points of any clear (unlocks heat-gated research / upgrades) */
+  maxHeat?: number;
+  /** 日替わりの試練 selected in the hub */
+  daily?: boolean;
+  /** 日替わりの試練 record */
+  dailyLog?: { last?: string; streak: number; bestStreak: number; clears: number };
 }
 
 export interface SavedRun {
   threat: number;
   endless: boolean;
   dice: string;
+  /** 刻印 of the run / date of the 日替わりの試練 it belongs to */
+  heat?: HeatRanks;
+  daily?: string;
   /** play time so far (seconds) */
   runTime: number;
   cp: RunCheckpoint;
@@ -245,6 +283,7 @@ export interface ResearchItem {
   cost: number;
   reqWave?: number;
   reqClear?: number;
+  reqHeat?: number;
   desc: string;
   rarity?: string;
 }
@@ -254,26 +293,26 @@ export function researchList(): ResearchItem[] {
   for (const c of CARDS) {
     if (!c.unlock) continue;
     items.push({
-      id: c.id, kind: 'card', name: c.name, icon: c.icon, cost: c.unlock.cost, reqWave: c.unlock.reqWave, reqClear: c.unlock.reqClear,
+      id: c.id, kind: 'card', name: c.name, icon: c.icon, cost: c.unlock.cost, reqWave: c.unlock.reqWave, reqClear: c.unlock.reqClear, reqHeat: c.unlock.reqHeat,
       desc: c.desc(1), rarity: c.rarity,
     });
   }
   for (const d of DICE_TYPES) {
     if (!d.unlock) continue;
-    items.push({ id: d.id, kind: 'dice', name: d.name, icon: 'dice', cost: d.unlock.cost, reqWave: d.unlock.reqWave, reqClear: d.unlock.reqClear, desc: d.desc });
+    items.push({ id: d.id, kind: 'dice', name: d.name, icon: 'dice', cost: d.unlock.cost, reqWave: d.unlock.reqWave, reqClear: d.unlock.reqClear, reqHeat: d.unlock.reqHeat, desc: d.desc });
   }
-  items.sort((a, b) => (a.reqClear ?? 0) - (b.reqClear ?? 0) || (a.reqWave ?? 0) - (b.reqWave ?? 0) || a.cost - b.cost);
+  items.sort((a, b) => (a.reqHeat ?? 0) - (b.reqHeat ?? 0) || (a.reqClear ?? 0) - (b.reqClear ?? 0) || (a.reqWave ?? 0) - (b.reqWave ?? 0) || a.cost - b.cost);
   return items;
 }
 
 /** Stats at run start (before in-run cards). */
-export function metaStats(save: SaveData): RunStats {
+export function metaStats(save: SaveData, diceId = save.selectedDice): RunStats {
   const s = baseStats();
   for (const m of META_UPGRADES) {
     const lv = save.upgrades[m.id] ?? 0;
     if (lv > 0) m.apply(s, lv);
   }
-  const dice = DICE_MAP[save.selectedDice] ?? DICE_TYPES[0];
+  const dice = DICE_MAP[diceId] ?? DICE_TYPES[0];
   dice.apply(s);
   return s;
 }

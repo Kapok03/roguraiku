@@ -1,0 +1,119 @@
+import { DAILY, HEAT, HEAT_MODS, type HeatId } from '../config/endgame';
+import type { RunStats } from './stats';
+
+export { HEAT_MODS, HEAT, DAILY, type HeatId };
+export const HEAT_IDS = Object.keys(HEAT_MODS) as HeatId[];
+
+/** chosen rank of every 刻印 (0 = off) */
+export type HeatRanks = Partial<Record<HeatId, number>>;
+
+/** what the 刻印 do to the enemies of a run (applied in Game.spawnEnemy) */
+export interface RunMods {
+  enemyHp: number;
+  enemyDmg: number;
+  enemySpeed: number;
+  eliteMul: number;
+  bossHp: number;
+  noHeal: boolean;
+  /** total 刻印 points (for the reward) */
+  heat: number;
+}
+
+export const NO_MODS: RunMods = { enemyHp: 1, enemyDmg: 1, enemySpeed: 1, eliteMul: 1, bossHp: 1, noHeal: false, heat: 0 };
+
+const rank = (r: HeatRanks, id: HeatId) => Math.max(0, Math.min(HEAT_MODS[id].maxRank, Math.floor(r[id] ?? 0)));
+
+export function heatPoints(r: HeatRanks): number {
+  return HEAT_IDS.reduce((a, id) => a + rank(r, id) * HEAT_MODS[id].pt, 0);
+}
+export const MAX_HEAT = HEAT_IDS.reduce((a, id) => a + HEAT_MODS[id].maxRank * HEAT_MODS[id].pt, 0);
+
+export function runMods(r: HeatRanks): RunMods {
+  const p = (id: HeatId) => (rank(r, id) * HEAT_MODS[id].per) / 100;
+  return {
+    enemyHp: 1 + p('hp'),
+    enemyDmg: 1 + p('dmg'),
+    enemySpeed: 1 + p('speed'),
+    eliteMul: 1 + p('elite'),
+    bossHp: 1 + p('boss'),
+    noHeal: rank(r, 'heal') > 0,
+    heat: heatPoints(r),
+  };
+}
+
+/** the player-side 刻印 (applied to the stats a run starts with) */
+export function applyHeatStats(s: RunStats, r: HeatRanks) {
+  const p = (id: HeatId) => (rank(r, id) * HEAT_MODS[id].per) / 100;
+  if (rank(r, 'reload')) s.reloadTime /= Math.max(0.1, 1 - p('reload'));
+  if (rank(r, 'life')) s.wallMaxHp *= Math.max(0.1, 1 - p('life'));
+  if (rank(r, 'slot')) s.skillSlots = Math.max(1, s.skillSlots - rank(r, 'slot') * HEAT_MODS.slot.per);
+  if (rank(r, 'heal')) s.regen = 0;
+  if (rank(r, 'choice')) {
+    s.choices = Math.max(2, s.choices - 1);
+    s.rerolls = 0;
+    s.banishes = 0;
+  }
+}
+
+/** the text of a 刻印 at a rank (rank ≥ 1) */
+export function heatDesc(id: HeatId, rk: number): string {
+  const m = HEAT_MODS[id];
+  return m.desc.replace('{v}', String(Math.round(m.per * Math.max(1, rk) * 100) / 100));
+}
+
+/** coin multiplier for a run with this many 刻印 points */
+export function heatCoinMul(points: number): number {
+  return 1 + (HEAT.coinPerPt / 100) * points;
+}
+
+// ───────────────────────── 日替わりの試練 ─────────────────────────
+
+/** today as YYYY-MM-DD in the player's local time */
+export function todayKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export interface DailyPlan {
+  date: string;
+  seed: number;
+  threat: number;
+  dice: string;
+  heat: HeatRanks;
+}
+
+/**
+ * The challenge of a day: same for everyone on that date (threat follows the player's progress).
+ * dice: any dice (owned or not) — the point is to try something new.
+ */
+export function dailyPlan(date: string, maxCleared: number, diceIds: string[]): DailyPlan {
+  const seed = hashStr(`dice-board:${date}`);
+  let s = seed || 1;
+  const rnd = () => ((s = (Math.imul(s, 48271) % 2147483647 + 2147483647) % 2147483647) / 2147483647);
+  const threat = Math.max(0, Math.min(20, maxCleared - (rnd() < 0.5 ? 1 : 0)));
+  const dice = diceIds[Math.floor(rnd() * diceIds.length) % diceIds.length];
+  const pool = HEAT_IDS.slice();
+  const heat: HeatRanks = {};
+  for (let i = 0; i < DAILY.mods && pool.length; i++) {
+    const id = pool.splice(Math.floor(rnd() * pool.length) % pool.length, 1)[0];
+    heat[id] = 1;
+  }
+  return { date, seed, threat, dice, heat };
+}
+
+/** days between two YYYY-MM-DD keys */
+export function dayDiff(a: string, b: string): number {
+  const p = (k: string) => {
+    const [y, m, d] = k.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((p(b) - p(a)) / 86400000);
+}

@@ -135,6 +135,7 @@ export class World {
   private freezeColor = new THREE.Color(0x4cc9f0);
   private poisonColor = new THREE.Color(0x70e000);
   private curseColor = new THREE.Color(0x9d4edd);
+  private goldColor = new THREE.Color(0xffc300);
   private flashColor = new THREE.Color(0xffffff);
   private eliteColor = new THREE.Color(0xffb703);
 
@@ -875,6 +876,9 @@ export class World {
     } else if (e.slow > 0) {
       em = this.freezeColor;
       amt = 0.3;
+    } else if (e.goldT > 0) {
+      em = this.goldColor;
+      amt = 0.45 + Math.sin(t * 7) * 0.12;
     } else if (e.curseT > 0) {
       em = this.curseColor;
       amt = 0.35 + Math.sin(t * 6) * 0.12;
@@ -1180,6 +1184,12 @@ export class World {
         // 落とし穴: a puff of dust as something drops in
         this.particles.spawn(e.x, 0.3, e.z, 0x9c6644, e.die ? 6 : 12, 2.5, 0.2, 0.5, 6, 2);
         if (!e.die) this.popupsEnabled && this.texts.add('落下!', e.x, 2.2, e.z, 'direct', 0.6, 1.4, 0.8);
+        break;
+      case 'bell':
+        // 聖域の鐘: golden rings rolling out from home
+        this.ring(0, WALL_Z - e.r * 0.5, e.r, 0xffe8a3, 0.45, 0.6);
+        this.ring(0, WALL_Z - e.r * 0.5, e.r * 0.7, 0xfff3d6, 0.35, 0.5);
+        this.particles.spawn(0, 1.2, WALL_Z - 1, 0xffe8a3, 14, 5, 0.18, 0.6, 4, 2);
         break;
       case 'trinity':
         // 三元素の極み: fire, ice and lightning rings bursting together

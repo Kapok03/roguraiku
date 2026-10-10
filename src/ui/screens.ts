@@ -5,10 +5,11 @@ import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
-import { affordable, freeGold, endlessActive, endlessUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, type RunReward } from '../core/progress';
+import { affordable, freeGold, dailyActive, dailyDone, dailyReward, dailyUnlocked, endlessActive, endlessUnlocked, heatUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, todaysPlan, type RunReward } from '../core/progress';
+import { HEAT_IDS, HEAT_MODS, MAX_HEAT, dayDiff, heatCoinMul, heatDesc, heatPoints } from '../core/heat';
 import { fmt } from '../render/world';
 import { TEXT_COLORS, fillText, type TextColor } from '../config/cards';
-import { isDiceUnlocked } from '../core/meta';
+import { DICE_MAP, isDiceUnlocked } from '../core/meta';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { icon } from './icons';
 import { skillPips } from './hud';
@@ -23,7 +24,7 @@ const KIND_TAG: Record<string, string> = {
 };
 
 /** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
-export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '', badgeSeen: false };
+export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '', badgeSeen: false, heatOpen: false };
 /** 図鑑の敵の絞り込み（複数選択。同じ行の中はどれか、行どうしは全部を満たすもの） */
 export const enemyFilter = { type: new Set<string>(), stage: new Set<number>(), wave: new Set<string>() };
 
@@ -249,6 +250,59 @@ function achievementsTab(save: SaveData): string {
     ${groups}`;
 }
 
+/** 刻印: tap the header to open, ± on each row */
+function heatPanel(save: SaveData): string {
+  const r = save.heat ?? {};
+  const pts = heatPoints(r);
+  const open = uiFilter.heatOpen;
+  const rows = HEAT_IDS.map((id) => {
+    const m = HEAT_MODS[id];
+    const rk = Math.min(m.maxRank, r[id] ?? 0);
+    const pips = Array.from({ length: m.maxRank }, (_, i) => `<i class="${i < rk ? 'on' : ''}"></i>`).join('');
+    return `<div class="heat-row ${rk ? 'on' : ''}">
+      <div class="up-ico">${icon(m.icon, 18)}</div>
+      <div class="heat-info"><b>${m.name}<em>${m.pt}pt</em></b><span>${hiNum(heatDesc(id, Math.max(1, rk)))}</span><div class="heat-pips">${pips}</div></div>
+      <button class="btn-sub heat-btn" data-heat="${id}:-1" ${rk <= 0 ? 'disabled' : ''}>−</button>
+      <button class="btn-sub heat-btn" data-heat="${id}:1" ${rk >= m.maxRank ? 'disabled' : ''}>＋</button>
+    </div>`;
+  }).join('');
+  return `<div class="heat-panel ${pts ? 'lit' : ''}">
+    <button class="heat-head" data-act="heat-toggle">${icon('flame', 16)}<span>刻印</span><b>${pts}<small>/${MAX_HEAT}pt</small></b><em>${pts ? `コイン +${Math.round((heatCoinMul(pts) - 1) * 100)}%` : '自分で難しくして報酬アップ'}</em>${icon(open ? 'up' : 'plus', 14)}</button>
+    ${open ? `<div class="heat-body"><p>付けた刻印の合計ポイントが多いほど獲得コインが増え、記録が残る。刻印つきでクリアすると新しいダイスや強化が解放される。</p>${rows}${pts ? '<button class="btn-sub heat-clear" data-act="heat-clear">すべて外す</button>' : ''}</div>` : ''}
+  </div>`;
+}
+
+/** 日替わりの試練: the day's fixed rules instead of the dice / threat pickers */
+function dailyPanel(save: SaveData, modeRow: string): string {
+  const plan = todaysPlan(save);
+  const dice = DICE_MAP[plan.dice] ?? DICE_TYPES[0];
+  const col = '#' + dice.color.toString(16).padStart(6, '0');
+  const done = dailyDone(save);
+  const log = save.dailyLog;
+  const streakNext = log?.last && dayDiff(log.last, plan.date) === 1 ? log.streak + 1 : 1;
+  const mods = HEAT_IDS.filter((id) => plan.heat[id]).map((id) => `<li>${icon(HEAT_MODS[id].icon, 14)}<b>${HEAT_MODS[id].name}</b>${hiNum(heatDesc(id, 1))}</li>`).join('');
+  return `
+  <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
+  <div class="card-panel play-panel">
+    <div class="best">
+      <div>連続クリア<b>${log && log.last && dayDiff(log.last, plan.date) <= 1 ? log.streak : 0}日</b></div>
+      <div>最長<b>${log?.bestStreak ?? 0}日</b></div>
+      <div>試練クリア<b>${log?.clears ?? 0}</b></div>
+    </div>
+    ${modeRow}
+    <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? 'もう一度挑む' : '今日の試練に挑む'}</button>
+    <div class="daily-box">
+      <div class="daily-date">${plan.date} の試練</div>
+      <div class="daily-line"><small>ステージ</small><b>${threatLabel(plan.threat)}</b></div>
+      <div class="daily-line"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}${isDiceUnlocked(save, dice.id) ? '' : '<em>（未所持でも使える）</em>'}</b></div>
+      <ul class="daily-mods">${mods}</ul>
+      <div class="daily-reward">${done ? `${icon('check', 14)} 今日はクリア済み（報酬は明日また受け取れる）` : `${icon('coin', 14)} 初クリア報酬 <b>${fmt(dailyReward(plan.threat, streakNext))}</b>${streakNext > 1 ? `（${streakNext}日連続ボーナス込み）` : ''}`}</div>
+    </div>
+    <div class="sel-desc">${hiNum(dice.desc)}</div>
+  </div>
+  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">毎日ちがうステージ・ダイス・刻印の組み合わせで遊べる特別ルール。持っていないダイスでも挑戦できる。日付が変わると新しい試練になり、続けてクリアすると連続ボーナスが増える。</div>`;
+}
+
 function playTab(save: SaveData): string {
   // any dice can be looked at; a locked one is only shown (the run keeps the last owned dice and can't start)
   const dice = DICE_TYPES.find((d) => d.id === (uiFilter.dice || save.selectedDice)) ?? DICE_TYPES[0];
@@ -260,12 +314,15 @@ function playTab(save: SaveData): string {
   const next = WAVE_MILESTONES.find((m) => !save.milestones[`w${m.wave}`]);
   const col = '#' + dice.color.toString(16).padStart(6, '0');
   const endless = endlessActive(save);
-  const modeRow = endlessUnlocked(save)
+  const daily = dailyActive(save);
+  const modeRow = endlessUnlocked(save) || dailyUnlocked(save)
     ? `<div class="mode-row">
-        <button class="mode-btn ${endless ? '' : 'on'}" data-act="mode-normal">${icon('flag', 16)}通常</button>
-        <button class="mode-btn ${endless ? 'on' : ''}" data-act="mode-endless">${icon('star', 16)}エンドレス</button>
+        <button class="mode-btn ${endless || daily ? '' : 'on'}" data-act="mode-normal">${icon('flag', 16)}通常</button>
+        ${endlessUnlocked(save) ? `<button class="mode-btn ${endless && !daily ? 'on' : ''}" data-act="mode-endless">${icon('star', 16)}エンドレス</button>` : ''}
+        ${dailyUnlocked(save) ? `<button class="mode-btn ${daily ? 'on' : ''}" data-act="mode-daily">${icon('timer', 16)}日替わり${dailyDone(save) ? '' : '<i class="dot"></i>'}</button>` : ''}
       </div>`
     : '';
+  if (daily) return dailyPanel(save, modeRow);
   return `
   <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
   <div class="card-panel play-panel">
@@ -275,6 +332,7 @@ function playTab(save: SaveData): string {
       <div>総撃破<b>${fmt(save.totalKills)}</b></div>
     </div>
     ${modeRow}
+    ${heatUnlocked(save) ? heatPanel(save) : ''}
     ${owned
       ? `<button class="btn-play" data-act="start">${icon('dice', 26)}${endless ? 'エンドレス開始' : 'ゲーム開始'}</button>`
       : `<button class="btn-play locked" disabled>${icon('lock', 24)}研究で解放</button>`}
@@ -682,7 +740,7 @@ export function pauseHtml(g: Game): string {
 
 export const SRC_LABEL: Record<string, string> = {
   impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
-  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星', pit: '落とし穴', trinity: '三元素',
+  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星', pit: '落とし穴', trinity: '三元素', bell: '聖域の鐘',
 };
 
 export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: number): string {
@@ -700,7 +758,7 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
   <div class="wrap" style="overflow-y:auto">
     <div class="result-head ${win ? 'win' : 'lose'}">
       <h2>${win ? '全ウェーブ突破！' : 'ゲームオーバー'}</h2>
-      <p>${g.cfg.endless ? 'エンドレス' : threatLabel(rew.threat)} ・ ${win ? `全${FINAL_WAVE}ウェーブ突破` : `ウェーブ ${g.wave} で力尽きた`}${rew.newBest ? '<span class="newbest">自己ベスト</span>' : ''}</p>
+      <p>${g.cfg.daily ? `日替わりの試練（${g.cfg.daily}）・` : ''}${g.cfg.endless ? 'エンドレス' : threatLabel(rew.threat)}${rew.heat ? ` ・ 刻印${rew.heat}` : ''} ・ ${win ? `全${FINAL_WAVE}ウェーブ突破` : `ウェーブ ${g.wave} で力尽きた`}${rew.newBest ? '<span class="newbest">自己ベスト</span>' : ''}</p>
     </div>
     <div class="kv">
       <div><small>到達</small><b>W${win ? FINAL_WAVE : g.wave}</b></div>
@@ -712,8 +770,12 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
         <div><span>戦利品</span><b>${fmt(rew.runGold)}</b></div>
         ${rew.milestoneGold ? `<div><span>初クリアボーナス（W${rew.milestones.join(', W')}）</span><b>${fmt(rew.milestoneGold)}</b></div>` : ''}
         ${rew.clearGold ? `<div><span>${rew.newThreat ? '初クリア報酬' : 'クリア報酬'}</span><b>${fmt(rew.clearGold)}</b></div>` : ''}
+        ${rew.heatGold ? `<div><span>刻印ボーナス（${rew.heat}pt ・ +${Math.round((heatCoinMul(rew.heat) - 1) * 100)}%）</span><b>${fmt(rew.heatGold)}</b></div>` : ''}
+        ${rew.dailyGold ? `<div><span>日替わりの試練（${rew.dailyStreak}日連続）</span><b>${fmt(rew.dailyGold)}</b></div>` : ''}
       </div>
       <div class="reward-total">${icon('coin', 26)}<span id="reward-count">0</span></div>
+      ${rew.newBestHeat ? `<div class="hint">${icon('flame', 16)}${threatLabel(rew.threat)}の刻印記録を更新！（${rew.heat}pt）</div>` : ''}
+      ${g.cfg.daily && win && !rew.dailyGold ? `<div class="hint">${icon('flag', 16)}今日の試練はクリア済み。また明日挑戦しよう</div>` : ''}
       ${rew.newThreat && rew.threat < MAX_THREAT ? `<div class="hint">${icon('star', 16)}「危険度 ${rew.threat + 1}」${rew.threat + 1 > 10 ? `（${themeOf(rew.threat + 1).name}）` : ''}が解放された！より強い敵とより多くのコインが待つ。</div>` : ''}
       ${affordable.length ? `<div class="hint">${icon('book', 16)}研究所で新しいカードを解放できます（${affordable.length}件）</div>` : canResearch.length ? `<div class="hint">${icon('book', 16)}研究可能なカードがあります。コインを貯めて解放しよう</div>` : ''}
     </div>

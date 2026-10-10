@@ -5,6 +5,8 @@
 import { Game, type GameEvent } from '../src/core/game';
 import { CARDS, CARD_MAP, EVOS, SK, cardHint } from '../src/core/cards';
 import { DICE_TYPES, META_MAP } from '../src/core/meta';
+import { metaLocked, researchLocked } from '../src/core/progress';
+import { DAILY, HEAT, HEAT_MODS, dailyPlan, heatPoints } from '../src/core/heat';
 import { affordable, canResearch, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
@@ -669,6 +671,101 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   g2.onDieHit(boss);
   check(`死の宣告: ボスへの呪い×${EVOS.doom.bigMul}・時間+${EVOS.doom.extraTime}秒`, near(boss.curseMul, 1 + SK.curseVuln(5) * EVOS.doom.bigMul) && near(boss.curseT, SK.curseTime(5) + EVOS.doom.extraTime));
 }
+// ── 黄金の手 / 聖域の鐘 ──
+{
+  const g = setup({ midas: 3 });
+  const e = dummy(g, 'grunt', 0, -20);
+  g.onDieHit(e);
+  g.damage(e, 100, 'impact');
+  const d = (g.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
+  check(`黄金の手 Lv3: ${SK.midasTime(3)}秒間 被ダメ+${Math.round(SK.midasVuln(3) * 100)}%`, near(e.goldT, SK.midasTime(3)) && near(d, 100 * (1 + SK.midasVuln(3))), `dmg ${d.toFixed(1)}`);
+  const plain = setup({});
+  const killGold = (gg: any, gold: boolean) => {
+    const t = dummy(gg, 'grunt', 0, -20, 1);
+    if (gold) gg.onDieHit(t);
+    gg.damage(t, 10, 'impact');
+    return (gg.drainEvents().find((x: GameEvent) => x.t === 'kill') as any).gold;
+  };
+  const gGold = killGold(g, true);
+  const gPlain = killGold(plain, false);
+  check(`黄金の手: 金の間に倒すとコイン +${Math.round(SK.midasGold(3) * 100)}%`, near(gGold, gPlain * (1 + SK.midasGold(3))), `${gGold} / ${gPlain}`);
+  run(g, SK.midasTime(3) + 0.2);
+  check('黄金の手: 時間が過ぎると元に戻る', e.goldT <= 0);
+
+  const b = setup({ sanctuary: 2 });
+  b.invincible = false;
+  b.wallHp = b.stats.wallMaxHp * 0.5;
+  const near1 = dummy(b, 'grunt', 0, -2);
+  const far1 = dummy(b, 'grunt', 0, -30);
+  const z0 = near1.z;
+  let rang = 0;
+  run(b, SK.bellEvery(2) + 0.1, (ev) => { if (ev.t === 'bell') rang++; });
+  check(`聖域の鐘 Lv2: ${SK.bellEvery(2)}秒ごとに鳴る`, rang === 1, `rang ${rang}`);
+  check(`聖域の鐘: ライフを${SK.bellHeal(2)}%回復`, b.wallHp >= b.stats.wallMaxHp * (0.5 + SK.bellHeal(2) / 100) - 0.01, `${b.wallHp.toFixed(1)}/${b.stats.wallMaxHp}`);
+  check(`聖域の鐘: ${SK.bellRange(2)}m以内の敵を押し戻してダメージ、遠くの敵には届かない`, near1.z < z0 - 1 && near1.hp < near1.maxHp && far1.hp === far1.maxHp, `z ${z0}→${near1.z.toFixed(1)}`);
+}
+
+// ── 刻印 / 日替わりの試練 ──
+{
+  const sv = snapshot(30);
+  sv.maxThreatCleared = 10;
+  sv.heat = { hp: 2, dmg: 1, speed: 1, slot: 1, heal: 1, choice: 1, life: 1 };
+  const cfg = makeRunConfig(sv, 3);
+  const ref = makeRunConfig({ ...sv, heat: {} }, 3);
+  check(`刻印: ポイントの合計（${cfg.mods!.heat}pt）`, cfg.mods!.heat === heatPoints(sv.heat));
+  check('刻印: スキル枠・選択肢・リロール・最大ライフ・回復が下がる', cfg.base.skillSlots === ref.base.skillSlots - 1 && cfg.base.choices === Math.max(2, ref.base.choices - 1) && cfg.base.rerolls === 0 && cfg.base.banishes === 0 && near(cfg.base.wallMaxHp, ref.base.wallMaxHp * (1 - HEAT_MODS.life.per / 100)) && cfg.base.regen === 0);
+  const g: any = new Game(cfg);
+  const g0: any = new Game(ref);
+  const a = g.spawnEnemy('grunt', 0, -40);
+  const b = g0.spawnEnemy('grunt', 0, -40);
+  check(`刻印: 敵のHP +${HEAT_MODS.hp.per * 2}%・攻撃力 +${HEAT_MODS.dmg.per}%`, near(a.maxHp, b.maxHp * (1 + (HEAT_MODS.hp.per * 2) / 100)) && near(a.dps, b.dps * (1 + HEAT_MODS.dmg.per / 100)));
+  g.wallHp = 10;
+  g.healWall(50);
+  check('刻印「枯れた泉」: 回復しない', g.wallHp === 10);
+  // reward: coins × (1 + 10% per point), best heat recorded on a clear
+  g.phase = 'victory';
+  g.gold = 1000;
+  const before = sv.coins;
+  const rew = applyRunResult(sv, g, 60);
+  check(`刻印の報酬: ${cfg.mods!.heat}ptでコイン +${HEAT.coinPerPt * cfg.mods!.heat}%`, near(rew.heatGold, (rew.runGold + rew.clearGold) * (HEAT.coinPerPt / 100) * cfg.mods!.heat, 0.01) && sv.coins === before + rew.total, `${rew.heatGold}`);
+  check('刻印つきでクリアすると記録が残り、刻印で解放される研究の条件を満たす', (sv.bestHeat ?? {})[g.threat] === cfg.mods!.heat && (sv.maxHeat ?? 0) === cfg.mods!.heat && !researchLocked(sv, { reqHeat: cfg.mods!.heat }) && researchLocked(sv, { reqHeat: cfg.mods!.heat + 1 }));
+
+  const p1 = dailyPlan('2026-10-10', 8, DICE_TYPES.map((d) => d.id));
+  const p2 = dailyPlan('2026-10-10', 8, DICE_TYPES.map((d) => d.id));
+  const p3 = dailyPlan('2026-10-11', 8, DICE_TYPES.map((d) => d.id));
+  check('日替わり: 同じ日は同じ内容、日が変わると変わる', JSON.stringify(p1) === JSON.stringify(p2) && JSON.stringify(p1) !== JSON.stringify(p3));
+  check(`日替わり: 刻印が${DAILY.mods}つ付く`, Object.keys(p1.heat).length === DAILY.mods);
+  const ds = snapshot(30);
+  ds.maxThreatCleared = 3;
+  const dcfg = makeRunConfig(ds, undefined, { daily: '2026-10-10' });
+  const dg: any = new Game(dcfg);
+  dg.phase = 'victory';
+  const r1 = applyRunResult(ds, dg, 60);
+  const dg2: any = new Game(makeRunConfig(ds, undefined, { daily: '2026-10-11' }));
+  dg2.phase = 'victory';
+  const r2 = applyRunResult(ds, dg2, 60);
+  const dg3: any = new Game(makeRunConfig(ds, undefined, { daily: '2026-10-11' }));
+  dg3.phase = 'victory';
+  const r3 = applyRunResult(ds, dg3, 60);
+  check('日替わり: その日の初クリアで報酬、次の日も続けると連続日数が増える', r1.dailyGold > 0 && r1.dailyStreak === 1 && r2.dailyGold > 0 && r2.dailyStreak === 2 && r3.dailyGold === 0, `${r1.dailyGold}/${r2.dailyGold}/${r3.dailyGold}`);
+  check('日替わり: 刻印の記録には残らない', !(ds.bestHeat ?? {})[dcfg.threat]);
+}
+
+// ── 新しいダイス・強化 ──
+{
+  const base = snapshot(30);
+  const stat = (dice: string) => makeRunConfig({ ...base, selectedDice: dice }, 1).base;
+  const b0 = stat('d_basic');
+  check('鏡のダイス: 1投の数 +1・攻撃力ダウン', stat('d_mirror').dicePerThrow === b0.dicePerThrow + 1 && stat('d_mirror').atk < b0.atk);
+  check('砂時計のダイス: 装填2倍・ストック+2・自動投擲', near(stat('d_hourglass').reloadTime, b0.reloadTime * 0.5) && stat('d_hourglass').maxStock === b0.maxStock + 2 && stat('d_hourglass').autoThrow);
+  check('賭博師のダイス: 会心率+30%・会心×3', near(stat('d_gambler').critChance, b0.critChance + 0.3) && stat('d_gambler').critMul >= 3);
+  check('星詠みのダイス: 出目2〜7・選択肢+1', JSON.stringify(stat('d_star').faces) === '[2,3,4,5,6,7]' && stat('d_star').choices === b0.choices + 1);
+  const up = { ...base, upgrades: { ...base.upgrades, m_atk2: 10, m_boss: 10 } };
+  const s2 = makeRunConfig(up, 1).base;
+  check('極・投擲訓練と竜殺しの技が効く', near(s2.atk, b0.atk * (1 + 0.02 * 10)) && near(s2.bossDmg, b0.bossDmg * (1 + 0.02 * 10)));
+  check('刻印で解放される強化は、刻印つきでクリアするまで買えない', metaLocked({ ...base, maxThreatCleared: 20 }, 'm_heatgold') && !metaLocked({ ...base, maxThreatCleared: 20, maxHeat: 3 }, 'm_heatgold'));
+}
+
 // ── 台風 / 大嵐 ──
 for (const st of [false, true]) {
   const g = setup(st ? { typhoon: 5, farshot: 1, evo_storm: 1 } : { typhoon: 3 });

@@ -97,11 +97,18 @@ export const SK = {
   meteorEvery: (lv: number) => at(K.meteor.every, lv),
   meteorCount: (lv: number) => at(K.meteor.count, lv),
   meteorMul: (lv: number) => at(K.meteor.mul, lv),
+  midasVuln: (lv: number) => at(K.midas.vuln, lv),
+  midasGold: (lv: number) => at(K.midas.gold, lv),
+  midasTime: (lv: number) => at(K.midas.time, lv),
+  bellEvery: (lv: number) => at(K.sanctuary.every, lv),
+  bellHeal: (lv: number) => at(K.sanctuary.heal, lv),
+  bellRange: (lv: number) => at(K.sanctuary.range, lv),
+  bellMul: (lv: number) => at(K.sanctuary.mul, lv),
 };
 
 
 /** skills whose damage 魔力増幅 boosts */
-export const SKILL_DAMAGE_CARDS = ['lightning', 'explosion', 'fire', 'poison', 'combo', 'gravity', 'turret', 'thorns', 'split', 'bounce', 'typhoon', 'chain', 'soldier', 'meteor'];
+export const SKILL_DAMAGE_CARDS = ['lightning', 'explosion', 'fire', 'poison', 'combo', 'gravity', 'turret', 'thorns', 'split', 'bounce', 'typhoon', 'chain', 'soldier', 'meteor', 'sanctuary'];
 
 /** enemy shields appear from this threat level on */
 export const SHIELD_THREAT = 3;
@@ -371,6 +378,16 @@ export const CARDS: CardDef[] = ([
     apply: skill('meteor'),
     tags: ['element'],
   },
+  {
+    id: 'midas', name: '黄金の手', icon: 'coin', rarity: 'rare', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ time: SK.midasTime(lv), vuln: pct(SK.midasVuln(lv)), gold: pct(SK.midasGold(lv)) }),
+    apply: skill('midas'),
+  },
+  {
+    id: 'sanctuary', name: '聖域の鐘', icon: 'castle', rarity: 'epic', kind: 'skill', maxLv: 5,
+    vars: (lv) => ({ every: SK.bellEvery(lv), heal: SK.bellHeal(lv), range: SK.bellRange(lv), mul: SK.bellMul(lv) }),
+    apply: skill('sanctuary'),
+  },
 
   // ───────────── EVOLUTIONS ─────────────
   {
@@ -515,7 +532,7 @@ const SYNERGY_PAIRS: [string, string][] = [
   ['slayer', 'pierce'], ['fire', 'moat'], ['poison', 'multi'],
   ['curse', 'lightning'], ['curse', 'poison'], ['curse', 'turret'], ['typhoon', 'gravity'], ['typhoon', 'farshot'],
   ['chain', 'explosion'], ['chain', 'split'], ['soldier', 'split'], ['soldier', 'closeguard'], ['meteor', 'amplify'],
-  ['meteor', 'explosion'], ['crit', 'six'], ['crit', 'multi'], ['adversity', 'glass'], ['antiair', 'lightning'],
+  ['meteor', 'explosion'], ['midas', 'greed'], ['midas', 'curse'], ['sanctuary', 'thorns'], ['sanctuary', 'moat'], ['crit', 'six'], ['crit', 'multi'], ['adversity', 'glass'], ['antiair', 'lightning'],
   ['armorpierce', 'power'], ['hyena', 'slayer'],
 ];
 
