@@ -1147,3 +1147,6 @@ body { font-family: var(--font); }
 /* locked rows: keep the panel solid, dim only what's on it */
 .up-row.locked { opacity: 1; }
 .up-row.locked > * { opacity: 0.5; }
+/* switch knob: fits inside the 2px ink border (inner box 48×26) */
+.toggle::after { top: 1px; left: 1px; width: 24px; height: 24px; }
+.toggle.on::after { transform: translateX(22px); }
