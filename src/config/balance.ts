@@ -65,9 +65,10 @@ export interface UpgradeCfg {
  * ■ 最大レベルが大きい強化（maxLv が COST_SOFT.minMaxLv 以上）の値段の伸び方
  *   from レベルまでは ①の式（baseCost × growth ^ レベル）のまま。
  *   それより先は、1レベルごとの値上がり率を (from ÷ レベル)^decay の割合で弱めていく（敵の強さの伸びと同じ考え方）。
- *   decay 1 → 例) baseCost 30・growth 1.11・from 30 なら Lv30: 685 → Lv100: 約3万 → Lv200: 約26万
- *              （値上がり率は Lv30 で +11% → Lv100 で +3% → Lv200 で +1.6% と、だんだん緩やかに）
- *   decay を大きくするほど後半が安く、0 にすると ①の式のまま（Lv200 で約3000億）。
+ *   decay 1 → 「レベルの○乗」で値上がりする形になる（○ = growth の伸び率 × from）。
+ *     例) 投擲訓練（baseCost 42・growth 1.09・from 30）: Lv30: 557 → Lv100: 約1.3万 → Lv200: 約7.4万
+ *        （値上がり率は Lv30 で +9% → Lv100 で +2.6% → Lv200 で +1.3% と、だんだん緩やかに）
+ *   decay を大きくするほど後半が安く、0 にすると ①の式のまま（投擲訓練なら Lv200 で約12億）。
  *   強化ごとに変えたい時は、その強化に softFrom / softDecay を書く。
  */
 export const COST_SOFT = { minMaxLv: 101, from: 30, decay: 1 };
