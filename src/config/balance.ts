@@ -124,7 +124,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
     maxLv: 3, baseCost: 5000, growth: 10, perLv: 1, sec: 3, reqWave: 10, costs: [5000, 50_000, 500_000], // 無敵になれる回数 + / sec: 無敵の秒数
   },
   m_revive: {
-    name: '不屈の魂', effect: 'ライフが[#c0392b]0になっても1ランに{v}回 全回復して復活', before: 'ライフが0になっても1回だけ全回復して復活する',
+    name: '不屈の魂', effect: 'ライフが["#c0392b"]0になっても1ランに{v}回 全回復して復活', before: 'ライフが0になっても1回だけ全回復して復活する',
     maxLv: 1, baseCost: 1_000_000, growth: 1, perLv: 1, // （復活回数）
   },
   m_gold: {
