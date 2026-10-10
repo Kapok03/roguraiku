@@ -570,8 +570,47 @@ function descDiff(prev: string, next: string): string {
   return `${next}<span class="d-was">（前Lv：${prev}）</span>`;
 }
 
+/** the skill being looked at on the 英雄の選択 screen (set by main.ts) */
+export let heroSel: string | null = null;
+export function setHeroSel(id: string | null) {
+  heroSel = id;
+}
+
+/**
+ * 英雄の選択: every skill laid out like the codex; tap one to read it, then confirm.
+ * `sel` = the skill currently looked at (falls back to the first one).
+ */
+export function heroPickHtml(g: Game, sel: string | null): string {
+  const ids = g.offer!.cards;
+  const cur = sel && ids.includes(sel) ? sel : ids[0];
+  const c = CARD_MAP[cur];
+  const grid = ids
+    .map((id) => {
+      const k = CARD_MAP[id];
+      return `<button class="hero-item ${id === cur ? 'on' : ''}" data-startsel="${id}"><div class="up-ico r-${k.rarity}">${icon(k.icon, 20)}</div><b>${k.name}</b></button>`;
+    })
+    .join('');
+  return `
+  <div class="wrap lv-wrap hero-wrap">
+    <div class="lv-title chest"><h2>英雄の選択</h2><p>最初に持っていくスキルを1つ選ぼう（${ids.length}種類）</p></div>
+    <div class="hero-grid">${grid}</div>
+    <div class="hero-detail r-${c.rarity}">
+      <div class="up-ico r-${c.rarity}">${icon(c.icon, 26)}</div>
+      <div class="hero-info">
+        <div class="hero-name">${c.name}<span class="tag tag-rar">${RARITY_LABEL[c.rarity]}</span>${KIND_TAG[c.kind] ?? ''}</div>
+        <div class="hero-desc">${hiNum(c.desc(1))}</div>
+      </div>
+    </div>
+    <div class="lv-actions">
+      <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}非表示</button>
+      <button class="btn-main gold hero-go" data-act="hero-go" data-card-id="${cur}">${icon('check', 18)}このスキルで始める</button>
+    </div>
+  </div>`;
+}
+
 export function levelUpHtml(g: Game, banishMode: boolean): string {
   const offer = g.offer!;
+  if (offer.start) return heroPickHtml(g, heroSel);
   const cards = offer.cards
     .map((id, i) => {
       const c = CARD_MAP[id];

@@ -12,7 +12,7 @@ import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
 import { DebugInfo } from './ui/debugInfo';
 import { lookIndex, themeIndex, themeOf } from './core/themes';
-import { toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, setHeroSel, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -160,11 +160,22 @@ class App {
 
   private onClick(e: Event) {
     const el = (e.target as HTMLElement).closest(
-      '[data-act],[data-tab],[data-buy],[data-badge],[data-efilter],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
+      '[data-act],[data-startsel],[data-tab],[data-buy],[data-badge],[data-efilter],[data-claim],[data-achforce],[data-achreset],[data-research],[data-toggle],[data-dbgcard],[data-unbuy],[data-unresearch],[data-spawn],[data-spawnn],[data-spawnset],[data-filter]',
     ) as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     audio.init();
     const d = el.dataset;
+    if (d.startsel && this.mode === 'choice') {
+      // 英雄の選択: look at a skill (picking it needs the confirm button)
+      const grid = this.screens.querySelector('.hero-grid');
+      const top = grid?.scrollTop ?? 0;
+      setHeroSel(d.startsel);
+      audio.play('click');
+      this.showChoice('none');
+      const g2 = this.screens.querySelector('.hero-grid');
+      if (g2) g2.scrollTop = top;
+      return;
+    }
     if (d.efilter) {
       toggleEnemyFilter(d.efilter);
       audio.play('click');
@@ -451,6 +462,12 @@ class App {
         audio.play('click');
         this.dbgMetaTab = d.act === 'dbgmeta-upgrade' ? 'upgrade' : 'research';
         this.screen(debugMetaHtml(this.save, this.dbgMetaTab), 'dim', false);
+        break;
+      case 'hero-go':
+        if (this.mode === 'choice' && d.cardId && this.game?.offer?.start) {
+          setHeroSel(null);
+          this.pickCard(d.cardId);
+        }
         break;
       case 'hide-choice':
         audio.play('click');

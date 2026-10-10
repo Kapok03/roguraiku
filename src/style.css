@@ -1168,3 +1168,25 @@ body { font-family: var(--font); }
 .lcard .n-mul { color: var(--n-mul-card, #7b3fb5); }
 .lcard .n-val { color: var(--n-val-card, #a35c00); }
 .lcard .hw { color: var(--c2, var(--c)); }
+
+/* 英雄の選択: codex-style grid + detail of the skill being looked at */
+.hero-wrap { justify-content: flex-start; width: min(100%, 560px); max-height: 100%; padding-top: max(16px, var(--safe-top)); }
+.hero-wrap .lv-title { margin-bottom: 10px; }
+.hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 7px; overflow-y: auto; min-height: 0; flex: 0 1 auto; padding: 4px 2px; align-content: start; grid-auto-rows: min-content; touch-action: pan-y; }
+.hero-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 4px 8px; background: #3a2517; border: 2px solid var(--ink, #1b120b); border-radius: 6px; color: var(--text); font-family: inherit; cursor: pointer; box-shadow: 0 3px 0 var(--ink, #1b120b); }
+.hero-item .up-ico { width: 38px; height: 38px; border-radius: 8px; }
+.hero-item b { font-size: 11px; line-height: 1.25; text-align: center; }
+.hero-item.on { background: #f6ead0; color: var(--ink, #1b120b); outline: 3px solid var(--mustard, #e0a83a); outline-offset: 1px; transform: translateY(-2px); }
+.hero-detail { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 11px 12px; min-height: 92px; background: #f6ead0; background-image: var(--grain); border: 2px solid var(--ink, #1b120b); border-radius: 6px; box-shadow: 0 4px 0 var(--ink, #1b120b); color: #5c4630; }
+.hero-detail .up-ico { width: 46px; height: 46px; border-radius: 9px; flex: none; color: #fff; }
+.hero-name { font-family: var(--display); font-size: 17px; color: var(--ink, #1b120b); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hero-name .tag-rar { background: #5c4630; color: #f6ead0; }
+.hero-desc { font-size: 12px; line-height: 1.5; margin-top: 4px; }
+.hero-wrap .lv-actions .btn-sub { flex: none; padding-left: 14px; padding-right: 14px; }
+.hero-wrap .lv-actions .hero-go { flex: 1; white-space: nowrap; font-size: 15px; }
+/* the detail sits on light paper → use the card inks for coloured numbers / words */
+.hero-detail .n-up { color: var(--n-up-card, #12804a); }
+.hero-detail .n-down { color: var(--n-down-card, #c0392b); }
+.hero-detail .n-mul { color: var(--n-mul-card, #7b3fb5); }
+.hero-detail .n-val { color: var(--n-val-card, #a35c00); }
+.hero-detail .hw, .hero-detail .n-mark { color: var(--c2, var(--c)); }
