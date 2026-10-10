@@ -56,7 +56,21 @@ export interface UpgradeCfg {
   reqClear?: number;
   /** 秒数（無敵の構え） */
   sec?: number;
+  /** この強化だけ COST_SOFT の from / decay を変える時に書く */
+  softFrom?: number;
+  softDecay?: number;
 }
+
+/**
+ * ■ 最大レベルが大きい強化（maxLv が COST_SOFT.minMaxLv 以上）の値段の伸び方
+ *   from レベルまでは ①の式（baseCost × growth ^ レベル）のまま。
+ *   それより先は、1レベルごとの値上がり率を (from ÷ レベル)^decay の割合で弱めていく（敵の強さの伸びと同じ考え方）。
+ *   decay 1 → 例) baseCost 30・growth 1.11・from 30 なら Lv30: 685 → Lv100: 約3万 → Lv200: 約26万
+ *              （値上がり率は Lv30 で +11% → Lv100 で +3% → Lv200 で +1.6% と、だんだん緩やかに）
+ *   decay を大きくするほど後半が安く、0 にすると ①の式のまま（Lv200 で約3000億）。
+ *   強化ごとに変えたい時は、その強化に softFrom / softDecay を書く。
+ */
+export const COST_SOFT = { minMaxLv: 101, from: 30, decay: 1 };
 
 /** ダイス1種類分の設定（cost を書くと研究が必要になる） */
 export interface DiceCfg {
@@ -77,7 +91,7 @@ export interface DiceCfg {
 export const UPGRADES: Record<string, UpgradeCfg> = {
   m_atk: {
     name: '投擲訓練', effect: '攻撃力 +{v}%',
-    maxLv: 200, baseCost: 30, growth: 1.11, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 攻撃力 +%
+    maxLv: 200, baseCost: 97, growth: 1.06, perLv: 5, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 攻撃力 +%
   },
   m_reload: {
     name: '装填機構', effect: '装填速度 +{v}%',
@@ -109,7 +123,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_hp: {
     name: 'ライフ上限', effect: '最大ライフ +{v}%',
-    maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3, // 最大ライフ +%
+    maxLv: 200, baseCost: 10, growth: 1.12, perLv: 3, softFrom: 20, // 最大ライフ +%
   },
   m_regen: {
     name: '回復の加護', effect: '毎秒 最大ライフの{v}%回復',
@@ -129,7 +143,7 @@ export const UPGRADES: Record<string, UpgradeCfg> = {
   },
   m_gold: {
     name: '徴税官', effect: '獲得コイン +{v}%',
-    maxLv: 200, baseCost: 30, growth: 1.11, perLv: 4 ,costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 獲得コイン +%
+    maxLv: 200, baseCost: 97, growth: 1.06, perLv: 4, costs: [50, 58, 62, 68, 74, 80, 98, 107, 116, 125, 134, 143, 154, 162, 176, 185, 191, 200, 235, 254, 283, 300, 321, 357, 387, 404, 425, 456, 500, 557], // 獲得コイン +%
   },
   m_xp: {
     name: '戦術書庫', effect: '獲得経験値 +{v}%',

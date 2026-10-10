@@ -2,7 +2,7 @@ import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
 import { CARDS, CARD_MAP } from './cards';
 import { STATS, fillText } from '../config/cards';
-import { CLEAR_REWARD, DICE, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
+import { CLEAR_REWARD, COST_SOFT, DICE, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
 
 export interface MetaUpgrade {
   id: string;
@@ -13,6 +13,9 @@ export interface MetaUpgrade {
   growth: number;
   /** explicit price list (price of Lv0→1, Lv1→2, …); used instead of the formula while it lasts */
   costs?: number[];
+  /** past this level the price growth fades (long upgrades only, see COST_SOFT) */
+  softFrom?: number;
+  softDecay?: number;
   /** text for the effect at total level lv */
   effect: (lv: number) => string;
   apply: (s: RunStats, lv: number) => void;
@@ -70,6 +73,9 @@ export const META_UPGRADES: MetaUpgrade[] = Object.entries(U).map(([id, c]) => (
   baseCost: c.baseCost,
   growth: c.growth,
   costs: c.costs,
+  ...(c.maxLv >= COST_SOFT.minMaxLv || c.softFrom !== undefined || c.softDecay !== undefined
+    ? { softFrom: c.softFrom ?? COST_SOFT.from, softDecay: c.softDecay ?? COST_SOFT.decay }
+    : {}),
   reqWave: c.reqWave,
   reqClear: c.reqClear,
   effect: (lv: number) => upgradeEffect(id, lv),
@@ -81,7 +87,13 @@ export const META_MAP: Record<string, MetaUpgrade> = Object.fromEntries(META_UPG
 /** price of the next level: the explicit list if one is set (and long enough), otherwise baseCost × growth ^ lv */
 export function metaCost(m: MetaUpgrade, lv: number): number {
   if (m.costs && lv < m.costs.length) return m.costs[lv];
-  return Math.round(m.baseCost * Math.pow(m.growth, lv));
+  const l0 = m.softFrom;
+  if (l0 === undefined || lv <= l0 || m.growth <= 1) return Math.round(m.baseCost * Math.pow(m.growth, lv));
+  // long upgrades: past softFrom the per-level price rise fades as (softFrom / lv)^softDecay
+  const s0 = Math.log(m.growth);
+  const a = m.softDecay ?? 1;
+  const grown = Math.abs(a - 1) < 1e-6 ? s0 * l0 * Math.log(lv / l0) : (s0 * Math.pow(l0, a) * (Math.pow(lv, 1 - a) - Math.pow(l0, 1 - a))) / (1 - a);
+  return Math.round(m.baseCost * Math.pow(m.growth, l0) * Math.exp(grown));
 }
 
 export interface DiceType {
