@@ -1279,9 +1279,10 @@ export class World {
         break;
       case 'bell':
         // 聖域の鐘: golden rings rolling out from home
-        this.ring(0, WALL_Z - e.r * 0.5, e.r, 0xffe8a3, 0.45, 0.6);
-        this.ring(0, WALL_Z - e.r * 0.5, e.r * 0.7, 0xfff3d6, 0.35, 0.5);
-        this.particles.spawn(0, 1.2, WALL_Z - 1, 0xffe8a3, 14, 5, 0.18, 0.6, 4, 2);
+        // (kept faint: it rings often and covers the whole home side of the board)
+        this.ring(0, WALL_Z - e.r * 0.5, e.r, 0xffe8a3, 0.45, 0.22);
+        this.ring(0, WALL_Z - e.r * 0.5, e.r * 0.7, 0xfff3d6, 0.35, 0.15);
+        this.particles.spawn(0, 1.2, WALL_Z - 1, 0xffe8a3, 5, 3, 0.14, 0.5, 4, 2);
         break;
       case 'trinity':
         // 三元素の極み: fire, ice and lightning rings bursting together
