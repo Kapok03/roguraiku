@@ -683,14 +683,17 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
 {
   const g = setup({ midas: 3 });
   const e = dummy(g, 'grunt', 0, -20);
-  g.onDieHit(e);
+  g.damage(e, 1, 'fire'); // a skill hit turns it to gold too
+  g.drainEvents();
   g.damage(e, 100, 'impact');
   const d = (g.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
   check(`黄金の手 Lv3: ${SK.midasTime(3)}秒間 被ダメ+${Math.round(SK.midasVuln(3) * 100)}%`, near(e.goldT, SK.midasTime(3)) && near(d, 100 * (1 + SK.midasVuln(3))), `dmg ${d.toFixed(1)}`);
   const plain = setup({});
   const killGold = (gg: any, gold: boolean) => {
-    const t = dummy(gg, 'grunt', 0, -20, 1);
-    if (gold) gg.onDieHit(t);
+    const t = dummy(gg, 'grunt', 0, -20, 2);
+    if (gold) gg.damage(t, 1, 'lightning');
+    else gg.damage(t, 1, 'lightning');
+    gg.drainEvents();
     gg.damage(t, 10, 'impact');
     return (gg.drainEvents().find((x: GameEvent) => x.t === 'kill') as any).gold;
   };
@@ -900,9 +903,9 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('鏡の城: 敵の弾をすべて跳ね返す', mc.wallHp === hp1);
 
   const gr = setup({ midas: 5, greed: 1, evo_goldrush: 1 });
-  const ge = dummy(gr, 'grunt', 0, -20, 1);
+  const ge = dummy(gr, 'grunt', 0, -20, 2);
   const near2 = dummy(gr, 'grunt', 1, -20);
-  gr.onDieHit(ge);
+  gr.damage(ge, 1, 'lightning');
   check(`ミダス王の宝庫: 金の被ダメ増加×${EVOS.goldrush.vulnMul}`, near(ge.goldVuln, SK.midasVuln(5) * EVOS.goldrush.vulnMul));
   gr.damage(ge, 10, 'impact');
   check('ミダス王の宝庫: 金の敵を倒すと周りにダメージ', near2.hp < near2.maxHp);

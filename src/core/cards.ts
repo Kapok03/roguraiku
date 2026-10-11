@@ -407,7 +407,7 @@ export const CARDS: CardDef[] = ([
   },
   {
     id: 'sanctuary', name: '聖域の鐘', icon: 'bell', rarity: 'epic', kind: 'skill', maxLv: 5,
-    vars: (lv) => ({ every: SK.bellEvery(lv), heal: SK.bellHeal(lv), range: SK.bellRange(lv), mul: SK.bellMul(lv) }),
+    vars: (lv) => ({ every: SK.bellEvery(lv), heal: SK.bellHeal(lv), range: SK.bellRange(lv), mul: SK.bellMul(lv), growth: K.sanctuary.growth }),
     apply: skill('sanctuary'),
   },
   {
@@ -422,7 +422,7 @@ export const CARDS: CardDef[] = ([
   },
   {
     id: 'mirror', name: '反射の鏡', icon: 'mirror', rarity: 'rare', kind: 'skill', maxLv: 5,
-    vars: (lv) => ({ chance: pct(SK.mirrorChance(lv)), mul: SK.mirrorMul(lv), melee: SK.mirrorMelee(lv) }),
+    vars: (lv) => ({ chance: pct(SK.mirrorChance(lv)), mul: SK.mirrorMul(lv), melee: SK.mirrorMelee(lv), growth: K.mirror.growth }),
     apply: skill('mirror'),
   },
 

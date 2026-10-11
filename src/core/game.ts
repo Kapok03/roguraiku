@@ -831,7 +831,16 @@ export class Game {
     if (show) this.emit({ t: 'hit', id: e.id, x: e.x, y: e.y, z: e.z, dmg: amount, big: amount > this.stats.atk * 10, src });
     e.lastSrc = src;
     if (e.hp <= 0) this.kill(e);
-    else if (s.skills.shackle && e.rootCd <= 0 && src !== 'pit') this.shackle(e, s.skills.shackle);
+    else {
+      if (s.skills.shackle && e.rootCd <= 0 && src !== 'pit') this.shackle(e, s.skills.shackle);
+      // 黄金の手: anything that takes damage turns to gold for a while
+      const ml = s.skills.midas ?? 0;
+      if (ml && src !== 'pit') {
+        e.goldT = SK.midasTime(ml);
+        e.goldVuln = SK.midasVuln(ml) * (s.evos.evo_goldrush ? EVOS.goldrush.vulnMul : 1);
+        e.goldBonus = SK.midasGold(ml);
+      }
+    }
   }
 
   /** 鎖の呪縛: anything that takes damage (dice or skills) is bound; 冥府の鎖 throws the chain on to more enemies */
@@ -853,12 +862,6 @@ export class Game {
       const big = s.evos.evo_doom && (e.def.boss || e.elite);
       e.curseMul = 1 + SK.curseVuln(cl) * (big ? EVOS.doom.bigMul : 1);
       e.curseT = SK.curseTime(cl) + (s.evos.evo_doom ? EVOS.doom.extraTime : 0);
-    }
-    const ml = s.skills.midas ?? 0;
-    if (ml) {
-      e.goldT = SK.midasTime(ml);
-      e.goldVuln = SK.midasVuln(ml) * (s.evos.evo_goldrush ? EVOS.goldrush.vulnMul : 1);
-      e.goldBonus = SK.midasGold(ml);
     }
     const fl = s.skills.frost ?? 0;
     if (fl) {
@@ -1411,7 +1414,7 @@ export class Game {
         // 反射の鏡: whoever hits home gets hurt back
         const ml = s.skills.mirror ?? 0;
         if (ml) {
-          this.damage(e, s.atk * SK.mirrorMelee(ml) * (s.evos.evo_mirrorcastle ? EVOS.mirrorcastle.dmgMul : 1) * dt, 'mirror', false);
+          this.damage(e, s.atk * SK.mirrorMelee(ml) * this.waveGrowth(SKILLS.mirror.growth) * (s.evos.evo_mirrorcastle ? EVOS.mirrorcastle.dmgMul : 1) * dt, 'mirror', false);
           if (!e.alive) continue;
         }
       } else if (e.state === 'shoot' && e.freezeT <= 0 && e.rootT <= 0) {
@@ -1689,6 +1692,11 @@ export class Game {
     }
   }
 
+  /** skills that keep up with the waves: +pct% per wave past the first */
+  private waveGrowth(pct: number): number {
+    return 1 + (pct / 100) * Math.max(0, this.wave - 1);
+  }
+
   /** 鎖の呪縛: bind an enemy in place (bosses only briefly) */
   private bind(e: Enemy, lv: number) {
     e.rootT = SK.shackleTime(lv) * (e.def.boss ? SKILLS.shackle.bossMul : 1);
@@ -1721,7 +1729,7 @@ export class Game {
     const castle = !!s.evos.evo_mirrorcastle;
     if (!castle && !this.rng.chance(SK.mirrorChance(lv))) return false;
     const src = this.enemies.find((e) => e.id === p.from && e.alive);
-    const dmg = s.atk * SK.mirrorMul(lv) * (castle ? EVOS.mirrorcastle.dmgMul : 1);
+    const dmg = s.atk * SK.mirrorMul(lv) * this.waveGrowth(SKILLS.mirror.growth) * (castle ? EVOS.mirrorcastle.dmgMul : 1);
     if (src) {
       this.emit({ t: 'soldiermagic', x: p.x, z: p.z, tx: src.x, tz: src.z, skill: 'mirror' });
       if (castle) {
@@ -1745,7 +1753,7 @@ export class Game {
       if (cat) e.freezeT = Math.max(e.freezeT, EVOS.cathedral.stun * (e.def.boss ? SKILLS.shackle.bossMul : 1));
       if (!e.flying) e.z = Math.max(SPAWN_Z + 2, e.z - SKILLS.sanctuary.push * (e.def.boss ? 0.5 : 1));
       if (e.state === 'wall') e.state = 'walk';
-      this.damage(e, s.atk * SK.bellMul(lv), 'bell');
+      this.damage(e, s.atk * SK.bellMul(lv) * this.waveGrowth(SKILLS.sanctuary.growth), 'bell');
     }
   }
 
