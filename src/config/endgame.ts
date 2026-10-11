@@ -25,7 +25,7 @@
  *   mods        : 付く刻印（デバフ）の数（ランダム、各1段階）
  *   modPool     : 付く刻印の候補（空 [] なら全部）
  *   buffs       : 付く恩恵（バフ）の数（ランダム。DAILY_BUFFS から選ばれる）
- *   buffPool    : 付く恩恵の候補（空 [] なら全部）
+ *   buffPool    : 付く恩恵の候補（空 [] なら special 以外の全部）
  *   themes      : 出てくるステージ（盤面の見た目と敵）の番号 0〜10（0 草原・1 砂漠 … 10 混沌）。毎日この中からランダム
  *   threatBelow : 危険度 = クリア済みの最高危険度 から 0〜threatBelow だけ下（ランダム。開発者モードは危険度20が最高扱い）
  *   dice        : 出てくるダイス（空 [] なら全部。持っていないダイスも使える）
@@ -51,6 +51,7 @@
  *          カードの選択肢 choices / リロール rerolls / 会心率 critChance / 1投のダイス数 dicePerThrow）
  *   op   : 'mul' = ×(1 + v/100)、'div' = ÷(1 + v/100)（装填時間を短くする時など）、'add' = +v、'pct' = +v/100（会心率など 1 = 100% の能力）
  *   v    : 数値
+ *   special : true なら普段の日替わりには出ない（記念日の試練で fixed の buffs に書いた時だけ付く）
  */
 
 import type { SeasonId } from './seasons';
@@ -116,6 +117,7 @@ export interface DailyBuffCfg {
   stat: BuffStat;
   op: 'mul' | 'div' | 'add' | 'pct';
   v: number;
+  special?: boolean;
 }
 
 export const DAILY_BUFFS: Record<string, DailyBuffCfg> = {
@@ -131,6 +133,10 @@ export const DAILY_BUFFS: Record<string, DailyBuffCfg> = {
   insight: { name: '洞察', desc: 'カードの選択肢 +{v}', icon: 'cards', stat: 'choices', op: 'add', v: 1 },
   fate: { name: '運命の糸', desc: 'リロール +{v}回', icon: 'reroll', stat: 'rerolls', op: 'add', v: 3 },
   keen: { name: '鷹の目', desc: '会心率 +{v}%', icon: 'crit', stat: 'critChance', op: 'pct', v: 15 },
+  // ── 記念日だけの恩恵（special）──
+  boundless: { name: '底なしの鞄', desc: 'スキル枠が無制限（スキルをいくらでも持てる）', icon: 'bag', stat: 'skillSlots', op: 'add', v: 99, special: true },
+  genius: { name: '大天才', desc: '獲得経験値 +{v}%', icon: 'book', stat: 'xpMul', op: 'mul', v: 200, special: true },
+  sweet: { name: 'お返しの気持ち', desc: 'ゲーム中のコイン +{v}%', icon: 'coin', stat: 'goldMul', op: 'mul', v: 100, special: true },
 };
 
 export interface DailyFixed {
@@ -162,6 +168,8 @@ export const DAILY: {
     // ── シーズンの特別な試練（毎年） ──
     '01-01': { name: '初日の出の試練', season: 'newyear', theme: 6, dice: 'd_gold', heat: { boss: 2, hp: 1 }, buffs: ['fortune', 'wisdom'] }, // 元日：天空の盤・黄金のダイス・ボスが硬いぶんコインと経験値たっぷり
     '01-02': { name: '書き初めの試練', season: 'newyear', theme: 0, heat: { choice: 1 }, buffs: ['might'] },
+    '04-01': { name: 'エイプリルフールの試練', heat: { hp: 2 }, buffs: ['boundless', 'genius'] }, // エイプリルフール：スキルをいくらでも持てて、経験値が3倍。そのかわり敵が硬い
+    '03-14': { name: 'ホワイトデーの試練', theme: 6, dice: 'd_mirror', heat: { dmg: 1, speed: 1 }, buffs: ['sweet', 'bulwark'] }, // ホワイトデー：真っ白な天空の盤・鏡のダイスで「お返し」、コイン2倍
     '02-14': { name: '甘い罠の試練', theme: 9, heat: { speed: 2, heal: 1 }, buffs: ['bulwark'] }, // バレンタイン：毒沼・回復なし
     '04-05': { name: '花吹雪の試練', season: 'sakura', theme: 0, heat: { speed: 1, elite: 2 }, buffs: ['giant'] }, // お花見：精鋭が舞う草原
     '08-15': { name: '大花火の試練', season: 'summer', theme: 3, heat: { dmg: 1, reload: 1 }, buffs: ['arcane', 'wide'] }, // 夏祭り：火山の盤・スキルが主役

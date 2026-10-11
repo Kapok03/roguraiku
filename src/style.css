@@ -1378,3 +1378,17 @@ body { font-family: var(--font); }
 .dly .daily-dbg, .dly .daily-dbg-date { margin: 0; }
 .dly .daily-dbg-date { color: #8ecae6; }
 .dly-tile, .dly-mod, .dly-col, .dly-reward, .dly-dice-desc { text-align: left; }
+/* 日替わり: tap the stage / dice tile to read about it */
+button.dly-tile { font: inherit; cursor: pointer; transition: transform 0.06s; }
+button.dly-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.dly-tile small { display: flex; align-items: center; gap: 3px; }
+.dly-tile.sel { background-color: #fff3c4; outline: 3px solid var(--gold); outline-offset: -1px; }
+.dly-info { position: relative; padding: 8px 10px; font-size: 11.5px; line-height: 1.5; color: var(--muted); background: rgba(20, 12, 6, 0.55); border: 1px solid var(--line); border-radius: 8px; text-align: left; }
+.dly-info > b { display: block; font-size: 12.5px; color: var(--text); margin-bottom: 2px; }
+.dly-stat em { font-style: normal; font-weight: 900; color: #ffb27a; }
+.dly-foes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 5px; }
+.dly-foes small { width: 100%; font-size: 10px; font-weight: 800; color: #a08a6c; }
+.dly-foe { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 4px; font-size: 11px; font-weight: 800; color: var(--text); background: rgba(255, 246, 230, 0.08); border: 1px solid var(--line); border-radius: 999px; }
+.dly-foe i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.dly-foe.boss { color: #ffb27a; border-color: rgba(255, 122, 61, 0.45); }
+.dly-foe.more { color: #a08a6c; }

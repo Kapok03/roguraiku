@@ -232,12 +232,31 @@ export class World {
     if (!isSeasonId(season)) season = 'none';
     if (season === this.season) return;
     this.season = season;
+    this.dressCommander();
     const idx = this.themeIdx;
     this.themeIdx = -1; // force a rebuild of the board look
     this.setTheme(idx);
   }
   get seasonCfg() {
     return this.season === 'none' ? null : SEASONS[this.season];
+  }
+
+  /** シーズン: the player's piece wears the season's hat too (instead of its crown), in the season's colour */
+  private commanderHat?: THREE.Group;
+  private dressCommander() {
+    const c = this.commander;
+    if (this.commanderHat) c.remove(this.commanderHat);
+    this.commanderHat = undefined;
+    const sc = this.seasonCfg;
+    for (const m of c.userData.crown as THREE.Mesh[]) m.visible = !sc;
+    (c.userData.body as THREE.MeshStandardMaterial).color.setHex(sc?.heroColor ?? 0xc1121f);
+    if (!sc) return;
+    const hat = this.seasonHat(sc.hat, sc.hatColor, sc.hatAccent);
+    hat.scale.setScalar(0.85);
+    hat.position.y = 1.98;
+    hat.traverse((o) => (o.castShadow = true));
+    c.add(hat);
+    this.commanderHat = hat;
   }
 
   private hatMats = new Map<number, THREE.MeshLambertMaterial>();

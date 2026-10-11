@@ -592,6 +592,11 @@ class App {
         this.refreshHub();
         break;
       }
+      case 'daily-info':
+        uiFilter.dailyInfo = d.info === 'stage' ? 'stage' : 'dice';
+        audio.play('click');
+        this.refreshHub();
+        break;
       case 'mode-normal':
       case 'mode-endless':
       case 'mode-daily':

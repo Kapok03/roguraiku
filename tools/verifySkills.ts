@@ -805,6 +805,23 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
       const p = specials[i];
       return (!f.season || (p.season === f.season && f.season in SEASONS)) && (!f.dice || p.dice === f.dice) && (!f.buffs || JSON.stringify(p.buffs) === JSON.stringify(f.buffs)) && Object.keys(f.heat ?? {}).every((h) => (HEAT_MODS as any)[h] && (f.heat as any)[h] <= (HEAT_MODS as any)[h].maxRank);
     }));
+    const fool = makeRunConfig(ds, undefined, { daily: '2027-04-01' });
+    const plain = makeRunConfig(ds, undefined, { dice: fool.dice, heat: {} }).base;
+    check('日替わり: エイプリルフールはスキル枠が無制限・経験値大幅アップ', fool.base.skillSlots >= 50 && fool.base.xpMul >= plain.xpMul * 2.5, `slots ${fool.base.skillSlots}, xp ${fool.base.xpMul}`);
+    const fg: any = new Game(fool);
+    const sk = CARDS.filter((c) => c.kind === 'skill' && fool.unlocked.has(c.id)).map((c) => c.id);
+    for (const id of sk.slice(0, 8)) fg.owned[id] = 1;
+    const more = sk.slice(8).find((id) => fg.eligible(CARD_MAP[id]));
+    check('日替わり: エイプリルフールはスキルを8個持っていてもまだ新しいスキルが出る', fg.skillCount >= 8 && !!more, `${fg.skillCount} / ${more}`);
+    check('日替わり: ホワイトデーの試練がある', dailyPlan('2027-03-14', 10, ids).name === DAILY.fixed['03-14']?.name && !!DAILY.fixed['03-14']);
+    let leaked = 0;
+    for (let i = 0; i < 400; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1 + i));
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+      if (dailyFixed(key)) continue;
+      if (dailyPlan(key, 10, ids).buffs.some((b) => DAILY_BUFFS[b].special)) leaked++;
+    }
+    check('日替わり: 記念日だけの恩恵（special）は普段の日に出ない', leaked === 0, `${leaked}`);
     check('日替わり: 特別な試練の盤面がシーズン仕様になる', makeRunConfig(ds, undefined, { daily: '2027-12-25' }).season === DAILY.fixed['12-25']?.season && !!DAILY.fixed['12-25']?.season);
     DAILY.fixed['2027-12-25'] = { theme: 7 };
     const both = dailyFixed('2027-12-25');

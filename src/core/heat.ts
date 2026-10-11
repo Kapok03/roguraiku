@@ -223,7 +223,7 @@ export function dailyPlan(date: string, maxCleared: number, diceIds: string[]): 
     const id = mods.splice(Math.floor(rnd() * mods.length) % mods.length, 1)[0];
     heat[id] = 1;
   }
-  const bpool = (DAILY.buffPool.length ? DAILY.buffPool : Object.keys(DAILY_BUFFS)).filter((b) => b in DAILY_BUFFS);
+  const bpool = (DAILY.buffPool.length ? DAILY.buffPool : Object.keys(DAILY_BUFFS).filter((b) => !DAILY_BUFFS[b].special)).filter((b) => b in DAILY_BUFFS);
   let buffs: string[] = [];
   for (let i = 0; i < DAILY.buffs && bpool.length; i++) buffs.push(bpool.splice(Math.floor(rnd() * bpool.length) % bpool.length, 1)[0]);
   const fix = dailyFixed(date);

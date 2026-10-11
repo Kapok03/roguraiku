@@ -25,7 +25,7 @@ const KIND_TAG: Record<string, string> = {
 };
 
 /** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
-export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '', badgeSeen: false, heatOpen: false };
+export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '', badgeSeen: false, heatOpen: false, dailyInfo: 'dice' as 'dice' | 'stage' };
 /** 図鑑の敵の絞り込み（複数選択。同じ行の中はどれか、行どうしは全部を満たすもの） */
 export const enemyFilter = { type: new Set<string>(), stage: new Set<number>(), wave: new Set<string>() };
 
@@ -351,6 +351,19 @@ export function dailyCountdown(now = new Date()): string {
   return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`;
 }
 
+/** 日替わり: what the stage tile shows when tapped — strength, the enemies that come and the bosses */
+function dailyStageInfo(plan: { theme: number; threat: number; season?: string }): string {
+  const foes = Object.values(ENEMIES).filter((e) => !e.boss && e.themes?.includes(plan.theme));
+  const common = Object.values(ENEMIES).filter((e) => !e.boss && !e.themes && e.desc);
+  const pair = STAGE_BOSSES[plan.theme];
+  const bosses = pair ? pair.map((k, i) => `W${(i + 1) * 10} ${ENEMIES[k].name}`) : [...new Set(mixedBossPool(plan.theme).flat())].map((k) => ENEMIES[k].name);
+  const chip = (e: EnemyDef) => `<span class="dly-foe"><i style="background:#${e.color.toString(16).padStart(6, '0')}"></i>${e.name}</span>`;
+  return `<b>${THEMES[plan.theme]?.name ?? ''}・${threatLabel(plan.threat)}</b>
+    <div class="dly-stat">敵HP <em>×${threatHp(plan.threat).toFixed(1)}</em> ・ 攻撃/速度UP ／ コイン <em>×${threatGold(plan.threat).toFixed(2)}</em></div>
+    <div class="dly-foes"><small>出現する敵</small>${foes.map(chip).join('')}${common.length ? `<span class="dly-foe more">＋共通の敵</span>` : ''}</div>
+    <div class="dly-foes"><small>${pair ? 'ボス' : 'ボス（いずれか）'}</small>${bosses.map((b) => `<span class="dly-foe boss">${icon('skullx', 11)}${b}</span>`).join('')}<span class="dly-foe boss">${icon('skullx', 11)}W30 ${ENEMIES.boss_lord?.name ?? '魔王'}</span></div>`;
+}
+
 /**
  * 日替わりの試練: an overview before playing — today's name, the time left, the streak week,
  * stage + dice, the 刻印 (bad) and 恩恵 (good) side by side, the reward, then the button.
@@ -389,6 +402,7 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     }
   }
   const owned = isDiceUnlocked(save, dice.id);
+  const info = uiFilter.dailyInfo;
   return `
   <div class="logo small"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
   <div class="card-panel play-panel dly">
@@ -408,10 +422,10 @@ function dailyPanel(save: SaveData, modeRow: string): string {
       <div class="dly-week">${week}</div>
     </div>
     <div class="dly-load">
-      <div class="dly-tile"><small>ステージ</small><b>${THEMES[plan.theme]?.name ?? ''}</b><span>${threatLabel(plan.threat)}${plan.season ? ` ・ ${SEASONS[plan.season].name}仕様` : ''}</span></div>
-      <div class="dly-tile"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b><span>${owned ? '所持' : '未所持でも使える'}</span></div>
+      <button class="dly-tile ${info === 'stage' ? 'sel' : ''}" data-act="daily-info" data-info="stage"><small>ステージ ${icon('info', 11)}</small><b>${THEMES[plan.theme]?.name ?? ''}</b><span>${threatLabel(plan.threat)}${plan.season ? ` ・ ${SEASONS[plan.season].name}仕様` : ''}</span></button>
+      <button class="dly-tile ${info === 'dice' ? 'sel' : ''}" data-act="daily-info" data-info="dice"><small>ダイス ${icon('info', 11)}</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b><span>${owned ? '所持' : '未所持でも使える'}</span></button>
     </div>
-    <div class="dly-dice-desc">${hiNum(dice.desc)}</div>
+    <div class="dly-info ${info}">${info === 'stage' ? dailyStageInfo(plan) : `<b>${dice.name}</b>${hiNum(dice.desc)}`}</div>
     <div class="dly-mods">
       <div class="dly-col"><div class="dly-h bad">${icon('skull', 13)}刻印（不利）</div>${bad || '<div class="dly-none">なし</div>'}</div>
       <div class="dly-col"><div class="dly-h good">${icon('star', 13)}恩恵（有利）</div>${good || '<div class="dly-none">なし</div>'}</div>
@@ -834,7 +848,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
     </div>
     <div class="build-row">${skillPips(g)}</div>
     <div class="stat-line">
-      <span>スキル枠 <b>${slotsUsed}/${s.skillSlots}</b></span>
+      <span>スキル枠 <b>${slotsUsed}/${s.skillSlots >= 50 ? "∞" : s.skillSlots}</b></span>
       <span>攻撃 <b>${fmt(s.atk)}</b></span>
       <span>装填 <b>${s.reloadTime.toFixed(2)}s</b></span>
       <span>投擲数 <b>${s.dicePerThrow}</b></span>

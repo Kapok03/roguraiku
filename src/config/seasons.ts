@@ -16,6 +16,7 @@
  *   hat    : 敵の頭の飾り（'witch' 魔女帽子 / 'santa' サンタ帽 / 'band' はちまき / 'flower' 花かんざし / 'straw' 麦わら帽子）
  *   hatColor / hatAccent : 飾りの色
  *   soldierHead : 兵士の頭（'pumpkin' かぼちゃ / 'snowman' 雪だるま / 'none' いつもの頭）
+ *   heroColor   : 自分のコマ（手前の王様）の色。書かなければいつもの赤。コマも hat の飾りをかぶる
  *
  * ■ SEASON_ORDER … 設定画面などに並ぶ順番
  */
@@ -34,6 +35,7 @@ export interface SeasonCfg {
   hatColor: number;
   hatAccent: number;
   soldierHead: 'pumpkin' | 'snowman' | 'none';
+  heroColor?: number;
 }
 
 export const SEASONS: Record<SeasonId, SeasonCfg> = {
@@ -46,14 +48,15 @@ export const SEASONS: Record<SeasonId, SeasonCfg> = {
   },
   christmas: {
     name: 'クリスマス', day: '12-25', before: 7, after: 0,
-    board: { tileA: '#f6f1e7', tileB: '#c9dfcf', border: '#7a1f1f', accent: '#d4a72c', inner: '#efe6d6', nest: '#1f5a3a', home: '#c0392b', homeAccent: '#d4a72c', bg: 0x0d1a2b, table: 0x8a5a44, portal: 0xd4a72c },
+    board: { tileA: '#f6f1e7', tileB: '#c9dfcf', border: '#7a1f1f', accent: '#d4a72c', inner: '#efe6d6', nest: '#4a1f3a', home: '#2a6e48', homeAccent: '#f6f1e7', bg: 0x0d1a2b, table: 0x8a5a44, portal: 0xd4a72c },
     dice: { body: 0xc0392b, pip: '#fff6e6' },
     hat: 'santa', hatColor: 0xc0392b, hatAccent: 0xf6f1e7,
     soldierHead: 'snowman',
+    heroColor: 0xd61f2c,
   },
   newyear: {
     name: 'お正月', day: '01-01', before: 4, after: 6,
-    board: { tileA: '#f8f1e2', tileB: '#e9c8a0', border: '#8c1c13', accent: '#d4a72c', inner: '#f2e3c8', nest: '#2d3a2e', home: '#c0392b', homeAccent: '#d4a72c', bg: 0x10141f, table: 0x9a6a3a, portal: 0xd4a72c },
+    board: { tileA: '#f8f1e2', tileB: '#e9c8a0', border: '#8c1c13', accent: '#d4a72c', inner: '#f2e3c8', nest: '#2d3a2e', home: '#d4a72c', homeAccent: '#8c1c13', bg: 0x10141f, table: 0x9a6a3a, portal: 0xd4a72c },
     dice: { body: 0xf8f1e2, pip: '#b3261e' },
     hat: 'band', hatColor: 0xf6f1e7, hatAccent: 0xc0392b,
     soldierHead: 'none',

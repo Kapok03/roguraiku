@@ -843,11 +843,14 @@ export function buildCommander(): THREE.Group {
   part(new THREE.CylinderGeometry(0.18, 0.42, 1, 16), red, [0, 0.85, 0], [1, 1, 1]);
   part(geo.cyl, red, [0, 1.38, 0], [0.62, 0.1, 0.62]);
   part(geo.sphereSmooth, red, [0, 1.72, 0], [0.62, 0.62, 0.62]);
-  part(geo.cyl, gold, [0, 2.06, 0], [0.42, 0.14, 0.42]);
+  // the crown (hidden while a シーズン hat is worn)
+  const crown: THREE.Mesh[] = [part(geo.cyl, gold, [0, 2.06, 0], [0.42, 0.14, 0.42])];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    part(geo.cone, gold, [Math.cos(a) * 0.17, 2.2, Math.sin(a) * 0.17], [0.09, 0.18, 0.09]);
+    crown.push(part(geo.cone, gold, [Math.cos(a) * 0.17, 2.2, Math.sin(a) * 0.17], [0.09, 0.18, 0.09]));
   }
+  g.userData.crown = crown;
+  g.userData.body = red;
   // invisible pivot kept for the throw animation (the whole piece hops)
   const arm = new THREE.Group();
   g.add(arm);
