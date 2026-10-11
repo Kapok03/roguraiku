@@ -789,7 +789,8 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
       const b = DAILY_BUFFS[id];
       DAILY.fixed['2031-02-03'] = { dice: 'd_basic', heat: {}, buffs: [id] };
       const c = makeRunConfig(ds, undefined, { daily: '2031-02-03' });
-      const want = b.op === 'mul' ? (b0[b.stat] as number) * (1 + b.v / 100) : b.op === 'div' ? (b0[b.stat] as number) / (1 + b.v / 100) : b.op === 'pct' ? (b0[b.stat] as number) + b.v / 100 : (b0[b.stat] as number) + b.v;
+      const v0 = (b0[b.stat] as number) * (b.stat === 'xpMul' ? 1 + DAILY.xpBonus / 100 : 1); // every daily already has +xpBonus% XP
+      const want = b.op === 'mul' ? v0 * (1 + b.v / 100) : b.op === 'div' ? v0 / (1 + b.v / 100) : b.op === 'pct' ? v0 + b.v / 100 : v0 + b.v;
       const ok = near(c.base[b.stat] as number, want, 1e-6) && JSON.stringify(c.buffs) === JSON.stringify([id]);
       if (!ok) console.log('  buff', id, c.base[b.stat], want);
       return ok;
@@ -805,6 +806,10 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
       const p = specials[i];
       return (!f.season || (p.season === f.season && f.season in SEASONS)) && (!f.dice || p.dice === f.dice) && (!f.buffs || JSON.stringify(p.buffs) === JSON.stringify(f.buffs)) && Object.keys(f.heat ?? {}).every((h) => (HEAT_MODS as any)[h] && (f.heat as any)[h] <= (HEAT_MODS as any)[h].maxRank);
     }));
+    DAILY.fixed['2031-02-04'] = { dice: 'd_basic', heat: {}, buffs: [] };
+    const dx = makeRunConfig(ds, undefined, { daily: '2031-02-04' });
+    delete DAILY.fixed['2031-02-04'];
+    check(`日替わり: いつも獲得経験値 +${DAILY.xpBonus}%（恩恵とは別）`, near(dx.base.xpMul, b0.xpMul * (1 + DAILY.xpBonus / 100), 1e-6) && dx.buffs!.length === 0, `${dx.base.xpMul} / ${b0.xpMul}`);
     const fool = makeRunConfig(ds, undefined, { daily: '2027-04-01' });
     const plain = makeRunConfig(ds, undefined, { dice: fool.dice, heat: {} }).base;
     check('日替わり: エイプリルフールはスキル枠が無制限・経験値大幅アップ', fool.base.skillSlots >= 50 && fool.base.xpMul >= plain.xpMul * 2.5, `slots ${fool.base.skillSlots}, xp ${fool.base.xpMul}`);

@@ -30,6 +30,7 @@
  *   threatBelow : 危険度 = クリア済みの最高危険度 から 0〜threatBelow だけ下（ランダム。開発者モードは危険度20が最高扱い）
  *   dice        : 出てくるダイス（空 [] なら全部。持っていないダイスも使える）
  *   noRepeatDice: true なら前の日と同じダイスにならない（候補を1周するまで同じダイスが出ない順番で回る）
+ *   xpBonus     : 日替わりの試練ではいつも獲得経験値 +xpBonus%（恩恵とは別。日替わりの画面の説明文に表示）
  *   rewardMul   : その日初めてクリアした時の報酬 = 危険度クリア報酬 × rewardMul
  *   streakBonus : 連続日数1日ごとの報酬 +%（最大 streakMax 日分）
  *   fixed       : 特定の日だけ内容を決める（書いた項目だけ上書き）
@@ -153,7 +154,7 @@ export interface DailyFixed {
 
 export const DAILY: {
   unlockClear: number; mods: number; modPool: HeatId[]; buffs: number; buffPool: string[]; themes: number[]; threatBelow: number; dice: string[]; noRepeatDice: boolean;
-  rewardMul: number; streakBonus: number; streakMax: number; fixed: Record<string, DailyFixed>;
+  xpBonus: number; rewardMul: number; streakBonus: number; streakMax: number; fixed: Record<string, DailyFixed>;
 } = {
   unlockClear: 0,
   mods: 2,
@@ -179,6 +180,7 @@ export const DAILY: {
     '12-31': { name: '大晦日の試練', season: 'newyear', theme: 10, heat: { hp: 1, dmg: 1, boss: 1 }, buffs: ['might', 'haste'] }, // 大晦日：混沌の盤で1年の締めくくり
     // '2026-12-25': { theme: 0 }, // 年まで書くとその年だけ
   },
+  xpBonus: 50,
   rewardMul: 1.5,
   streakBonus: 10,
   streakMax: 7,

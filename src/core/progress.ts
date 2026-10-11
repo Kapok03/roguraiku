@@ -36,7 +36,10 @@ export function makeRunConfig(save: SaveData, seed?: number, opt: RunOptions = {
   const heat: HeatRanks = plan ? plan.heat : opt.heat ?? (heatUnlocked(save) ? { ...(save.heat ?? {}) } : {});
   const base = metaStats(save, dice.id);
   applyHeatStats(base, heat);
-  if (plan) applyDailyBuffs(base, plan.buffs);
+  if (plan) {
+    base.xpMul *= 1 + DAILY.xpBonus / 100; // every 日替わりの試練: more XP (not one of the 恩恵)
+    applyDailyBuffs(base, plan.buffs);
+  }
   return {
     base,
     unlocked,
