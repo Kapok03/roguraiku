@@ -1,4 +1,6 @@
 import { SEASONS, SEASON_ORDER, type SeasonId } from '../config/seasons';
+import { TEXT2 as X } from '../config/text_part2';
+import { fillText } from '../config/cards';
 import { dayDiff, todayKey } from './heat';
 import type { StageTheme } from './themes';
 import type { SaveData } from './meta';
@@ -66,7 +68,7 @@ export function autoSeason(save: SaveData, follow = !save.debug): string | null 
     const up = upcomingSeason(today);
     if (up !== st.season) {
       st.season = up;
-      msg = `シーズンが${SEASONS[up].name}に切り替わりました`;
+      msg = fillText(X.season.changed, { name: SEASONS[up].name });
     }
   }
   if (st.seasonAuto === false) return msg;
@@ -77,7 +79,7 @@ export function autoSeason(save: SaveData, follow = !save.debug): string | null 
     log[cur.key] = 'on';
     if (st.season !== cur.id) {
       st.season = cur.id;
-      msg = `${SEASONS[cur.id].name}シーズンが始まりました！`;
+      msg = fillText(X.season.started, { name: SEASONS[cur.id].name });
     }
   }
   return msg;

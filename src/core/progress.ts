@@ -1,4 +1,6 @@
 import { UPGRADES } from '../config/balance';
+import { TEXT2 as X } from '../config/text_part2';
+import { fillText } from '../config/cards';
 import { effectiveToday } from './season';
 import { creditRun } from './achievements';
 import { CARDS } from './cards';
@@ -327,10 +329,10 @@ export function researchLocked(save: SaveData, it: { reqWave?: number; reqClear?
 /** what is still needed to unlock (wave first, then threat) */
 export function reqText(save: SaveData, it: { id?: string; reqWave?: number; reqClear?: number; reqHeat?: number }, verb: string): string {
   const gat = it.id ? gaugeAt(it.id) : undefined;
-  if (gat !== undefined && !gaugeUnlocked(save, it.id!)) return `刻印ゲージ${gat}で${verb}`;
-  if (!waveReqMet(save, it.reqWave)) return `ウェーブ${it.reqWave}クリアで${verb}`;
-  if (it.reqClear !== undefined && save.maxThreatCleared < it.reqClear) return `危険度${it.reqClear}クリアで${verb}`;
-  return `刻印${it.reqHeat}pt以上でクリアすると${verb}`;
+  if (gat !== undefined && !gaugeUnlocked(save, it.id!)) return fillText(X.req.gauge, { n: gat, verb });
+  if (!waveReqMet(save, it.reqWave)) return fillText(X.req.wave, { n: it.reqWave ?? 0, verb });
+  if (it.reqClear !== undefined && save.maxThreatCleared < it.reqClear) return fillText(X.req.clear, { n: it.reqClear, verb });
+  return fillText(X.req.heat, { n: it.reqHeat ?? 0, verb });
 }
 
 export function canResearch(save: SaveData, id: string): boolean {

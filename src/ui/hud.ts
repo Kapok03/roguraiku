@@ -1,4 +1,5 @@
 import { CARDS, CARD_MAP, evoNeeds } from '../core/cards';
+import { TEXT2 as X } from '../config/text_part2';
 import { ENEMIES, FINAL_WAVE } from '../core/enemies';
 import type { Game } from '../core/game';
 import { fmt } from '../render/world';
@@ -45,17 +46,17 @@ export class Hud {
           <div class="xp-row"><div class="lvl">Lv 1</div><div class="xpbar"><i></i></div></div>
         </div>
         <div class="hud-right">
-          <button class="btn-icon" data-act="pause" aria-label="一時停止">${icon('pause', 20)}</button>
-          <button class="btn-icon speed" data-act="speed" aria-label="速度切替">×1</button>
+          <button class="btn-icon" data-act="pause" aria-label="${X.hud.pause}">${icon('pause', 20)}</button>
+          <button class="btn-icon speed" data-act="speed" aria-label="${X.hud.speed}">×1</button>
           <div class="coins">${icon('coin', 14)}<span>0</span></div>
         </div>
       </div>
       <div class="boss-bar"><div class="boss-name"></div><div class="bar"><i></i><b class="boss-shield"></b></div></div>
       <div class="banner"><h2></h2><p></p></div>
-      <div class="tutorial"><div class="hand">${icon('fist', 44)}</div><p>狙いたい場所をタップしてサイコロを投げよう！</p></div>
+      <div class="tutorial"><div class="hand">${icon('fist', 44)}</div><p>${X.hud.tutorial}</p></div>
       <div class="hud-bottom">
         <div class="skills"></div>
-        <div class="stock"><div class="stock-dice"></div><div class="stock-label">ストック</div></div>
+        <div class="stock"><div class="stock-dice"></div><div class="stock-label">${X.hud.stock}</div></div>
       </div>`;
     this.waveNum = this.q('.wave-label b');
     this.waveBar = this.q('.wave-box .mini-bar i');
@@ -162,9 +163,9 @@ export class Hud {
     if (boss) {
       if (!this.boss.classList.contains('on')) {
         this.boss.classList.add('on');
-        this.bossName.textContent = ENEMIES[boss.kind].name + (boss.enraged ? '（激昂）' : '');
+        this.bossName.textContent = ENEMIES[boss.kind].name + (boss.enraged ? X.hud.enraged : '');
       }
-      if (boss.enraged) this.bossName.textContent = ENEMIES[boss.kind].name + '（激昂）';
+      if (boss.enraged) this.bossName.textContent = ENEMIES[boss.kind].name + X.hud.enraged;
       this.bossFill.style.width = `${(boss.hp / boss.maxHp) * 100}%`;
       (this.boss.querySelector('.boss-shield') as HTMLElement).style.width = boss.maxBarrier > 0 ? `${(boss.barrier / boss.maxBarrier) * 100}%` : '0';
     } else this.boss.classList.remove('on');

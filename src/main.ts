@@ -1,5 +1,6 @@
 import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, forceAllAchievements, resetAllAchievements, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
 import { fillText } from './config/cards';
+import { TEXT2 as X } from './config/text_part2';
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
@@ -310,7 +311,7 @@ class App {
       if (buyResearch(this.save, d.research)) {
         audio.play('chest');
         const it = CARD_MAP[d.research]?.name ?? DICE_MAP[d.research]?.name;
-        this.toast(`「${it}」を研究した！`);
+        this.toast(fillText(X.toast.researched, { name: it ?? '' }));
         this.persist();
         this.refreshMeta();
       } else audio.play('error');
@@ -341,7 +342,7 @@ class App {
     if (d.spawn && this.game) {
       this.game.debugSpawn(d.spawn as EnemyKind, this.spawnCount);
       audio.play('buy');
-      this.toast(`${ENEMIES[d.spawn as EnemyKind].name} ×${this.spawnCount} を出現させた`);
+      this.toast(fillText(X.toast.spawned, { name: ENEMIES[d.spawn as EnemyKind].name, n: this.spawnCount }));
       return;
     }
     if (d.dbgcard && this.game) {
@@ -363,7 +364,7 @@ class App {
       if (d.toggle === 'season' || d.toggle === 'seasonAuto') {
         if (d.toggle === 'season') {
           s.season = s.season && s.season !== 'none' ? 'none' : upcomingSeason(effectiveToday(this.save));
-          this.toast(s.season !== 'none' ? `${SEASONS[s.season].name}仕様になりました` : 'シーズンをOFFにしました');
+          this.toast(s.season !== 'none' ? fillText(X.toast.seasonOn, { name: SEASONS[s.season].name }) : X.toast.seasonOff);
         } else s.seasonAuto = s.seasonAuto === false;
         this.applySettings();
         this.persist();
@@ -392,8 +393,8 @@ class App {
         const fn = { 'up-all': debugMaxAllUpgrades, 'up-reset': debugResetAllUpgrades, 'res-all': debugResearchAll, 'res-reset': debugResetAllResearch }[d.act];
         const n = fn(this.save);
         audio.play(n ? 'buy' : 'click');
-        const what = d.act.startsWith('up') ? '強化' : '研究';
-        this.toast(n === 0 ? `変更はありません` : d.act.endsWith('all') ? (what === '強化' ? `強化を${n}レベル分 購入しました` : `${n}件を研究しました`) : `${what}を${n}件 無かったことにしました`);
+        const up = d.act.startsWith('up');
+        this.toast(fillText(n === 0 ? X.toast.noChange : d.act.endsWith('all') ? (up ? X.toast.upgradeAll : X.toast.researchAll) : up ? X.toast.upgradeReset : X.toast.researchReset, { n }));
         this.persist();
         this.refreshMeta();
         return;
@@ -403,7 +404,7 @@ class App {
       case 'ach-reset-all': {
         const n = d.act === 'ach-force-all' ? forceAllAchievements(this.save) : resetAllAchievements(this.save);
         audio.play('click');
-        this.toast(d.act === 'ach-force-all' ? `${n}件を達成にしました` : `${n}件を未達成に戻しました`);
+        this.toast(fillText(d.act === 'ach-force-all' ? X.toast.achForceAll : X.toast.achResetAll, { n }));
         uiFilter.badge = '';
         this.persist();
         // redraw without re-checking, so undone ones stay undone
@@ -455,11 +456,11 @@ class App {
         break;
       case 'reset':
         audio.play('click');
-        this.confirm('セーブデータを削除', '本当に削除しますか？<br>コイン・強化・研究がすべて消え、元に戻せません。', '削除する', () => {
+        this.confirm(X.confirm.deleteTitle, X.confirm.deleteBody, X.confirm.deleteOk, () => {
           this.save = resetSave();
           this.applySettings();
           this.showHub();
-          this.toast('セーブデータを削除しました');
+          this.toast(X.toast.saveDeleted);
         }, true);
         break;
       case 'modal-ok': {
@@ -484,7 +485,7 @@ class App {
       case 'coindebug-off':
         this.save.coinDebug = false;
         this.persist();
-        this.toast('ゴールド編集モードをOFFにしました');
+        this.toast(X.toast.coinDebugOff);
         this.screen(settingsHtml(this.save), 'dim', false);
         break;
       case 'edit-coins':
@@ -510,7 +511,7 @@ class App {
         this.save.debugSeasonLog = {};
         audio.play('click');
         this.persist();
-        this.toast('シーズンの自動切り替えの記録をリセットしました');
+        this.toast(X.toast.seasonLogReset);
         break;
       case 'dbgdate-today':
         this.save.debugDate = undefined;
@@ -522,7 +523,7 @@ class App {
       case 'debug-off':
         this.save.debug = false;
         this.persist();
-        this.toast('デバッグモードをOFFにしました');
+        this.toast(X.toast.debugOff);
         this.screen(settingsHtml(this.save), 'dim', false);
         break;
       case 'pause-codex':
@@ -565,7 +566,7 @@ class App {
         break;
       case 'retreat':
         audio.play('click');
-        this.confirm('ゲームを終える', 'ここで終了しますか？<br>ここまでに集めたコインは持ち帰れます。', '終了する', () => this.finishRun());
+        this.confirm(X.confirm.quitTitle, X.confirm.quitBody, X.confirm.quitOk, () => this.finishRun());
         break;
       case 'reroll':
         if (this.game?.reroll()) {
@@ -625,7 +626,7 @@ class App {
           if (this.save.dailyLog) this.save.dailyLog.clears = 0;
         }
         audio.play('click');
-        this.toast(d.act === 'gauge-max' ? `刻印ゲージ ${heatGauge(this.save)}（すべての報酬を解放）` : '刻印の記録とゲージを0に戻しました');
+        this.toast(d.act === 'gauge-max' ? fillText(X.toast.gaugeMax, { n: heatGauge(this.save) }) : X.toast.gaugeReset);
         this.persist();
         this.refreshHub();
         break;
@@ -681,16 +682,15 @@ class App {
   /** the page was reloaded / closed during a run → ask whether to continue from the start of that wave */
   private offerContinue() {
     const r = this.save.run!;
-    const mode = r.endless ? 'エンドレス' : r.threat === 0 ? '通常' : `危険度 ${r.threat}`;
+    const mode = r.endless ? X.confirm.modeEndless : r.threat === 0 ? X.confirm.modeNormal : fillText(X.confirm.modeThreat, { n: r.threat });
     const mm = Math.floor(r.runTime / 60);
     this.confirm(
-      '前回のゲームが途中です',
-      `<b>${themeOf(r.threat).name}</b>（${mode}）<br>ウェーブ <b>${r.cp.wave}</b> ・ Lv ${r.cp.level} ・ プレイ時間 ${mm}分<br><br>` +
-        `ウェーブ${r.cp.wave}の最初から続けますか？<br><small style="color:var(--muted)">やめる場合、それまでのコインは持ち帰れます。</small>`,
-      '続きから',
+      X.confirm.continueTitle,
+      fillText(X.confirm.continueBody, { stage: themeOf(r.threat).name, mode, wave: r.cp.wave, lv: r.cp.level, min: mm }),
+      X.confirm.continueOk,
       () => this.startRun(r),
       false,
-      { label: 'やめる', onCancel: () => {
+      { label: X.confirm.continueNo, onCancel: () => {
         this.save.run = null;
         this.persist();
         this.creditPending();
@@ -709,7 +709,7 @@ class App {
     this.save.bestWave = Math.max(this.save.bestWave, p.wave);
     this.save.pending = null;
     this.persist();
-    if (gold > 0) setTimeout(() => this.toast(`前回のゲームの戦利品 +${fmt(gold)} コイン`), 600);
+    if (gold > 0) setTimeout(() => this.toast(fillText(X.toast.pendingLoot, { coins: fmt(gold) })), 600);
     this.refreshHub();
   }
 
@@ -737,7 +737,7 @@ class App {
       <h2>${title}</h2>
       <p class="modal-text">${body}</p>
       <div class="modal-actions">
-        <button class="btn-main ghost" data-act="modal-cancel">${cancel?.label ?? 'キャンセル'}</button>
+        <button class="btn-main ghost" data-act="modal-cancel">${cancel?.label ?? X.confirm.cancel}</button>
         <button class="btn-main ${danger ? 'danger' : 'gold'}" data-act="modal-ok">${ok}</button>
       </div>`);
     this.modalOk = onOk;
@@ -754,11 +754,11 @@ class App {
     this.secretTaps = [];
     audio.play('chest');
     this.openModal(`
-      <h2>コード入力</h2>
-      <input class="code-input" id="code-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="コードを入力">
+      <h2>${X.confirm.codeTitle}</h2>
+      <input class="code-input" id="code-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="${X.confirm.codePlaceholder}">
       <div class="modal-actions">
-        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
-        <button class="btn-main gold" data-act="code-ok">決定</button>
+        <button class="btn-main ghost" data-act="modal-cancel">${X.confirm.cancel}</button>
+        <button class="btn-main gold" data-act="code-ok">${X.confirm.ok}</button>
       </div>`);
     const input = document.getElementById('code-input') as HTMLInputElement;
     input.focus();
@@ -771,13 +771,13 @@ class App {
   private openCoinEditor() {
     audio.play('click');
     this.openModal(`
-      <h2>ゴールドを編集</h2>
-      <p class="modal-text">好きな金額を入力（例：50000、1.5M、2B）</p>
+      <h2>${X.confirm.coinsTitle}</h2>
+      <p class="modal-text">${X.confirm.coinsBody}</p>
       <input class="code-input" id="coin-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24" value="${Math.floor(this.save.coins)}">
       <div class="coin-quick">${[0, 1000, 100_000, 10_000_000, 1_000_000_000].map((v) => `<button class="chip-btn" data-coinset="${v}">${fmt(v)}</button>`).join('')}</div>
       <div class="modal-actions">
-        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
-        <button class="btn-main gold" data-act="coins-ok">決定</button>
+        <button class="btn-main ghost" data-act="modal-cancel">${X.confirm.cancel}</button>
+        <button class="btn-main gold" data-act="coins-ok">${X.confirm.ok}</button>
       </div>`);
     const input = document.getElementById('coin-input') as HTMLInputElement;
     input.focus();
@@ -802,13 +802,13 @@ class App {
     this.hpEditResume = () => { this.gameStopped = wasStopped; };
     const max = g.stats.wallMaxHp;
     this.openModal(`
-      <h2>HPを変更</h2>
-      <p class="modal-text">今のHP ${fmt(Math.max(0, g.wallHp))} / 最大 ${fmt(max)}<br>好きな数字を入力（最大HPを超える数字は最大HPになる）${g.invincible ? '<br><b>※ 無敵ONの間はHPが最大に戻ります</b>' : ''}</p>
+      <h2>${X.confirm.hpTitle}</h2>
+      <p class="modal-text">${fillText(X.confirm.hpBody, { hp: fmt(Math.max(0, g.wallHp)), max: fmt(max) })}${g.invincible ? X.confirm.hpGod : ''}</p>
       <input class="code-input" id="hp-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24" value="${Math.ceil(Math.max(0, g.wallHp))}">
-      <div class="coin-quick">${[['1', 1], ['10%', max * 0.1], ['30%', max * 0.3], ['50%', max * 0.5], ['最大', max]].map(([l, v]) => `<button class="chip-btn" data-hpset="${Math.max(1, Math.round(v as number))}">${l}</button>`).join('')}</div>
+      <div class="coin-quick">${[['1', 1], ['10%', max * 0.1], ['30%', max * 0.3], ['50%', max * 0.5], [X.confirm.hpMax, max]].map(([l, v]) => `<button class="chip-btn" data-hpset="${Math.max(1, Math.round(v as number))}">${l}</button>`).join('')}</div>
       <div class="modal-actions">
-        <button class="btn-main ghost" data-act="modal-cancel">キャンセル</button>
-        <button class="btn-main gold" data-act="hp-ok">決定</button>
+        <button class="btn-main ghost" data-act="modal-cancel">${X.confirm.cancel}</button>
+        <button class="btn-main gold" data-act="hp-ok">${X.confirm.ok}</button>
       </div>`);
     this.modalCancel = () => this.hpEditResume?.();
     const input = document.getElementById('hp-input') as HTMLInputElement;
@@ -841,7 +841,7 @@ class App {
     this.hpEditResume?.();
     this.hpEditResume = null;
     audio.play('buy');
-    this.toast(`HPを ${fmt(g.wallHp)} にしました`);
+    this.toast(fillText(X.toast.hpSet, { n: fmt(g.wallHp) }));
   }
 
   private submitCoins() {
@@ -858,7 +858,7 @@ class App {
     this.persist();
     this.closeModal();
     audio.play('buy');
-    this.toast(`ゴールドを ${fmt(v)} にしました`);
+    this.toast(fillText(X.toast.coinsSet, { n: fmt(v) }));
     if (this.mode === 'hub') this.refreshHub();
   }
 
@@ -873,7 +873,7 @@ class App {
       this.persist();
       this.closeModal();
       audio.play('victory');
-      this.toast('ゴールド編集モードON：メニューのゴールドをタップで編集');
+      this.toast(X.toast.coinDebugOn);
       this.screen(settingsHtml(this.save), 'dim', false);
       // 隠し実績「開発者の力」（config/achievements.ts で code: 'kapokm' のバッジ）
       window.setTimeout(() => this.noteAchievements(), 1400);
@@ -890,7 +890,7 @@ class App {
       this.persist();
       this.closeModal();
       audio.play('victory');
-      this.toast('デバッグモードON');
+      this.toast(X.toast.debugOn);
       this.screen(settingsHtml(this.save), 'dim', false);
       // 隠し実績「開発者の鍵」
       window.setTimeout(() => this.noteAchievements(), 1400);
@@ -932,23 +932,23 @@ class App {
     const p = document.createElement('div');
     p.className = `debug-panel ${this.dbgCollapsed ? 'collapsed' : ''}`;
     p.innerHTML = `
-      <button data-dbg="collapse" class="dbg-toggle">${this.dbgCollapsed ? '▼ デバッグ' : '▲ たたむ'}</button>
-      <button data-dbg="god" class="${this.game.invincible ? 'on' : ''}">無敵 ${this.game.invincible ? 'ON' : 'OFF'}</button>
-      <button data-dbg="freeze" class="${this.game.freezeEnemies ? 'on' : ''}">敵の停止 ${this.game.freezeEnemies ? 'ON' : 'OFF'}</button>
-      <button data-dbg="gamestop" class="${this.gameStopped ? 'on' : ''}">ゲームの停止 ${this.gameStopped ? 'ON' : 'OFF'}</button>
-      <button data-dbg="wave">次のウェーブへ</button>
-      <button data-dbg="kill">敵を全滅</button>
-      <button data-dbg="level">レベルアップ</button>
-      <button data-dbg="chest">宝箱</button>
-      <button data-dbg="hp">HPを変更</button>
-      <button data-dbg="nolevel" class="${this.game.blockLevelUps ? 'on' : ''}">レベルアップ・宝箱停止 ${this.game.blockLevelUps ? 'ON' : 'OFF'}</button>
-      <button data-dbg="cards">カードを選ぶ</button>
-      <button data-dbg="spawn">敵を出現</button>
-      <button data-dbg="meta">タイトルの強化</button>
-      <button data-dbg="reload">装填無視 OFF</button>
-      <button data-dbg="autopick" class="${this.autoPick ? 'on' : ''}">自動選択 ${this.autoPick ? 'ON' : 'OFF'}</button>
-      <button data-dbg="info" class="${this.infoOn ? 'on' : ''}">情報表示 ${this.infoOn ? 'ON' : 'OFF'}</button>
-      <button data-dbg="speed">速度 ×1</button>`;
+      <button data-dbg="collapse" class="dbg-toggle">${this.dbgCollapsed ? X.debugBar.open : X.debugBar.close}</button>
+      <button data-dbg="god" class="${this.game.invincible ? 'on' : ''}">${dbgOnOff(X.debugBar.god, this.game.invincible)}</button>
+      <button data-dbg="freeze" class="${this.game.freezeEnemies ? 'on' : ''}">${dbgOnOff(X.debugBar.freeze, this.game.freezeEnemies)}</button>
+      <button data-dbg="gamestop" class="${this.gameStopped ? 'on' : ''}">${dbgOnOff(X.debugBar.gameStop, this.gameStopped)}</button>
+      <button data-dbg="wave">${X.debugBar.nextWave}</button>
+      <button data-dbg="kill">${X.debugBar.kill}</button>
+      <button data-dbg="level">${X.debugBar.levelUp}</button>
+      <button data-dbg="chest">${X.debugBar.chest}</button>
+      <button data-dbg="hp">${X.debugBar.hp}</button>
+      <button data-dbg="nolevel" class="${this.game.blockLevelUps ? 'on' : ''}">${dbgOnOff(X.debugBar.noLevel, this.game.blockLevelUps)}</button>
+      <button data-dbg="cards">${X.debugBar.cards}</button>
+      <button data-dbg="spawn">${X.debugBar.spawn}</button>
+      <button data-dbg="meta">${X.debugBar.meta}</button>
+      <button data-dbg="reload">${dbgOnOff(X.debugBar.reload, false)}</button>
+      <button data-dbg="autopick" class="${this.autoPick ? 'on' : ''}">${dbgOnOff(X.debugBar.autoPick, this.autoPick)}</button>
+      <button data-dbg="info" class="${this.infoOn ? 'on' : ''}">${dbgOnOff(X.debugBar.info, this.infoOn)}</button>
+      <button data-dbg="speed">${fillText(X.debugBar.speed, { n: 1 })}</button>`;
     p.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-dbg]') as HTMLElement | null;
       const g = this.game;
@@ -967,28 +967,28 @@ class App {
           // fold the panel away so it doesn't cover the board
           this.dbgCollapsed = !this.dbgCollapsed;
           p.classList.toggle('collapsed', this.dbgCollapsed);
-          b.textContent = this.dbgCollapsed ? '▼ デバッグ' : '▲ たたむ';
+          b.textContent = this.dbgCollapsed ? X.debugBar.open : X.debugBar.close;
           break;
         case 'info':
           this.infoOn = !this.infoOn;
-          b.textContent = `情報表示 ${this.infoOn ? 'ON' : 'OFF'}`;
+          b.textContent = dbgOnOff(X.debugBar.info, this.infoOn);
           b.classList.toggle('on', this.infoOn);
           this.syncInfoPanel();
           break;
         case 'nolevel':
           g.blockLevelUps = !g.blockLevelUps;
-          b.textContent = `レベルアップ・宝箱停止 ${g.blockLevelUps ? 'ON' : 'OFF'}`;
+          b.textContent = dbgOnOff(X.debugBar.noLevel, g.blockLevelUps);
           b.classList.toggle('on', g.blockLevelUps);
           break;
         case 'gamestop':
           // everything stands still (enemies, dice, timers, effects) but the debug buttons keep working
           this.gameStopped = !this.gameStopped;
-          b.textContent = `ゲームの停止 ${this.gameStopped ? 'ON' : 'OFF'}`;
+          b.textContent = dbgOnOff(X.debugBar.gameStop, this.gameStopped);
           b.classList.toggle('on', this.gameStopped);
           break;
         case 'freeze':
           g.freezeEnemies = !g.freezeEnemies;
-          b.textContent = `敵の停止 ${g.freezeEnemies ? 'ON' : 'OFF'}`;
+          b.textContent = dbgOnOff(X.debugBar.freeze, g.freezeEnemies);
           b.classList.toggle('on', g.freezeEnemies);
           break;
         case 'spawn':
@@ -1000,7 +1000,7 @@ class App {
           break;
         case 'god':
           g.invincible = !g.invincible;
-          b.textContent = `無敵 ${g.invincible ? 'ON' : 'OFF'}`;
+          b.textContent = dbgOnOff(X.debugBar.god, g.invincible);
           b.classList.toggle('on', g.invincible);
           break;
         case 'wave':
@@ -1023,18 +1023,18 @@ class App {
           break;
         case 'autopick':
           this.autoPick = !this.autoPick;
-          b.textContent = `自動選択 ${this.autoPick ? 'ON' : 'OFF'}`;
+          b.textContent = dbgOnOff(X.debugBar.autoPick, this.autoPick);
           b.classList.toggle('on', this.autoPick);
           break;
         case 'reload':
           g.infiniteStock = !g.infiniteStock;
-          b.textContent = `装填無視 ${g.infiniteStock ? 'ON' : 'OFF'}`;
+          b.textContent = dbgOnOff(X.debugBar.reload, g.infiniteStock);
           b.classList.toggle('on', g.infiniteStock);
           break;
         case 'speed': {
           const steps = [1, 2, 4, 8];
           this.timeScale = steps[(steps.indexOf(this.timeScale) + 1) % steps.length];
-          b.textContent = `速度 ×${this.timeScale}`;
+          b.textContent = fillText(X.debugBar.speed, { n: this.timeScale });
           this.hud.setSpeedLabel(this.timeScale);
           break;
         }
@@ -1135,7 +1135,7 @@ class App {
       const b = document.createElement('button');
       b.className = 'choice-return';
       b.dataset.act = 'show-choice';
-      b.innerHTML = 'カード選択に戻る';
+      b.innerHTML = X.hud.backToChoice;
       this.screens.appendChild(b);
     }
   }
@@ -1281,7 +1281,7 @@ class App {
     clearTimeout(this.buyRepeat.timer);
     if (this.buyRepeat.count > 0) {
       this.persist();
-      this.toast(`${this.buyRepeat.count}回 ${this.buyRepeat.undo ? '戻しました' : '強化しました'}`);
+      this.toast(fillText(this.buyRepeat.undo ? X.toast.buyRepeatUndo : X.toast.buyRepeat, { n: this.buyRepeat.count }));
     }
     this.buyRepeat = null;
     this.screens.querySelector('.repeating')?.classList.remove('repeating');
@@ -1482,7 +1482,7 @@ class App {
           this.world.addShake(0.6);
         } else {
           audio.play('wave');
-          this.hud.bannerShow(`WAVE ${e.wave}`, e.wave === 1 ? `${themeOf(g.threat).name} — 魔物の群れが来るぞ！` : waveHint(e.wave, g.threat));
+          this.hud.bannerShow(fillText(X.banner.wave, { n: e.wave }), e.wave === 1 ? fillText(X.banner.waveFirst, { stage: themeOf(g.threat).name }) : waveHint(e.wave, g.threat));
         }
         this.save.pending = { gold: g.gold, wave: g.wave - 1, kills: g.kills };
         this.save.run = { threat: g.threat, endless: !!g.cfg.endless, dice: this.runDice, heat: g.cfg.heat, daily: g.cfg.daily, runTime: this.runTime, cp: g.checkpoint() };
@@ -1496,31 +1496,31 @@ class App {
       case 'bosskill':
         if (e.kind === 'boss_lord') {
           // the last boss: fireworks, flash and fanfare
-          this.hud.bannerShow('魔王撃破！！', g.cfg.endless ? `ウェーブ${g.wave}の魔王を討ち取った` : '盤上に平和が戻った', false, true);
+          this.hud.bannerShow(X.banner.lordDown, g.cfg.endless ? fillText(X.banner.lordDownEndless, { n: g.wave }) : X.banner.lordDownSub, false, true);
           this.hud.flash();
           this.world.celebrate(4);
           audio.play('victory');
           this.lordDownAt = performance.now();
-        } else this.hud.bannerShow('BOSS 撃破！', '宝箱を獲得 ・ 盤上の敵も一掃した', false);
+        } else this.hud.bannerShow(X.banner.bossDown, X.banner.bossDownSub, false);
         break;
       case 'elite':
-        this.hud.bannerShow('精鋭出現！', '倒すと宝箱を落とす', false);
+        this.hud.bannerShow(X.banner.elite, X.banner.eliteSub, false);
         break;
       case 'lastStand':
-        this.hud.bannerShow('不屈の魂！', 'ライフが全回復した — 敵を押し返せ！', false, true);
+        this.hud.bannerShow(X.banner.revive, X.banner.reviveSub, false, true);
         this.hud.flash();
         this.world.addShake(0.5);
         audio.play('chest');
         break;
       case 'guard':
-        this.hud.bannerShow('無敵の構え！', `${e.time}秒間 ダメージを受けない（残り${e.left}回）`, false);
+        this.hud.bannerShow(X.banner.guard, fillText(X.banner.guardSub, { time: e.time, left: e.left }), false);
         audio.play('chest', 0.6);
         break;
       case 'overtime':
-        this.hud.bannerShow('増援接近！', '時間切れ — 次のウェーブが押し寄せる', true);
+        this.hud.bannerShow(X.banner.rush, X.banner.rushSub, true);
         break;
       case 'enrage':
-        this.hud.bannerShow('激昂！', '魔王の動きが速くなった', true);
+        this.hud.bannerShow(X.banner.enrage, X.banner.enrageSub, true);
         break;
       default:
         break;
@@ -1528,14 +1528,20 @@ class App {
   }
 }
 
+/** 開発者モードのボタン名 + ON/OFF */
+function dbgOnOff(label: string, on: boolean): string {
+  return `${label} ${on ? X.debugBar.on : X.debugBar.off}`;
+}
+
 function waveHint(w: number, threat: number): string {
   const t = themeIndex(threat);
   const intro = Object.values(ENEMIES).find((e) => e.fromWave === w && (!e.themes || e.themes.includes(t)) && e.weight > 0);
-  if (intro) return `新たな敵：${intro.name}`;
-  if (w % 10 === 9) return '次はボスだ。備えよ！';
+  if (intro) return fillText(X.banner.newEnemy, { name: intro.name });
+  if (w % 10 === 9) return X.banner.bossNext;
   return '';
 }
 
+document.title = X.misc.pageTitle;
 const app = new App();
 if (new URLSearchParams(location.search).has('debug')) Object.assign(window as unknown as Record<string, unknown>, { __app: app, __audio: audio });
 

@@ -4,6 +4,10 @@ import type { DamageSource, Game } from '../core/game';
 import { themeOf } from '../core/themes';
 import { fmt } from '../render/world';
 import { SRC_LABEL } from './screens';
+import { TEXT2 } from '../config/text_part2';
+import { fillText } from '../config/cards';
+
+const L = TEXT2.debugInfo;
 
 /** debug: a column of live numbers on the right side of the screen (stats, damage by source, enemies) */
 export class DebugInfo {
@@ -68,38 +72,38 @@ export class DebugInfo {
       .join('・');
 
     return `
-      ${sec('進行')}
-      ${row('ウェーブ', `${g.wave}　${themeOf(g.threat).name}`)}
-      ${row('危険度', `${g.threat}（敵HP×${threatHp(g.threat).toFixed(1)}・W倍率×${hpScale(g.wave).toFixed(1)}）`)}
-      ${row('時間', `${Math.floor(g.time / 60)}:${String(Math.floor(g.time % 60)).padStart(2, '0')}`)}
-      ${row('Lv / 撃破', `${g.level} / ${g.kills}`)}
-      ${row('ゴールド', fmt(Math.floor(g.gold)))}
-      ${sec('攻撃')}
-      ${row('攻撃力', fmt(s.atk))}
-      ${row('出目の期待値', `${avgFace.toFixed(1)}（1投 約${fmt(s.atk * avgFace)}）`)}
-      ${row('装填 / ストック', `${s.reloadTime.toFixed(2)}s / ${g.stock}/${s.maxStock}`)}
-      ${row('投擲数 / 貫通', `${s.dicePerThrow} / ${s.pierce >= 999 ? '∞' : s.pierce}`)}
-      ${row('大きさ', `×${s.size.toFixed(2)}`)}
-      ${row('出目6 / 出目1', `×${s.sixMul.toFixed(2)} / ×${s.oneMul}`)}
-      ${row('ボス・精鋭', `+${pct(s.bossDmg)}`)}
-      ${row('遠 / 近 / スキル', `+${pct(s.farDmg)} / +${pct(s.nearDmg)} / +${pct(s.skillDmg)}`)}
-      ${row('シールド特効', `+${pct(s.shieldDmg)}`)}
-      ${sec('防御')}
-      ${row('ライフ', `${fmt(Math.max(0, g.wallHp))} / ${fmt(s.wallMaxHp)}`)}
-      ${row('回復', `毎秒 ${(s.regen * 100).toFixed(2)}%${s.vampire > 0 ? `・吸血 ${(s.vampire * 100).toFixed(1)}%（上限${(s.vampCap * 100).toFixed(0)}%/s）` : ''}`)}
-      ${row('被ダメ軽減', `${Math.round(s.armor * 100)}%`)}
-      ${row('ぬかるみ', `-${Math.round(s.moatSlow * 100)}%`)}
-      ${row('復活', `${Math.max(0, s.revives - g.revivesUsed)}/${s.revives}`)}
-      ${row('無敵', `${Math.max(0, s.guards - g.guardsUsed)}/${s.guards}${g.guardT > 0 ? ` (${g.guardT.toFixed(1)}s)` : ''}`)}
-      ${sec('盤上の敵')}
-      ${row('数 / 合計HP', `${alive.length} / ${fmt(hpSum)}`)}
-      ${row('最大HP', fmt(alive.reduce((a, e) => Math.max(a, e.maxHp), 0)))}
-      ${boss ? row(ENEMIES[boss.kind].name, `${fmt(boss.hp)} / ${fmt(boss.maxHp)}${boss.maxBarrier > 0 ? `（盾 ${fmt(boss.barrier)}）` : ''}`) : ''}
-      ${sec(`与ダメージ（直近10秒 ${fmt(totalDps)}/s）`)}
-      ${rows || '<div class="di-none">まだダメージなし</div>'}
-      ${sec('ビルド')}
-      <p>${skills || 'スキルなし'}</p>
-      <p>${stats || '強化なし'}</p>`;
+      ${sec(L.progress)}
+      ${row(L.wave, `${g.wave}　${themeOf(g.threat).name}`)}
+      ${row(L.threat, fillText(L.threatV, { n: g.threat, hp: threatHp(g.threat).toFixed(1), w: hpScale(g.wave).toFixed(1) }))}
+      ${row(L.time, `${Math.floor(g.time / 60)}:${String(Math.floor(g.time % 60)).padStart(2, '0')}`)}
+      ${row(L.lvKills, `${g.level} / ${g.kills}`)}
+      ${row(L.gold, fmt(Math.floor(g.gold)))}
+      ${sec(L.attack)}
+      ${row(L.atk, fmt(s.atk))}
+      ${row(L.avgFace, fillText(L.avgFaceV, { n: avgFace.toFixed(1), dmg: fmt(s.atk * avgFace) }))}
+      ${row(L.reload, `${s.reloadTime.toFixed(2)}s / ${g.stock}/${s.maxStock}`)}
+      ${row(L.throws, `${s.dicePerThrow} / ${s.pierce >= 999 ? '∞' : s.pierce}`)}
+      ${row(L.size, `×${s.size.toFixed(2)}`)}
+      ${row(L.sixOne, `×${s.sixMul.toFixed(2)} / ×${s.oneMul}`)}
+      ${row(L.boss, `+${pct(s.bossDmg)}`)}
+      ${row(L.farNear, `+${pct(s.farDmg)} / +${pct(s.nearDmg)} / +${pct(s.skillDmg)}`)}
+      ${row(L.shield, `+${pct(s.shieldDmg)}`)}
+      ${sec(L.defense)}
+      ${row(L.life, `${fmt(Math.max(0, g.wallHp))} / ${fmt(s.wallMaxHp)}`)}
+      ${row(L.heal, fillText(L.healV, { n: (s.regen * 100).toFixed(2) }) + (s.vampire > 0 ? fillText(L.vampV, { n: (s.vampire * 100).toFixed(1), cap: (s.vampCap * 100).toFixed(0) }) : ''))}
+      ${row(L.armor, `${Math.round(s.armor * 100)}%`)}
+      ${row(L.moat, `-${Math.round(s.moatSlow * 100)}%`)}
+      ${row(L.revive, `${Math.max(0, s.revives - g.revivesUsed)}/${s.revives}`)}
+      ${row(L.guard, `${Math.max(0, s.guards - g.guardsUsed)}/${s.guards}${g.guardT > 0 ? ` (${g.guardT.toFixed(1)}s)` : ''}`)}
+      ${sec(L.enemies)}
+      ${row(L.count, `${alive.length} / ${fmt(hpSum)}`)}
+      ${row(L.maxHp, fmt(alive.reduce((a, e) => Math.max(a, e.maxHp), 0)))}
+      ${boss ? row(ENEMIES[boss.kind].name, `${fmt(boss.hp)} / ${fmt(boss.maxHp)}${boss.maxBarrier > 0 ? fillText(L.barrier, { n: fmt(boss.barrier) }) : ''}`) : ''}
+      ${sec(fillText(L.damage, { n: fmt(totalDps) }))}
+      ${rows || `<div class="di-none">${L.noDamage}</div>`}
+      ${sec(L.build)}
+      <p>${skills || L.noSkills}</p>
+      <p>${stats || L.noStats}</p>`;
   }
 }
 

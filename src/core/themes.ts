@@ -1,4 +1,6 @@
 import { ENEMIES, type EnemyDef } from './enemies';
+import { TEXT2 as X } from '../config/text_part2';
+import { fillText } from '../config/cards';
 
 /** Each threat level is played on a different board with its own enemies. */
 export interface StageTheme {
@@ -70,6 +72,8 @@ export const THEMES: StageTheme[] = [
     nest: '#7209b7', home: '#4cc9f0', homeAccent: '#f72585', bg: 0x030010, table: 0x5a4fcf, portal: 0xf72585, baseWeight: 0.45, mix: true,
   },
 ];
+// stage names from config/text_part2.ts (stage.names)
+THEMES.forEach((t, i) => (t.name = X.stage.names[i] ?? t.name));
 
 /** 危険度11〜20 (・極): same enemies as 1〜10, but each gets a new board look (index 11〜20 of LOOKS) */
 const HARD_LOOKS: StageTheme[] = [
@@ -84,6 +88,7 @@ const HARD_LOOKS: StageTheme[] = [
   { name: '毒沼の盤・極', tileA: '#5a3d6b', tileB: '#2d1b3a', border: '#b5179e', accent: '#f72585', inner: '#45304f', nest: '#b5179e', home: '#c77dff', homeAccent: '#f72585', bg: 0x0d0414, table: 0x6b4a7a, portal: 0xf72585, baseWeight: 0.45 },
   { name: '混沌の盤・極', tileA: '#1c1c1c', tileB: '#000000', border: '#ffd700', accent: '#ffd700', inner: '#141414', nest: '#ffd700', home: '#ffe066', homeAccent: '#b08900', bg: 0x000000, table: 0x6b5a2a, portal: 0xffd700, baseWeight: 0.45, mix: true },
 ];
+HARD_LOOKS.forEach((t, i) => (t.name = fillText(X.stage.hard, { name: THEMES[i + 1].name })));
 
 /** every board look: 0〜10 = the stages, 11〜20 = their ・極 versions */
 export const LOOKS: StageTheme[] = [...THEMES, ...HARD_LOOKS];
@@ -103,7 +108,7 @@ export function themeIndex(threat: number): number {
 }
 
 /** 「・極」 names for the replayed stages */
-const HARD_THEMES: StageTheme[] = THEMES.map((t) => ({ ...t, name: `${t.name}・極` }));
+const HARD_THEMES: StageTheme[] = THEMES.map((t) => ({ ...t, name: fillText(X.stage.hard, { name: t.name }) }));
 
 export function themeOf(threat: number): StageTheme {
   return threat > BASE_STAGES ? HARD_THEMES[themeIndex(threat)] : THEMES[themeIndex(threat)];

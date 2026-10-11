@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, type AchievementCfg, type AchievementType } from '../config/achievements';
+import { TEXT2 as X } from '../config/text_part2';
 import { fillText } from '../config/cards';
 import { fmt } from './format';
 import { themeOf } from './themes';
@@ -126,7 +127,7 @@ export function badgeColor(a: AchievementCfg): string {
 }
 
 /** 枠の素材の名前（tier 0〜7） */
-export const TIER_NAMES = ['銅', '銀', '金', '翠玉', '蒼玉', '紅玉', '紫水晶', 'ダイヤ'];
+export const TIER_NAMES = X.misc.tierNames;
 
 /** badge frame tier: set in the config, or spread over the series by order (first = bronze, last = diamond) */
 export function badgeTier(a: AchievementCfg): number {
@@ -145,9 +146,9 @@ export function achDesc(a: AchievementCfg): string {
 /** minutes as 「30分」「1時間」「1時間30分」「100時間」 */
 export function fmtMinutes(min: number): string {
   const m = Math.floor(min);
-  if (m < 60) return `${m}分`;
+  if (m < 60) return fillText(X.misc.minutes, { m });
   const h = Math.floor(m / 60);
-  return m % 60 ? `${h}時間${m % 60}分` : `${h}時間`;
+  return m % 60 ? fillText(X.misc.hoursMinutes, { h, m: m % 60 }) : fillText(X.misc.hours, { h });
 }
 
 /** the mode codes that are switched on in this save (開発者モード / ゴールド編集モード) */
