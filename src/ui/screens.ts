@@ -159,7 +159,7 @@ export function hubHtml(save: SaveData, tab: HubTab): string {
     <div class="hub-head">
       ${save.coinDebug
         ? `<button class="coin-pill coin-edit" data-act="edit-coins" aria-label="${TEXT.title.editCoins}">${icon('coin', 20)}<span id="hub-coins">${fmt(save.coins)}</span><em>${TEXT.title.edit}</em></button>`
-        : `<div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${freeGold(save) ? '∞' : fmt(save.coins)}</span></div>`}${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">${TEXT.debug.tag}</span>` : ''}
+        : `<div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${freeGold(save) ? '∞' : fmt(save.coins)}</span></div>`}${TEXT.title.betaShow || save.debug ? `<span class="hub-tags">${TEXT.title.betaShow ? `<span class="tag tag-beta">${TEXT.title.beta}</span>` : ''}${save.debug ? `<span class="tag tag-debug">${TEXT.debug.tag}</span>` : ''}</span>` : ''}
       <button class="btn-icon" data-act="settings" aria-label="${TEXT.title.settings}">${icon('gear', 20)}</button>
     </div>
     <div class="tabs-body">${tabBody(save, tab)}</div>

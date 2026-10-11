@@ -1408,3 +1408,9 @@ button.dly-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--i
   border-color: var(--ink); box-shadow: 0 3px 0 var(--ink);
 }
 .mode-btn.on svg { color: var(--verm); }
+
+/* タイトルのコインの横：ベータ版（上）と DEBUG（下）を縦に並べる */
+.hub-tags { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.hub-tags .tag { text-align: center; min-width: 54px; }
+.tag-beta { background: var(--mustard); color: var(--ink); }
+.tag-debug { background: #06d6a0; color: #022c22; }
