@@ -838,6 +838,10 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   g.phase = 'victory';
   const rew = applyRunResult(fresh, g, 60);
   check(`刻印ゲージの報酬: ゲージが${first.at}に届くと手に入り、結果に表示される`, isCardUnlocked(fresh, first.id) && rew.unlocked.some((u) => u.id === first.id), JSON.stringify(rew.unlocked));
+  {
+    const lockedRun: any = new Game(makeRunConfig(newSave(), 1));
+    check('刻印ゲージが届いていないスキル・カードはレベルアップの選択肢に出ない', GAUGE_UNLOCKS.filter((u) => u.kind === 'card').every((u) => !lockedRun.eligible(CARD_MAP[u.id])));
+  }
   check('開発者モードでも、刻印ゲージが届くまで報酬は解放されない', !isCardUnlocked({ ...newSave(), debug: true }, first.id) && metaLocked({ ...newSave(), debug: true }, 'm_heatgold'));
   check('刻印ゲージの報酬のダイスは研究なしで使える', !isDiceUnlocked(newSave(), 'd_gambler') && isDiceUnlocked({ ...newSave(), bestHeat: { 1: gaugeAt('d_gambler')! } }, 'd_gambler'));
 }

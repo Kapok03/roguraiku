@@ -11,7 +11,7 @@ import { ELITE } from '../config/enemies';
 import { computeStats } from './meta';
 import type { RunStats, SkillId } from './stats';
 import type { RunProgress } from './achievements';
-import { NO_MODS, type HeatRanks, type RunMods } from './heat';
+import { NO_MODS, gaugeAt, type HeatRanks, type RunMods } from './heat';
 
 // ── World geometry ─────────────────────────────────────────────
 export const FIELD_HALF_W = 7.5;
@@ -2061,7 +2061,8 @@ export class Game {
     if (c.kind === 'util') return false;
     if (lv >= this.maxLvOf(c)) return false;
     if (this.banished.has(c.id)) return false;
-    if (c.unlock && !this.cfg.unlocked.has(c.id)) return false;
+    // researched cards and 刻印ゲージ rewards only once they are unlocked
+    if ((c.unlock || gaugeAt(c.id) !== undefined) && !this.cfg.unlocked.has(c.id)) return false;
     if (c.requires && !c.requires(this.owned, this.stats, this.threat)) return false;
     if (c.kind === 'skill' && lv === 0 && this.skillCount >= this.stats.skillSlots) return false;
     if (c.kind === 'evo') {
