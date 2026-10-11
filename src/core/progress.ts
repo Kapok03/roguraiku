@@ -33,7 +33,8 @@ export function makeRunConfig(save: SaveData, seed?: number, opt: RunOptions = {
   const endless = plan ? false : opt.endless ?? endlessActive(save);
   const diceId = plan?.dice ?? opt.dice ?? save.selectedDice;
   const dice = DICE_MAP[diceId] ?? DICE_MAP.d_basic;
-  const heat: HeatRanks = plan ? plan.heat : opt.heat ?? (heatUnlocked(save) ? { ...(save.heat ?? {}) } : {});
+  // エンドレスには刻印を付けられない（記録・ゲージ・刻印の報酬もなし）
+  const heat: HeatRanks = plan ? plan.heat : endless ? {} : opt.heat ?? (heatUnlocked(save) ? { ...(save.heat ?? {}) } : {});
   const base = metaStats(save, dice.id);
   applyHeatStats(base, heat);
   if (plan) {
@@ -170,14 +171,14 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
   const heat = g.mods.heat;
   const heatGold = heat > 0 ? Math.round((runGold + clearGold) * (heatCoinMul(heat) - 1) * (1 + ((save.upgrades.m_heatgold ?? 0) * (UPGRADES.m_heatgold?.perLv ?? 0)) / 100)) : 0;
   let newBestHeat = false;
-  if (cleared && heat > 0 && !g.cfg.daily) {
+  if (cleared && heat > 0 && !g.cfg.daily && !endless) {
     save.bestHeat ??= {};
     if (heat > (save.bestHeat[threat] ?? 0)) {
       save.bestHeat[threat] = heat;
       newBestHeat = true;
     }
   }
-  if (cleared && heat > (save.maxHeat ?? 0)) save.maxHeat = heat;
+  if (cleared && !endless && heat > (save.maxHeat ?? 0)) save.maxHeat = heat;
   // 日替わりの試練: a bonus for the first clear of the day, with a streak for consecutive days
   let dailyGold = 0;
   let dailyStreak = save.dailyLog?.streak ?? 0;

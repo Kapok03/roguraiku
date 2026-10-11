@@ -847,6 +847,16 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('日替わり: 刻印の記録には残らない', !(ds.bestHeat ?? {})[dcfg.threat]);
 }
 
+// ── エンドレスと刻印 ──
+{
+  const sv = snapshot(30);
+  sv.maxThreatCleared = 10;
+  sv.heat = { hp: 2, dmg: 1 };
+  const en = makeRunConfig(sv, undefined, { endless: true });
+  const nm = makeRunConfig(sv, undefined, { endless: false });
+  check('エンドレスには刻印が付かない（通常には付く）', en.endless === true && (en.mods?.heat ?? 0) === 0 && Object.keys(en.heat ?? {}).length === 0 && (nm.mods?.heat ?? 0) > 0);
+}
+
 // ── 図鑑の並び順 ──
 {
   const kinds = ['skill', 'stat', 'evo'] as const;

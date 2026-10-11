@@ -479,7 +479,7 @@ function playTab(save: SaveData): string {
       <div>${TEXT.play.kills}<b>${fmt(save.totalKills)}</b></div>
     </div>
     ${modeRow}
-    ${heatUnlocked(save) ? heatPanel(save) : ''}
+    ${heatUnlocked(save) && !endless ? heatPanel(save) : ''}
     ${owned
       ? `<button class="btn-play" data-act="start">${icon('dice', 26)}${endless ? TEXT.play.startEndless : TEXT.play.start}</button>`
       : `<button class="btn-play locked" disabled>${icon('lock', 24)}${TEXT.common.researchUnlock}</button>`}
