@@ -326,7 +326,7 @@ export const DICE: Record<string, DiceCfg> = {
   d_hourglass: {
     name: '砂時計のダイス',
     desc: '装填速度 2倍・最大ストック +2・満タンで自動投擲。そのかわり攻撃力 {atk}%。手数で押し切る。',
-    atkMul: 0.7,
+    atkMul: 0.85,
     cost: 20000, reqClear: 8,
   },
   // ── 刻印ゲージで手に入るダイス（config/endgame.ts の GAUGE_UNLOCKS。研究は不要）──
@@ -337,8 +337,8 @@ export const DICE: Record<string, DiceCfg> = {
   },
   d_shadow: {
     name: '影のダイス',
-    desc: '影分身 Lv3 を持って始まる。攻撃力 +{atk}%。',
-    atkMul: 1.1,
+    desc: '影分身 Lv4 を持って始まる。攻撃力 +{atk}%。',
+    atkMul: 1.2,
   },
   d_chain: {
     name: '鎖のダイス',
@@ -347,7 +347,7 @@ export const DICE: Record<string, DiceCfg> = {
   },
   d_star: {
     name: '星詠みのダイス',
-    desc: '出目が 2〜7。カードの選択肢 +1・幸運 +3。そのかわり最大ライフ -15%。',
+    desc: '出目が 2〜7。カードの選択肢 +1・幸運 +3・攻撃力 +10%。',
   },
 };
 

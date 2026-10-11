@@ -159,12 +159,12 @@ export const DICE_TYPES: DiceType[] = [
   },
   {
     id: 'd_star', name: '星詠みのダイス', desc: '', color: 0x1d3557, pip: '#ffe066',
-    apply: (s) => { s.faces = [2, 3, 4, 5, 6, 7]; s.choices += 1; s.luck += 3; s.wallMaxHp *= 0.85; },
+    apply: (s) => { s.faces = [2, 3, 4, 5, 6, 7]; s.choices += 1; s.luck += 3; s.atk *= 1.1; },
   },
   {
     id: 'd_shadow', name: '影のダイス', desc: '', color: 0x3c2a5a, pip: '#c8b6ff',
-    startCards: { shadow: 3 },
-    apply: (s) => { s.atk *= DICE.d_shadow?.atkMul ?? 1.1; },
+    startCards: { shadow: 4 },
+    apply: (s) => { s.atk *= DICE.d_shadow?.atkMul ?? 1.2; },
   },
   {
     id: 'd_chain', name: '鎖のダイス', desc: '', color: 0x6c757d, pip: '#f8f9fa',
