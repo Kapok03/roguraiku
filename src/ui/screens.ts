@@ -9,6 +9,7 @@ import { affordable, freeGold, shiftDate, dailyActive, dailyDone, dailyReward, d
 import { DAILY, DAILY_BUFFS, dailyFixed, GAUGE, GAUGE_UNLOCKS, HEAT_IDS, HEAT_MODS, MAX_HEAT, buffDesc, dayDiff, gaugeAt, heatCoinMul, heatDesc, heatGauge, heatPoints, nextGaugeUnlock } from '../core/heat';
 import { fmt } from '../render/world';
 import { TEXT_COLORS, fillText, type TextColor } from '../config/cards';
+import { TEXT } from '../config/text';
 import { DICE_MAP, META_MAP, isDiceUnlocked } from '../core/meta';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
 import { SEASONS, SEASON_ORDER, effectiveToday, upcomingSeason } from '../core/season';
@@ -18,11 +19,16 @@ import { skillPips } from './hud';
 export type HubTab = 'play' | 'upgrade' | 'research' | 'codex' | 'achieve';
 
 const KIND_TAG: Record<string, string> = {
-  skill: '<span class="tag tag-skill">スキル</span>',
-  stat: '<span class="tag tag-stat">強化</span>',
-  evo: '<span class="tag tag-evo">進化</span>',
+  skill: `<span class="tag tag-skill">${TEXT.tags.skill}</span>`,
+  stat: `<span class="tag tag-stat">${TEXT.tags.stat}</span>`,
+  evo: `<span class="tag tag-evo">${TEXT.tags.evo}</span>`,
   util: '',
 };
+
+/** <b>…</b> in a TEXT sentence → bold in the normal text colour, <gold>…</gold> → bold gold */
+function rich(s: string): string {
+  return s.replace(/<b>/g, '<b style="color:var(--text)">').replace(/<gold>/g, '<b style="color:var(--gold)">').replace(/<\/gold>/g, '</b>');
+}
 
 /** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
 export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '', badgeSeen: false, heatOpen: false, dailyInfo: 'dice' as 'dice' | 'stage' };
@@ -34,9 +40,9 @@ function filterChips(group: 'research' | 'enemy', items: [string, string][]): st
   return `<div class="filter-row">${items.map(([k, label]) => `<button class="chip-btn ${cur === k ? 'active' : ''}" data-filter="${group}:${k}">${label}</button>`).join('')}</div>`;
 }
 
-const ENEMY_FILTERS: [string, string][] = [['ground', '地上'], ['flying', '飛行'], ['ranged', '遠距離'], ['special', '特殊能力'], ['boss', 'ボス']];
+const ENEMY_FILTERS: [string, string][] = (['ground', 'flying', 'ranged', 'special', 'boss'] as const).map((k) => [k, TEXT.codex.types[k]]);
 /** ウェーブの区切り（出現し始めるウェーブ） */
-const WAVE_FILTERS: [string, string, number, number][] = [['w1', 'W1〜5', 1, 5], ['w6', 'W6〜10', 6, 10], ['w11', 'W11〜20', 11, 20], ['w21', 'W21〜30', 21, 30]];
+const WAVE_FILTERS: [string, string, number, number][] = [['w1', TEXT.codex.waves.w1, 1, 5], ['w6', TEXT.codex.waves.w6, 6, 10], ['w11', TEXT.codex.waves.w11, 11, 20], ['w21', TEXT.codex.waves.w21, 21, 30]];
 
 /** the wave an enemy first shows up in (bosses: the wave they lead) */
 function enemyWave(e: EnemyDef): number {
@@ -72,14 +78,14 @@ function enemyPasses(e: EnemyDef): boolean {
 function enemyFilterHtml(): string {
   const f = enemyFilter;
   const row = (label: string, group: string, items: [string, string][], set: Set<string> | Set<number>) =>
-    `<div class="filter-row"><span class="filter-label">${label}</span><button class="chip-btn ${set.size ? '' : 'active'}" data-efilter="${group}:*">すべて</button>${items
+    `<div class="filter-row"><span class="filter-label">${label}</span><button class="chip-btn ${set.size ? '' : 'active'}" data-efilter="${group}:*">${TEXT.codex.filterAll}</button>${items
       .map(([k, l]) => `<button class="chip-btn ${(set as Set<string | number>).has(group === 'stage' ? Number(k) : k) ? 'active' : ''}" data-efilter="${group}:${k}">${l}</button>`)
       .join('')}</div>`;
-  const stages = THEMES.map((t, i) => [String(i), t.name.replace('の盤', '')] as [string, string]);
+  const stages = THEMES.map((t, i) => [String(i), t.name.replace(TEXT.codex.stageSuffix, '')] as [string, string]);
   return `<div class="enemy-filters">
-    ${row('種類', 'type', ENEMY_FILTERS, f.type)}
-    ${row('ステージ', 'stage', stages, f.stage)}
-    ${row('ウェーブ', 'wave', WAVE_FILTERS.map(([k, l]) => [k, l] as [string, string]), f.wave)}
+    ${row(TEXT.codex.filterType, 'type', ENEMY_FILTERS, f.type)}
+    ${row(TEXT.codex.filterStage, 'stage', stages, f.stage)}
+    ${row(TEXT.codex.filterWave, 'wave', WAVE_FILTERS.map(([k, l]) => [k, l] as [string, string]), f.wave)}
   </div>`;
 }
 
@@ -113,21 +119,21 @@ function inkOn(color: number): string {
 }
 
 export function threatLabel(t: number): string {
-  return t === 0 ? '通常' : `危険度 ${t}`;
+  return t === 0 ? TEXT.threat.normal : fillText(TEXT.threat.level, { n: t });
 }
 
 export function threatDesc(t: number): string {
-  const stage = `<b style="color:var(--text)">ステージ：${themeOf(t).name}</b>`;
-  if (t === 0) return `${stage}<br>30ウェーブを守り抜け。クリアで「危険度」と新しいステージが解放される。`;
-  const foes = stageEnemies(t).map((e) => e.name).join('・');
-  return `${stage}（出現：${foes}）<br>敵HP ×${threatHp(t).toFixed(1)}・攻撃/速度UP ／ コイン ×${threatGold(t).toFixed(2)}`;
+  const stage = `<b style="color:var(--text)">${fillText(TEXT.threat.stage, { name: themeOf(t).name })}</b>`;
+  if (t === 0) return `${stage}<br>${TEXT.threat.normalDesc}`;
+  const foes = stageEnemies(t).map((e) => e.name).join(TEXT.common.sep);
+  return `${stage}${fillText(TEXT.threat.foes, { foes })}<br>${fillText(TEXT.threat.stats, { hp: threatHp(t).toFixed(1), gold: threatGold(t).toFixed(2) })}`;
 }
 
 /** best 刻印 cleared on a threat, shown under the threat picker */
 function heatRecord(save: SaveData, t: number): string {
   const best = save.bestHeat?.[t] ?? 0;
-  if (!best) return save.maxThreatCleared >= t && heatUnlocked(save) ? `<div class="heat-record none">${icon('flame', 13)}この危険度の刻印クリア記録：なし</div>` : '';
-  return `<div class="heat-record">${icon('flame', 13)}この危険度の刻印クリア記録：<b>${best}pt</b><em>/${MAX_HEAT}</em></div>`;
+  if (!best) return save.maxThreatCleared >= t && heatUnlocked(save) ? `<div class="heat-record none">${icon('flame', 13)}${TEXT.heat.recordNone}</div>` : '';
+  return `<div class="heat-record">${icon('flame', 13)}${TEXT.heat.record}<b>${best}pt</b><em>/${MAX_HEAT}</em></div>`;
 }
 
 export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
@@ -142,19 +148,19 @@ export function hasAffordable(save: SaveData): { up: boolean; res: boolean } {
 export function hubHtml(save: SaveData, tab: HubTab): string {
   const aff = hasAffordable(save);
   const tabs: [HubTab, string, string, boolean][] = [
-    ['play', 'dice', 'プレイ', false],
-    ['upgrade', 'up', '強化', aff.up],
-    ['research', 'book', '研究', aff.res],
-    ['codex', 'cards', '図鑑', false],
+    ['play', 'dice', TEXT.tabs.play, false],
+    ['upgrade', 'up', TEXT.tabs.upgrade, aff.up],
+    ['research', 'book', TEXT.tabs.research, aff.res],
+    ['codex', 'cards', TEXT.tabs.codex, false],
     ['achieve', 'trophy', ACHIEVEMENT_TEXT.tabName, unclaimedCount(save) > 0],
   ];
   return `
   <div class="wrap">
     <div class="hub-head">
       ${save.coinDebug
-        ? `<button class="coin-pill coin-edit" data-act="edit-coins" aria-label="ゴールドを編集">${icon('coin', 20)}<span id="hub-coins">${fmt(save.coins)}</span><em>編集</em></button>`
-        : `<div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${freeGold(save) ? '∞' : fmt(save.coins)}</span></div>`}${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">DEBUG</span>` : ''}
-      <button class="btn-icon" data-act="settings" aria-label="設定">${icon('gear', 20)}</button>
+        ? `<button class="coin-pill coin-edit" data-act="edit-coins" aria-label="${TEXT.title.editCoins}">${icon('coin', 20)}<span id="hub-coins">${fmt(save.coins)}</span><em>${TEXT.title.edit}</em></button>`
+        : `<div class="coin-pill">${icon('coin', 20)}<span id="hub-coins">${freeGold(save) ? '∞' : fmt(save.coins)}</span></div>`}${save.debug ? `<span class="tag" style="background:#06d6a0;color:#022c22">${TEXT.debug.tag}</span>` : ''}
+      <button class="btn-icon" data-act="settings" aria-label="${TEXT.title.settings}">${icon('gear', 20)}</button>
     </div>
     <div class="tabs-body">${tabBody(save, tab)}</div>
     <div class="tabbar">
@@ -194,7 +200,7 @@ function achievementsTab(save: SaveData): string {
   const badges = shown.map((a) => {
     const st = achState(save, a.id);
     const col = badgeColor(a);
-    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow && st ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? badgeFace(a, 22) : '<b>?</b>'}</button>`;
+    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow && st ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? TEXT.achieve.hiddenName : a.name}">${st ? badgeFace(a, 22) : '<b>?</b>'}</button>`;
   }).join('');
   const detail = sel
     ? (() => {
@@ -202,7 +208,7 @@ function achievementsTab(save: SaveData): string {
         const hid = achHiddenFor(save, sel);
         return `<div class="badge-detail pinned" style="--c:${badgeColor(sel)}">
           <div class="badge ${st ? 'got' : ''} big ${sel.rainbow && st ? 'rainbow' : `tier-${badgeTier(sel)}`}">${st ? badgeFace(sel, 30) : '<b>?</b>'}</div>
-          <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
+          <div><b>${hid ? TEXT.achieve.hiddenName : sel.name}</b>${hid ? `<p>${TEXT.achieve.hiddenDesc}</p>` : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel}${TEXT.common.sepWide}` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? `${TEXT.common.sepWide}${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
           ${st === 1 ? `<button class="btn-buy gold" data-claim="${sel.id}">${sel.reward ? `${icon('coin', 14)}${fmt(sel.reward)}` : T.claim}</button>` : ''}
         </div>`;
       })()
@@ -236,8 +242,8 @@ function achievementsTab(save: SaveData): string {
               <div class="ach-bar"><i style="width:${prog * 100}%"></i></div>
               <div class="ach-prog">${progTxt}</div>
             </div>
-            ${save.debug && st ? `<button class="btn-sub dbg-step" data-achreset="${a.id}" aria-label="未達成に戻す">−</button>` : ''}
-            ${save.debug && !st ? `<button class="btn-sub dbg-ach" data-achforce="${a.id}">達成にする</button>` : btn}
+            ${save.debug && st ? `<button class="btn-sub dbg-step" data-achreset="${a.id}" aria-label="${TEXT.debug.achReset}">−</button>` : ''}
+            ${save.debug && !st ? `<button class="btn-sub dbg-ach" data-achforce="${a.id}">${TEXT.debug.achForce}</button>` : btn}
           </div>`;
         })
         .join('');
@@ -246,7 +252,7 @@ function achievementsTab(save: SaveData): string {
     .join('');
   return `
     <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('trophy', 14)} ${fillText(T.header, { n: `<b style="color:var(--text)">${done}`, total: `${counted.length}</b>` })}</div>
-    ${save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="ach-force-all">${icon('chip', 14)}全部達成にする</button><button class="btn-sub" data-act="ach-reset-all">全部無かったことに</button></div>` : ''}
+    ${save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="ach-force-all">${icon('chip', 14)}${TEXT.debug.achForceAll}</button><button class="btn-sub" data-act="ach-reset-all">${TEXT.debug.achResetAll}</button></div>` : ''}
     <div class="badge-wall">${badges}</div>
     ${(() => {
       const wait = ACHIEVEMENTS.filter((a) => achState(save, a.id) === 1);
@@ -276,18 +282,18 @@ function heatPanel(save: SaveData): string {
   }).join('');
   return `<div class="heat-panel ${pts ? 'lit' : ''}">
     ${gaugeBar(save)}
-    ${save.debug ? `<div class="dbg-ach-all heat-dbg"><button class="btn-sub dbg-ach" data-act="gauge-max">${icon('chip', 14)}刻印を全て入手（ゲージMAX）</button><button class="btn-sub" data-act="gauge-reset">無かったことに</button></div>` : ''}
-    <button class="heat-head" data-act="heat-toggle">${icon('flame', 16)}<span>刻印</span><b>${pts}<small>/${MAX_HEAT}pt</small></b><em>${pts ? `コイン +${Math.round((heatCoinMul(pts) - 1) * 100)}%` : '自分で難しくして報酬アップ'}</em>${icon(open ? 'up' : 'plus', 14)}</button>
-    ${open ? `<div class="heat-body"><p>付けた刻印の合計ポイントが多いほど獲得コインが増える。刻印をつけてクリアすると、その危険度の記録（最高ポイント）が<b>刻印ゲージ</b>に加わり、ゲージが貯まると新しいスキル・ダイス・強化が手に入る。同じ危険度は最高記録しか数えないので、いろいろな危険度で記録を伸ばそう。日替わりの試練のクリアでも +${GAUGE.perDaily}。</p>${rows}${pts ? '<button class="btn-sub heat-clear" data-act="heat-clear">すべて外す</button>' : ''}${gaugeList(save)}</div>` : ''}
+    ${save.debug ? `<div class="dbg-ach-all heat-dbg"><button class="btn-sub dbg-ach" data-act="gauge-max">${icon('chip', 14)}${TEXT.debug.gaugeMax}</button><button class="btn-sub" data-act="gauge-reset">${TEXT.debug.gaugeReset}</button></div>` : ''}
+    <button class="heat-head" data-act="heat-toggle">${icon('flame', 16)}<span>${TEXT.heat.title}</span><b>${pts}<small>/${MAX_HEAT}pt</small></b><em>${pts ? fillText(TEXT.heat.coinBonus, { n: Math.round((heatCoinMul(pts) - 1) * 100) }) : TEXT.heat.hint}</em>${icon(open ? 'up' : 'plus', 14)}</button>
+    ${open ? `<div class="heat-body"><p>${fillText(TEXT.heat.about, { n: GAUGE.perDaily })}</p>${rows}${pts ? `<button class="btn-sub heat-clear" data-act="heat-clear">${TEXT.heat.clearAll}</button>` : ''}${gaugeList(save)}</div>` : ''}
   </div>`;
 }
 
 /** name of a 刻印ゲージ reward */
 export function gaugeItemName(id: string, kind: string): string {
   if (kind === 'dice') return DICE_MAP[id]?.name ?? id;
-  if (kind === 'upgrade') return `${META_MAP[id]?.name ?? id}（永久強化）`;
+  if (kind === 'upgrade') return fillText(TEXT.gauge.kindUpgrade, { name: META_MAP[id]?.name ?? id });
   const c = CARD_MAP[id];
-  return c ? `${c.name}${c.kind === 'evo' ? '（進化）' : c.kind === 'skill' ? '（スキル）' : '（強化カード）'}` : id;
+  return c ? `${c.name}${c.kind === 'evo' ? TEXT.gauge.kindEvo : c.kind === 'skill' ? TEXT.gauge.kindSkill : TEXT.gauge.kindStat}` : id;
 }
 
 /** 刻印ゲージ: value, progress to the next reward */
@@ -310,17 +316,17 @@ function gaugeBar(save: SaveData): string {
   const pctOf = (v: number) => `${(Math.min(1, v / max) * 100).toFixed(2)}%`;
   const ticks = GAUGE_UNLOCKS.map((u) => {
     const cls = g >= u.at ? 'got' : proj >= u.at ? 'soon' : '';
-    return `<span class="gauge-tick ${cls}" style="left:${pctOf(u.at)}" title="${u.at}：${gaugeItemName(u.id, u.kind)}"></span>`;
+    return `<span class="gauge-tick ${cls}" style="left:${pctOf(u.at)}" title="${fillText(TEXT.gauge.tick, { at: u.at, name: gaugeItemName(u.id, u.kind) })}"></span>`;
   }).join('');
   const soon = GAUGE_UNLOCKS.filter((u) => u.at > g && u.at <= proj);
   let forecast = '';
-  if (endless && pts) forecast = `エンドレスでは刻印ゲージは増えない（コインのボーナスのみ）`;
+  if (endless && pts) forecast = TEXT.gauge.endless;
   else if (gain > 0)
-    forecast = `この刻印（${pts}pt）で${threatLabel(t)}をクリアすると <b>+${gain}</b>（${g} → ${proj}）${soon.length ? `：<span class="gf-get">${soon.map((u) => gaugeItemName(u.id, u.kind)).join('・')}</span>を獲得` : next ? `：次の報酬まであと${next.at - proj}` : ''}`;
-  else if (pts > 0) forecast = `${threatLabel(t)}の記録は${best}pt。${best + 1}pt以上でクリアするとゲージが増える`;
-  else if (next) forecast = `刻印をつけてクリアするとゲージが増える（${threatLabel(t)}の記録：${best}pt）`;
+    forecast = `${fillText(TEXT.gauge.gain, { pts, threat: threatLabel(t), gain: `<b>+${gain}</b>`, now: g, proj })}${soon.length ? fillText(TEXT.gauge.gainItems, { items: `<span class="gf-get">${soon.map((u) => gaugeItemName(u.id, u.kind)).join(TEXT.common.sep)}</span>` }) : next ? fillText(TEXT.gauge.gainUntilNext, { n: next.at - proj }) : ''}`;
+  else if (pts > 0) forecast = fillText(TEXT.gauge.noGain, { threat: threatLabel(t), best, need: best + 1 });
+  else if (next) forecast = fillText(TEXT.gauge.howTo, { threat: threatLabel(t), best });
   return `<div class="gauge-row">
-    <div class="gauge-top">${icon('flame', 14)}<span>刻印ゲージ</span><b>${g}</b><small>/${max}</small>${next ? `<em>次：${gaugeItemName(next.id, next.kind)}（${next.at}）</em>` : '<em>すべて解放！</em>'}</div>
+    <div class="gauge-top">${icon('flame', 14)}<span>${TEXT.gauge.title}</span><b>${g}</b><small>/${max}</small>${next ? `<em>${fillText(TEXT.gauge.next, { name: gaugeItemName(next.id, next.kind), at: next.at })}</em>` : `<em>${TEXT.gauge.allDone}</em>`}</div>
     <div class="gauge-bar"><i class="gauge-now" style="width:${pctOf(g)}"></i>${gain > 0 ? `<i class="gauge-proj" style="left:${pctOf(g)};width:calc(${pctOf(proj)} - ${pctOf(g)})"></i>` : ''}${ticks}</div>
     ${forecast ? `<div class="gauge-forecast">${forecast}</div>` : ''}
   </div>`;
@@ -330,15 +336,15 @@ function gaugeBar(save: SaveData): string {
 function gaugeList(save: SaveData): string {
   const g = heatGauge(save);
   const { proj } = gaugeForecast(save);
-  return `<div class="gauge-list"><div class="section-title">刻印ゲージの報酬</div>${GAUGE_UNLOCKS.map((u) => {
+  return `<div class="gauge-list"><div class="section-title">${TEXT.gauge.listTitle}</div>${GAUGE_UNLOCKS.map((u) => {
     const got = g >= u.at;
     const soon = !got && proj >= u.at;
-    return `<div class="gauge-item ${got ? 'got' : soon ? 'soon' : ''}"><b>${u.at}</b><span>${gaugeItemName(u.id, u.kind)}${soon ? '<em>この刻印でクリアすると獲得</em>' : ''}</span>${got ? icon('check', 14) : soon ? icon('star', 13) : icon('lock', 12)}</div>`;
+    return `<div class="gauge-item ${got ? 'got' : soon ? 'soon' : ''}"><b>${u.at}</b><span>${gaugeItemName(u.id, u.kind)}${soon ? `<em>${TEXT.gauge.listSoon}</em>` : ''}</span>${got ? icon('check', 14) : soon ? icon('star', 13) : icon('lock', 12)}</div>`;
   }).join('')}</div>`;
 }
 
 /** 日替わりの試練: the day's fixed rules instead of the dice / threat pickers */
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const WEEKDAYS = TEXT.daily.weekdays;
 const weekday = (date: string) => {
   const [y, m, d] = date.split('-').map(Number);
   return WEEKDAYS[new Date(y, m - 1, d).getDay()];
@@ -358,10 +364,10 @@ function dailyStageInfo(plan: { theme: number; threat: number; season?: string }
   const pair = STAGE_BOSSES[plan.theme];
   const bosses = pair ? pair.map((k, i) => `W${(i + 1) * 10} ${ENEMIES[k].name}`) : [...new Set(mixedBossPool(plan.theme).flat())].map((k) => ENEMIES[k].name);
   const chip = (e: EnemyDef) => `<span class="dly-foe"><i style="background:#${e.color.toString(16).padStart(6, '0')}"></i>${e.name}</span>`;
-  return `<b>${THEMES[plan.theme]?.name ?? ''}・${threatLabel(plan.threat)}</b>
-    <div class="dly-stat">敵HP <em>×${threatHp(plan.threat).toFixed(1)}</em> ・ 攻撃/速度UP ／ コイン <em>×${threatGold(plan.threat).toFixed(2)}</em></div>
-    <div class="dly-foes"><small>出現する敵</small>${foes.map(chip).join('')}${common.length ? `<span class="dly-foe more">＋共通の敵</span>` : ''}</div>
-    <div class="dly-foes"><small>${pair ? 'ボス' : 'ボス（いずれか）'}</small>${bosses.map((b) => `<span class="dly-foe boss">${icon('skullx', 11)}${b}</span>`).join('')}<span class="dly-foe boss">${icon('skullx', 11)}W30 ${ENEMIES.boss_lord?.name ?? '魔王'}</span></div>`;
+  return `<b>${THEMES[plan.theme]?.name ?? ''}${TEXT.common.sep}${threatLabel(plan.threat)}</b>
+    <div class="dly-stat">${fillText(TEXT.daily.stageStats, { hp: `<em>×${threatHp(plan.threat).toFixed(1)}</em>`, gold: `<em>×${threatGold(plan.threat).toFixed(2)}</em>` })}</div>
+    <div class="dly-foes"><small>${TEXT.daily.foes}</small>${foes.map(chip).join('')}${common.length ? `<span class="dly-foe more">${TEXT.daily.commonFoes}</span>` : ''}</div>
+    <div class="dly-foes"><small>${pair ? TEXT.daily.bosses : TEXT.daily.bossesAny}</small>${bosses.map((b) => `<span class="dly-foe boss">${icon('skullx', 11)}${b}</span>`).join('')}<span class="dly-foe boss">${icon('skullx', 11)}W30 ${ENEMIES.boss_lord?.name ?? TEXT.daily.lord}</span></div>`;
 }
 
 /**
@@ -383,10 +389,10 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     const d = shiftDate(plan.date, k - 6);
     const lit = !!log?.last && alive && dayDiff(d, log.last) >= 0 && dayDiff(d, log.last) < log.streak;
     const today = k === 6;
-    return `<div class="dly-day ${lit ? 'lit' : ''} ${today ? 'today' : ''}"><i>${lit ? icon('check', 12) : today ? '?' : ''}</i><small>${today ? '今日' : weekday(d)}</small></div>`;
+    return `<div class="dly-day ${lit ? 'lit' : ''} ${today ? 'today' : ''}"><i>${lit ? icon('check', 12) : today ? '?' : ''}</i><small>${today ? TEXT.daily.today : weekday(d)}</small></div>`;
   }).join('');
   const bad = HEAT_IDS.filter((id) => plan.heat[id])
-    .map((id) => `<div class="dly-mod bad"><span class="dly-ico">${icon(HEAT_MODS[id].icon, 15)}</span><div><b>${HEAT_MODS[id].name}${(plan.heat[id] ?? 0) > 1 ? ` <em>ランク${plan.heat[id]}</em>` : ''}</b><p>${hiNum(heatDesc(id, plan.heat[id] ?? 1))}</p></div></div>`)
+    .map((id) => `<div class="dly-mod bad"><span class="dly-ico">${icon(HEAT_MODS[id].icon, 15)}</span><div><b>${HEAT_MODS[id].name}${(plan.heat[id] ?? 0) > 1 ? ` <em>${fillText(TEXT.common.rank, { n: plan.heat[id] ?? 0 })}</em>` : ''}</b><p>${hiNum(heatDesc(id, plan.heat[id] ?? 1))}</p></div></div>`)
     .join('');
   const good = plan.buffs
     .map((id) => `<div class="dly-mod good"><span class="dly-ico">${icon(DAILY_BUFFS[id].icon, 15)}</span><div><b>${DAILY_BUFFS[id].name}</b><p>${hiNum(buffDesc(id))}</p></div></div>`)
@@ -397,49 +403,51 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     const d = shiftDate(plan.date, k);
     const f = dailyFixed(d);
     if (f?.name) {
-      teaser = `<div class="dly-teaser">${icon('star', 13)}<span>${k === 1 ? '明日' : `あと${k}日`}：<b>${f.name}</b>${f.season ? `（${SEASONS[f.season].name}）` : ''}</span></div>`;
+      const when = k === 1 ? TEXT.daily.tomorrow : fillText(TEXT.daily.inDays, { n: k });
+      const season = f.season ? fillText(TEXT.daily.teaserSeason, { name: SEASONS[f.season].name }) : '';
+      teaser = `<div class="dly-teaser">${icon('star', 13)}<span>${fillText(TEXT.daily.teaser, { when, name: `<b>${f.name}</b>`, season })}</span></div>`;
       break;
     }
   }
   const owned = isDiceUnlocked(save, dice.id);
   const info = uiFilter.dailyInfo;
   return `
-  <div class="logo small"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
+  <div class="logo small"><h1>${TEXT.title.logo}</h1><small>${TEXT.title.logoSub}</small></div>
   <div class="card-panel play-panel dly">
     ${modeRow}
     <div class="dly-head ${plan.season ? `season-${plan.season}` : ''}">
       <div class="dly-title">
-        <small>${plan.date.replace(/-/g, '/')}（${weekday(plan.date)}）${plan.season ? ` ・ ${SEASONS[plan.season].name}` : ''}</small>
-        <h3>${plan.name ? `${icon('star', 16)}${plan.name}` : '今日の試練'}</h3>
+        <small>${fillText(TEXT.daily.date, { date: plan.date.replace(/-/g, '/'), week: weekday(plan.date) })}${plan.season ? fillText(TEXT.daily.seasonSuffix, { name: SEASONS[plan.season].name }) : ''}</small>
+        <h3>${plan.name ? `${icon('star', 16)}${plan.name}` : TEXT.daily.title}</h3>
       </div>
-      <div class="dly-timer"><small>次の試練まで</small><b data-countdown>${dailyCountdown()}</b></div>
-      ${done ? `<div class="dly-stamp">${icon('check', 14)}クリア済み</div>` : ''}
+      <div class="dly-timer"><small>${TEXT.daily.timer}</small><b data-countdown>${dailyCountdown()}</b></div>
+      ${done ? `<div class="dly-stamp">${icon('check', 14)}${TEXT.daily.cleared}</div>` : ''}
     </div>
-    ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">◀ 前の日</button><button class="btn-sub" data-act="daily-today">今日</button><button class="btn-sub" data-act="daily-next">次の日 ▶</button></div>
-      <div class="daily-dbg-date"><small>${icon('chip', 12)} 日付を入力</small><input type="date" class="dbg-date" data-dbgdate value="${plan.date}"></div>` : ''}
+    ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">${TEXT.debug.dailyPrev}</button><button class="btn-sub" data-act="daily-today">${TEXT.debug.dailyToday}</button><button class="btn-sub" data-act="daily-next">${TEXT.debug.dailyNext}</button></div>
+      <div class="daily-dbg-date"><small>${icon('chip', 12)} ${TEXT.debug.dailyDate}</small><input type="date" class="dbg-date" data-dbgdate value="${plan.date}"></div>` : ''}
     <div class="dly-streak">
-      <div class="dly-flame ${streak ? 'on' : ''}">${icon('flame', 22)}<b>${streak}</b><small>日連続</small></div>
+      <div class="dly-flame ${streak ? 'on' : ''}">${icon('flame', 22)}<b>${streak}</b><small>${TEXT.daily.streak}</small></div>
       <div class="dly-week">${week}</div>
     </div>
     <div class="dly-load">
-      <button class="dly-tile ${info === 'stage' ? 'sel' : ''}" data-act="daily-info" data-info="stage"><small>ステージ ${icon('info', 11)}</small><b>${THEMES[plan.theme]?.name ?? ''}</b><span>${threatLabel(plan.threat)}${plan.season ? ` ・ ${SEASONS[plan.season].name}仕様` : ''}</span></button>
-      <button class="dly-tile ${info === 'dice' ? 'sel' : ''}" data-act="daily-info" data-info="dice"><small>ダイス ${icon('info', 11)}</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b><span>${owned ? '所持' : '未所持でも使える'}</span></button>
+      <button class="dly-tile ${info === 'stage' ? 'sel' : ''}" data-act="daily-info" data-info="stage"><small>${TEXT.daily.tileStage} ${icon('info', 11)}</small><b>${THEMES[plan.theme]?.name ?? ''}</b><span>${threatLabel(plan.threat)}${plan.season ? fillText(TEXT.daily.seasonStyle, { name: SEASONS[plan.season].name }) : ''}</span></button>
+      <button class="dly-tile ${info === 'dice' ? 'sel' : ''}" data-act="daily-info" data-info="dice"><small>${TEXT.daily.tileDice} ${icon('info', 11)}</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b><span>${owned ? TEXT.daily.owned : TEXT.daily.notOwned}</span></button>
     </div>
     <div class="dly-info ${info}">${info === 'stage' ? dailyStageInfo(plan) : `<b>${dice.name}</b>${hiNum(dice.desc)}`}</div>
     <div class="dly-mods">
-      <div class="dly-col"><div class="dly-h bad">${icon('skull', 13)}刻印（不利）</div>${bad || '<div class="dly-none">なし</div>'}</div>
-      <div class="dly-col"><div class="dly-h good">${icon('star', 13)}恩恵（有利）</div>${good || '<div class="dly-none">なし</div>'}</div>
+      <div class="dly-col"><div class="dly-h bad">${icon('skull', 13)}${TEXT.daily.bad}</div>${bad || `<div class="dly-none">${TEXT.common.none}</div>`}</div>
+      <div class="dly-col"><div class="dly-h good">${icon('star', 13)}${TEXT.daily.good}</div>${good || `<div class="dly-none">${TEXT.common.none}</div>`}</div>
     </div>
     <div class="dly-reward ${done ? 'done' : ''}">
       ${done
-        ? `${icon('check', 16)}<span>今日の報酬は受け取り済み。<br><small>明日も続けると ${streak + 1}日連続ボーナス</small></span>`
-        : `<span class="dly-coin">${icon('coin', 18)}<b>${fmt(dailyReward(plan.threat, streakNext))}</b></span><span class="dly-rw-sub">初クリア報酬${bonus ? `<em>連続ボーナス +${bonus}%</em>` : ''}${GAUGE.perDaily ? `<em class="g">${icon('flame', 11)}刻印ゲージ +${GAUGE.perDaily}</em>` : ''}</span>`}
+        ? `${icon('check', 16)}<span>${TEXT.daily.doneReward}<br><small>${fillText(TEXT.daily.doneNext, { n: streak + 1 })}</small></span>`
+        : `<span class="dly-coin">${icon('coin', 18)}<b>${fmt(dailyReward(plan.threat, streakNext))}</b></span><span class="dly-rw-sub">${TEXT.daily.firstClear}${bonus ? `<em>${fillText(TEXT.daily.streakBonus, { n: bonus })}</em>` : ''}${GAUGE.perDaily ? `<em class="g">${icon('flame', 11)}${fillText(TEXT.daily.gauge, { n: GAUGE.perDaily })}</em>` : ''}</span>`}
     </div>
-    <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? 'もう一度挑む' : '今日の試練に挑む'}</button>
+    <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? TEXT.daily.retry : TEXT.daily.go}</button>
     ${teaser}
-    <div class="dly-foot"><span>最長 <b>${log?.bestStreak ?? 0}日</b></span><span>試練クリア <b>${log?.clears ?? 0}回</b></span></div>
+    <div class="dly-foot"><span>${TEXT.daily.best} <b>${fillText(TEXT.daily.bestValue, { n: log?.bestStreak ?? 0 })}</b></span><span>${TEXT.daily.clears} <b>${fillText(TEXT.daily.clearsValue, { n: log?.clears ?? 0 })}</b></span></div>
   </div>
-  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">毎日、全員同じステージ・ダイスに刻印（不利）と恩恵（有利）が付く特別ルール。持っていないダイスでも挑戦できる。0時に新しい試練になり、毎日続けてクリアすると報酬が増える（最大${DAILY.streakMax}日分）。記念日には特別な試練が待っている。</div>`;
+  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">${fillText(TEXT.daily.about, { n: DAILY.streakMax })}</div>`;
 }
 
 function playTab(save: SaveData): string {
@@ -456,48 +464,43 @@ function playTab(save: SaveData): string {
   const daily = dailyActive(save);
   const modeRow = endlessUnlocked(save) || dailyUnlocked(save)
     ? `<div class="mode-row">
-        <button class="mode-btn ${endless || daily ? '' : 'on'}" data-act="mode-normal">${icon('flag', 16)}通常</button>
-        ${endlessUnlocked(save) ? `<button class="mode-btn ${endless && !daily ? 'on' : ''}" data-act="mode-endless">${icon('star', 16)}エンドレス</button>` : ''}
-        ${dailyUnlocked(save) ? `<button class="mode-btn ${daily ? 'on' : ''}" data-act="mode-daily">${icon('timer', 16)}日替わり${dailyDone(save) ? '' : '<i class="dot"></i>'}</button>` : ''}
+        <button class="mode-btn ${endless || daily ? '' : 'on'}" data-act="mode-normal">${icon('flag', 16)}${TEXT.play.modeNormal}</button>
+        ${endlessUnlocked(save) ? `<button class="mode-btn ${endless && !daily ? 'on' : ''}" data-act="mode-endless">${icon('star', 16)}${TEXT.play.modeEndless}</button>` : ''}
+        ${dailyUnlocked(save) ? `<button class="mode-btn ${daily ? 'on' : ''}" data-act="mode-daily">${icon('timer', 16)}${TEXT.play.modeDaily}${dailyDone(save) ? '' : '<i class="dot"></i>'}</button>` : ''}
       </div>`
     : '';
   if (daily) return dailyPanel(save, modeRow);
   return `
-  <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
+  <div class="logo"><h1>${TEXT.title.logo}</h1><small>${TEXT.title.logoSub}</small></div>
   <div class="card-panel play-panel">
     <div class="best">
-      <div>${endless ? 'エンドレス最高' : '最高クリア'}<b>${endless ? `W${save.bestEndless ?? 0}` : best >= FINAL_WAVE && save.maxThreatCleared >= t ? 'CLEAR' : `W${best}`}</b></div>
-      <div>プレイ回数<b>${save.runs}</b></div>
-      <div>総撃破<b>${fmt(save.totalKills)}</b></div>
+      <div>${endless ? TEXT.play.bestEndless : TEXT.play.bestClear}<b>${endless ? `W${save.bestEndless ?? 0}` : best >= FINAL_WAVE && save.maxThreatCleared >= t ? TEXT.play.clearMark : `W${best}`}</b></div>
+      <div>${TEXT.play.runs}<b>${save.runs}</b></div>
+      <div>${TEXT.play.kills}<b>${fmt(save.totalKills)}</b></div>
     </div>
     ${modeRow}
     ${heatUnlocked(save) ? heatPanel(save) : ''}
     ${owned
-      ? `<button class="btn-play" data-act="start">${icon('dice', 26)}${endless ? 'エンドレス開始' : 'ゲーム開始'}</button>`
-      : `<button class="btn-play locked" disabled>${icon('lock', 24)}研究で解放</button>`}
+      ? `<button class="btn-play" data-act="start">${icon('dice', 26)}${endless ? TEXT.play.startEndless : TEXT.play.start}</button>`
+      : `<button class="btn-play locked" disabled>${icon('lock', 24)}${TEXT.common.researchUnlock}</button>`}
     <div class="sel-row">
       <div class="selector">
         <button class="arrow" data-act="dice-prev" ${di <= 0 ? 'disabled' : ''}>◀</button>
-        <div class="val ${owned ? '' : 'dice-locked'}"><small>ダイス${owned ? '' : '（未所持）'}</small><b>${owned ? '' : icon('lock', 14)}<span class="dice-swatch" style="background:${col}"></span>${dice.name}</b></div>
+        <div class="val ${owned ? '' : 'dice-locked'}"><small>${TEXT.play.dice}${owned ? '' : TEXT.play.diceNotOwned}</small><b>${owned ? '' : icon('lock', 14)}<span class="dice-swatch" style="background:${col}"></span>${dice.name}</b></div>
         <button class="arrow" data-act="dice-next" ${di >= DICE_TYPES.length - 1 ? 'disabled' : ''}>▶</button>
       </div>
       ${endless ? '' : `<div class="selector">
         <button class="arrow" data-act="threat-prev" ${t <= 0 ? 'disabled' : ''}>◀</button>
-        <div class="val"><small>難易度</small><b>${threatLabel(t)}</b></div>
+        <div class="val"><small>${TEXT.play.difficulty}</small><b>${threatLabel(t)}</b></div>
         <button class="arrow" data-act="threat-next" ${t >= maxThreat ? 'disabled' : ''}>▶</button>
       </div>`}
     </div>
-    <div class="sel-desc">${owned ? '' : `<span class="dice-lock-note">${icon('lock', 13)} 研究で解放${dice.unlock ? `（${icon('coin', 12)}${fmt(dice.unlock.cost)}${researchLocked(save, dice.unlock) ? `・${reqText(save, dice.unlock, '研究可能')}` : ''}）` : ''}</span><br>`}${hiNum(dice.desc)}<br>${endless ? '' : heatRecord(save, t)}${endless ? `<b style="color:var(--text)">エンドレス：魔界の盤</b><br>危険度5の強さからウェーブが無限に続き、敵はどんどん強くなる。10ウェーブごとにボス、30ウェーブごとに魔王。` : threatDesc(t)}</div>
+    <div class="sel-desc">${owned ? '' : `<span class="dice-lock-note">${icon('lock', 13)} ${TEXT.common.researchUnlock}${dice.unlock ? (researchLocked(save, dice.unlock) ? fillText(TEXT.play.unlockCostReq, { cost: `${icon('coin', 12)}${fmt(dice.unlock.cost)}`, req: reqText(save, dice.unlock, TEXT.play.researchable) }) : fillText(TEXT.play.unlockCost, { cost: `${icon('coin', 12)}${fmt(dice.unlock.cost)}` })) : ''}</span><br>`}${hiNum(dice.desc)}<br>${endless ? '' : heatRecord(save, t)}${endless ? `<b style="color:var(--text)">${TEXT.play.endlessTitle}</b><br>${TEXT.play.endlessDesc}` : threatDesc(t)}</div>
   </div>
-  ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">次の目標：<b>ウェーブ${next.wave}クリア</b><div style="font-size:11px;color:var(--muted)">初回報酬 ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
+  ${next ? `<div class="card-panel" style="display:flex;gap:10px;align-items:center">${icon('flag', 22)}<div style="flex:1;font-size:13px;font-weight:700">${TEXT.play.nextGoal}<b>${fillText(TEXT.play.nextGoalWave, { n: next.wave })}</b><div style="font-size:11px;color:var(--muted)">${TEXT.play.nextGoalReward} ${icon('coin', 11)} ${next.reward}</div></div></div>` : ''}
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
-    <b style="color:var(--text)">遊び方</b><br>
-    ・狙いたい場所を<b style="color:var(--text)">タップ</b>するとサイコロを投擲。出目×攻撃力のダメージ！<br>
-    ・着弾したサイコロは奥へ転がり敵をなぎ倒す。群れの少し<b style="color:var(--text)">手前</b>に落とすと一網打尽！<br>
-    ・飛んでいる途中でも敵の体に当たればヒット！硬い敵やボスには<b style="color:var(--text)">直撃</b>を狙おう（ダメージ2倍）。<br>
-    ・敵の駒が手前の金色の<b style="color:var(--text)">自陣</b>に入ると<b style="color:var(--text)">ライフ</b>が減る。0でゲームオーバー。<br>
-    ・レベルアップでスキルを選んでビルドを作ろう。<br>
-    ・倒れても<b style="color:var(--gold)">コイン</b>は持ち帰れる。強化と研究でどんどん強くなろう！
+    <b style="color:var(--text)">${TEXT.play.howToTitle}</b><br>
+    ${TEXT.play.howTo.map(rich).join('<br>\n    ')}
   </div>`;
 }
 
@@ -510,13 +513,13 @@ function lvBar(lv: number, max: number): string {
 
 export function upgradeTab(save: SaveData): string {
   const groups: [string, string][] = [
-    ['attack', '攻撃'],
-    ['defense', 'ライフ'],
-    ['economy', '経済'],
-    ['tactics', '戦術'],
+    ['attack', TEXT.upgrade.attack],
+    ['defense', TEXT.upgrade.defense],
+    ['economy', TEXT.upgrade.economy],
+    ['tactics', TEXT.upgrade.tactics],
   ];
-  const tip = `<div class="card-panel" style="font-size:12px;color:var(--muted);padding:9px 12px">${icon('info', 14)} 購入ボタンを<b style="color:var(--text)">長押し</b>すると連続で購入できます</div>`;
-  const dbg = save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="up-all">${icon('chip', 14)}すべて購入（MAX）</button><button class="btn-sub" data-act="up-reset">すべて無かったことに</button></div>` : '';
+  const tip = `<div class="card-panel" style="font-size:12px;color:var(--muted);padding:9px 12px">${icon('info', 14)} ${rich(TEXT.upgrade.tip)}</div>`;
+  const dbg = save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="up-all">${icon('chip', 14)}${TEXT.debug.upAll}</button><button class="btn-sub" data-act="up-reset">${TEXT.debug.upReset}</button></div>` : '';
   return tip + dbg + groups
     .map(([g, label]) => {
       const rows = META_UPGRADES.filter((m) => m.group === g)
@@ -524,7 +527,7 @@ export function upgradeTab(save: SaveData): string {
           const lv = save.upgrades[m.id] ?? 0;
           const max = lv >= m.maxLv;
           const locked = metaLocked(save, m.id);
-          const lockTxt = reqText(save, m, '解放');
+          const lockTxt = reqText(save, m, TEXT.upgrade.unlock);
           const cost = metaCost(m, lv);
           const eff = max ? hiNum(m.effect(lv)) : lv === 0 ? hiNum(m.effect(1)) : `${hiNum(m.effect(lv))} → ${hiNum(m.effect(lv + 1))}`;
           return `
@@ -535,8 +538,8 @@ export function upgradeTab(save: SaveData): string {
               <div class="up-eff">${locked ? `<span class="req">${lockTxt}</span>` : eff}</div>
               ${lvBar(lv, m.maxLv)}
             </div>
-            ${save.debug && lv > 0 ? `<button class="btn-sub dbg-step" data-unbuy="${m.id}" aria-label="1レベル戻す">−</button>` : ''}
-            ${max ? `<button class="btn-buy done" disabled>${icon('check', 16)}MAX</button>` : `<button class="btn-buy" data-buy="${m.id}" ${locked || !affordable(save, cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(cost)}</button>`}
+            ${save.debug && lv > 0 ? `<button class="btn-sub dbg-step" data-unbuy="${m.id}" aria-label="${TEXT.debug.unbuy}">−</button>` : ''}
+            ${max ? `<button class="btn-buy done" disabled>${icon('check', 16)}${TEXT.upgrade.max}</button>` : `<button class="btn-buy" data-buy="${m.id}" ${locked || !affordable(save, cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(cost)}</button>`}
           </div>`;
         })
         .join('');
@@ -559,37 +562,37 @@ export function researchTab(save: SaveData): string {
     const locked = researchLocked(save, r);
     const c = r.kind === 'card' ? CARD_MAP[r.id] : null;
     const rar = r.kind === 'dice' ? 'r-dice' : `r-${r.rarity}`;
-    const tag = c ? KIND_TAG[c.kind] : '<span class="tag tag-stat">ダイス</span>';
+    const tag = c ? KIND_TAG[c.kind] : `<span class="tag tag-stat">${TEXT.tags.dice}</span>`;
     return `
       <div class="up-row ${locked && !owned ? 'locked' : ''}">
         <div class="up-ico ${rar}">${icon(locked && !owned ? 'lock' : r.icon, 22)}</div>
         <div class="up-info">
           <div class="up-name">${r.name}${tag}</div>
-          <div class="up-eff">${locked && !owned ? `<span class="req">${reqText(save, r, '研究可能')}</span><br>` : ''}${hiNum(r.desc)}</div>
+          <div class="up-eff">${locked && !owned ? `<span class="req">${reqText(save, r, TEXT.play.researchable)}</span><br>` : ''}${hiNum(r.desc)}</div>
         </div>
-        ${owned && save.debug ? `<button class="btn-sub dbg-step" data-unresearch="${r.id}" aria-label="研究を取り消す">−</button>` : ''}
-        ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}済</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || !affordable(save, r.cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
+        ${owned && save.debug ? `<button class="btn-sub dbg-step" data-unresearch="${r.id}" aria-label="${TEXT.debug.unresearch}">−</button>` : ''}
+        ${owned ? `<button class="btn-buy done" disabled>${icon('check', 16)}${TEXT.research.doneBtn}</button>` : `<button class="btn-buy" data-research="${r.id}" ${locked || !affordable(save, r.cost) ? 'disabled' : ''}>${icon('coin', 14)}${fmt(r.cost)}</button>`}
       </div>`;
   };
   return `
-    <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('info', 14)} 研究すると、そのカードがレベルアップの選択肢に<b style="color:var(--text)">出現するようになります</b>。新しいダイスも研究で解放。（${done.length}/${items.length}）</div>
-    ${save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="res-all">${icon('chip', 14)}すべて研究する</button><button class="btn-sub" data-act="res-reset">すべて無かったことに</button></div>` : ''}
-    ${filterChips('research', [['all', 'すべて'], ['skill', 'スキル'], ['stat', '強化'], ['evo', '進化'], ['dice', 'ダイス']])}
-    <div class="section-title">未研究</div>
-    ${open.map((r) => row(r, false)).join('') || '<div class="up-eff" style="text-align:center;padding:20px">すべて研究済み！</div>'}
-    ${done.length ? `<div class="section-title">研究済み</div>${done.map((r) => row(r, true)).join('')}` : ''}`;
+    <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('info', 14)} ${rich(fillText(TEXT.research.about, { done: done.length, total: items.length }))}</div>
+    ${save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="res-all">${icon('chip', 14)}${TEXT.debug.resAll}</button><button class="btn-sub" data-act="res-reset">${TEXT.debug.resReset}</button></div>` : ''}
+    ${filterChips('research', [['all', TEXT.research.all], ['skill', TEXT.research.skill], ['stat', TEXT.research.stat], ['evo', TEXT.research.evo], ['dice', TEXT.research.dice]])}
+    <div class="section-title">${TEXT.research.open}</div>
+    ${open.map((r) => row(r, false)).join('') || `<div class="up-eff" style="text-align:center;padding:20px">${TEXT.research.allDone}</div>`}
+    ${done.length ? `<div class="section-title">${TEXT.research.done}</div>${done.map((r) => row(r, true)).join('')}` : ''}`;
 }
 
 function codexTab(save: SaveData): string {
   const card = (c: CardDef) => {
     const ok = isCardUnlocked(save, c.id);
     const gat = gaugeAt(c.id);
-    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? hiNum(c.desc(1)) : gat !== undefined ? `刻印ゲージ${gat}で解放` : '研究で解放'}</p></div></div>`;
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? hiNum(c.desc(1)) : gat !== undefined ? fillText(TEXT.codex.gaugeUnlock, { n: gat }) : TEXT.common.researchUnlock}</p></div></div>`;
   };
   const groups: [string, CardDef[]][] = [
-    ['スキル（枠を使う・最大Lv5）', codexCards('skill')],
-    ['強化カード', codexCards('stat')],
-    ['進化（スキルLv5＋対応カードで宝箱に出現）', codexCards('evo')],
+    [TEXT.codex.groupSkill, codexCards('skill')],
+    [TEXT.codex.groupStat, codexCards('stat')],
+    [TEXT.codex.groupEvo, codexCards('evo')],
   ];
   const evoInfo = codexCards('evo')
     .map((c) => `<div class="evo-recipe">${icon(c.icon, 16)}<b>${c.name}</b><span>＝ ${evoNeeds(c).map(([n, lv]) => `${CARD_MAP[n].name}${lv > 1 ? ` Lv${lv}` : ''}`).join(' ＋ ')}</span></div>`)
@@ -598,22 +601,22 @@ function codexTab(save: SaveData): string {
     const ok = isDiceUnlocked(save, d.id);
     const gat = gaugeAt(d.id);
     const col = d.color.toString(16).padStart(6, '0');
-    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${hiNum(d.desc)}${ok ? '' : gat !== undefined ? `（刻印ゲージ${gat}で解放）` : '（研究で解放）'}</p></div></div>`;
+    return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico" style="background:#${col};color:${d.pip}">${icon(ok ? 'dice' : 'lock', 18)}</div><div><b>${d.name}</b><p>${hiNum(d.desc)}${ok ? '' : gat !== undefined ? fillText(TEXT.codex.diceGauge, { n: gat }) : TEXT.codex.diceResearch}</p></div></div>`;
   }).join('');
   const enemies = Object.values(ENEMIES)
     .filter((e) => e.desc && enemyPasses(e))
     .map((e) => {
       const own = e.themes?.filter((t) => !THEMES[t].mix) ?? [];
-      const stages = (own.length ? own : e.themes ?? []).map((t) => THEMES[t].name).join('・');
-      const where = e.boss ? bossWhere(e.kind) : e.themes ? `（${stages}・W${e.fromWave}〜）` : `（W${e.fromWave}〜）`;
+      const stages = (own.length ? own : e.themes ?? []).map((t) => THEMES[t].name).join(TEXT.common.sep);
+      const where = e.boss ? bossWhere(e.kind) : e.themes ? fillText(TEXT.codex.foeWhere, { stages, wave: e.fromWave }) : fillText(TEXT.codex.foeWave, { wave: e.fromWave });
       const col = e.color.toString(16).padStart(6, '0');
       return `<div class="codex-item"><div class="up-ico" style="background:#${col};color:${inkOn(e.color)};box-shadow:inset 0 0 0 2px rgba(0,0,0,0.25)">${icon(e.boss ? 'skullx' : 'skull', 18)}</div><div><b>${e.name}</b><p>${hiNum(e.desc)}${where}</p></div></div>`;
     })
     .join('');
   return `${groups.map(([t, cs]) => `<div class="section-title">${t}</div><div class="codex-grid">${cs.map(card).join('')}</div>`).join('')}
-    <div class="section-title">進化レシピ</div><div class="evo-recipes">${evoInfo}</div>
-    <div class="section-title">ダイス</div><div class="codex-grid">${dice}</div>
-    <div class="section-title">敵</div>${enemyFilterHtml()}<div class="codex-grid">${enemies || '<div class="up-eff">該当なし</div>'}</div>`;
+    <div class="section-title">${TEXT.codex.evoRecipes}</div><div class="evo-recipes">${evoInfo}</div>
+    <div class="section-title">${TEXT.codex.dice}</div><div class="codex-grid">${dice}</div>
+    <div class="section-title">${TEXT.codex.enemies}</div>${enemyFilterHtml()}<div class="codex-grid">${enemies || `<div class="up-eff">${TEXT.codex.noMatch}</div>`}</div>`;
 }
 
 /** For researched evolutions: which skill level + partner card the offered card leads to. */
@@ -632,7 +635,7 @@ function evoReqHtml(c: CardDef, g: Game): string {
         ? `${CARD_MAP[n].name} Lv${lv} <span class="${ok ? 'ok' : 'ng'}">${ok ? '✓' : `(${have}/${lv})`}</span>`
         : `${CARD_MAP[n].name} <span class="${ok ? 'ok' : 'ng'}">${ok ? '✓' : '✗'}</span>`;
     });
-    lines.push(`進化 ▶ <b>${e.name}</b><br>${parts.join(' ＋ ')}`);
+    lines.push(`${fillText(TEXT.levelUp.evoReq, { name: `<b>${e.name}</b>` })}<br>${parts.join(' ＋ ')}`);
   }
   return lines.length ? `<div class="evo-req">${lines.join('<hr style="border:0;border-top:1px dashed rgba(180,110,0,.4);margin:3px 0">')}</div>` : '';
 }
@@ -640,9 +643,9 @@ function evoReqHtml(c: CardDef, g: Game): string {
 /** debug: set any card's level during a run */
 export function debugCardsHtml(g: Game): string {
   const groups: [string, CardDef[]][] = [
-    ['スキル', codexCards('skill')],
-    ['進化', codexCards('evo')],
-    ['強化', codexCards('stat')],
+    [TEXT.debug.cardsSkill, codexCards('skill')],
+    [TEXT.debug.cardsEvo, codexCards('evo')],
+    [TEXT.debug.cardsStat, codexCards('stat')],
   ];
   const row = (c: CardDef) => {
     const lv = g.owned[c.id] ?? 0;
@@ -656,29 +659,29 @@ export function debugCardsHtml(g: Game): string {
   };
   return `
   <div class="wrap">
-    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('chip', 20)} カードを自由に選択</h2>
-      <button class="btn-icon" data-act="close-dbgcards" aria-label="閉じる">${icon('close', 20)}</button></div>
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('chip', 20)} ${TEXT.debug.cardsTitle}</h2>
+      <button class="btn-icon" data-act="close-dbgcards" aria-label="${TEXT.common.close}">${icon('close', 20)}</button></div>
     <div class="tabs-body">${groups.map(([t, cs]) => `<div class="section-title">${t}</div>${cs.map(row).join('')}`).join('')}</div>
-    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}ゲームに戻る</button>
+    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}${TEXT.common.backToGame}</button>
   </div>`;
 }
 
 /** "(砂漠の盤 W10)" for stage bosses */
 function bossWhere(kind: string): string {
-  if (kind === 'boss_lord') return '（全ステージ W30）';
+  if (kind === 'boss_lord') return TEXT.codex.bossLord;
   const i = STAGE_BOSSES.findIndex((p) => p?.includes(kind as EnemyKind));
   if (i < 0) return '';
-  return `（${THEMES[i].name} W${STAGE_BOSSES[i]![0] === kind ? 10 : 20}）`;
+  return fillText(TEXT.codex.bossWhere, { stage: THEMES[i].name, wave: STAGE_BOSSES[i]![0] === kind ? 10 : 20 });
 }
 
 /** codex as a standalone page (opened from the pause menu) */
 export function codexPageHtml(save: SaveData): string {
   return `
   <div class="wrap">
-    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('book', 20)} 図鑑</h2>
-      <button class="btn-icon" data-act="close-codex" aria-label="戻る">${icon('close', 20)}</button></div>
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('book', 20)} ${TEXT.codex.page}</h2>
+      <button class="btn-icon" data-act="close-codex" aria-label="${TEXT.common.back}">${icon('close', 20)}</button></div>
     <div class="tabs-body">${codexTab(save)}</div>
-    <button class="btn-main gold" data-act="close-codex">${icon('play', 18)}一時停止メニューに戻る</button>
+    <button class="btn-main gold" data-act="close-codex">${icon('play', 18)}${TEXT.codex.backToPause}</button>
   </div>`;
 }
 
@@ -766,7 +769,7 @@ function descDiff(prev: string, next: string): string {
   }
   // the text grew (a new effect unlocked at this level)
   if (next.startsWith(prev)) return `${prev}<b class="d-new">${next.slice(prev.length)}</b>`;
-  return `${next}<span class="d-was">（前Lv：${prev}）</span>`;
+  return `${next}<span class="d-was">${fillText(TEXT.levelUp.wasLv, { prev })}</span>`;
 }
 
 /** the skill being looked at on the 英雄の選択 screen (set by main.ts) */
@@ -791,7 +794,7 @@ export function heroPickHtml(g: Game, sel: string | null): string {
     .join('');
   return `
   <div class="wrap lv-wrap hero-wrap">
-    <div class="lv-title chest"><h2>英雄の選択</h2><p>最初に持っていくスキルを1つ選ぼう（${ids.length}種類）</p></div>
+    <div class="lv-title chest"><h2>${TEXT.hero.title}</h2><p>${fillText(TEXT.hero.pick, { n: ids.length })}</p></div>
     <div class="hero-grid">${grid}</div>
     <div class="hero-detail r-${c.rarity}">
       <div class="up-ico r-${c.rarity}">${icon(c.icon, 26)}</div>
@@ -801,8 +804,8 @@ export function heroPickHtml(g: Game, sel: string | null): string {
       </div>
     </div>
     <div class="lv-actions">
-      <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}非表示</button>
-      <button class="btn-main gold hero-go" data-act="hero-go" data-card-id="${cur}">${icon('check', 18)}このスキルで始める</button>
+      <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}${TEXT.levelUp.hide}</button>
+      <button class="btn-main gold hero-go" data-act="hero-go" data-card-id="${cur}">${icon('check', 18)}${TEXT.hero.go}</button>
     </div>
   </div>`;
 }
@@ -815,9 +818,9 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
       const c = CARD_MAP[id];
       const lv = (g.owned[id] ?? 0) + 1;
       const isNew = lv === 1 && c.kind !== 'util';
-      const lvTxt = c.kind === 'util' ? '' : isNew ? '<span class="tag tag-new">NEW</span>' : `<span class="lv">Lv ${lv - 1} → ${lv}</span>`;
+      const lvTxt = c.kind === 'util' ? '' : isNew ? `<span class="tag tag-new">${TEXT.levelUp.new}</span>` : `<span class="lv">Lv ${lv - 1} → ${lv}</span>`;
       const hint = c.kind === 'util' || c.kind === 'evo' ? null : cardHint(id, g.owned, g.cfg.unlocked);
-      const hintTxt = hint === 'evo' ? '<span class="tag tag-hint-evo">進化素材</span>' : hint === 'synergy' ? '<span class="tag tag-hint">相性◎</span>' : '';
+      const hintTxt = hint === 'evo' ? `<span class="tag tag-hint-evo">${TEXT.levelUp.evoHint}</span>` : hint === 'synergy' ? `<span class="tag tag-hint">${TEXT.levelUp.synergy}</span>` : '';
       return `
       <button class="lcard r-${c.rarity} ${banishMode && c.kind !== 'util' ? 'banishing' : ''}" data-card="${id}" style="animation-delay:${i * 0.06}s">
         <span class="rar" style="color:var(--${c.rarity})">${RARITY_LABEL[c.rarity]}</span>
@@ -835,24 +838,24 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
   return `
   <div class="wrap lv-wrap">
     <div class="lv-title ${offer.chest || offer.start ? 'chest' : ''}">
-      <h2>${offer.start ? '英雄の選択' : offer.chest ? '宝箱！' : 'LEVEL UP!'}</h2>
-      <p>${offer.start ? '好きなスキルを1つ選んでゲームを始めよう' : offer.chest ? '撃破報酬：強力なカードを1枚（進化の可能性あり）' : `Lv ${g.level - g.pendingLevelUps + 1} ・ カードを1枚選択`}${banishMode ? ' ／ <span style="color:var(--red)">除外するカードを選択</span>' : ''}</p>
+      <h2>${offer.start ? TEXT.hero.title : offer.chest ? TEXT.levelUp.chest : TEXT.levelUp.title}</h2>
+      <p>${offer.start ? TEXT.levelUp.startSub : offer.chest ? TEXT.levelUp.chestSub : fillText(TEXT.levelUp.levelSub, { lv: g.level - g.pendingLevelUps + 1 })}${banishMode ? ` ／ <span style="color:var(--red)">${TEXT.levelUp.banishSub}</span>` : ''}</p>
     </div>
     <div class="cards-wrap"><div class="cards">${cards}</div></div>
-    <div class="swipe-hint">◀ 左右にスライドで全部見られます ▶</div>
-    <div class="hold-hint">${banishMode ? '除外するカードを長押し' : offer.start ? 'カードを長押しで決定' : 'カード・リロール・除外は長押しで決定'}</div>
+    <div class="swipe-hint">${TEXT.levelUp.swipe}</div>
+    <div class="hold-hint">${banishMode ? TEXT.levelUp.holdBanish : offer.start ? TEXT.levelUp.holdStart : TEXT.levelUp.hold}</div>
     <div class="lv-actions">
-      <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}非表示</button>
-      ${offer.start ? '' : `<button class="btn-sub hold-btn" data-holdact="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}リロール (${g.rerollsLeft})</button>
-      <button class="btn-sub hold-btn ${banishMode ? 'active' : ''}" data-holdact="banish" ${g.banishesLeft <= 0 && !banishMode ? 'disabled' : ''}>${icon('ban', 16)}${banishMode ? '除外をやめる' : `除外 (${g.banishesLeft})`}</button>`}
+      <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}${TEXT.levelUp.hide}</button>
+      ${offer.start ? '' : `<button class="btn-sub hold-btn" data-holdact="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}${fillText(TEXT.levelUp.reroll, { n: g.rerollsLeft })}</button>
+      <button class="btn-sub hold-btn ${banishMode ? 'active' : ''}" data-holdact="banish" ${g.banishesLeft <= 0 && !banishMode ? 'disabled' : ''}>${icon('ban', 16)}${banishMode ? TEXT.levelUp.banishStop : fillText(TEXT.levelUp.banish, { n: g.banishesLeft })}</button>`}
     </div>
     <div class="build-row">${skillPips(g)}</div>
     <div class="stat-line">
-      <span>スキル枠 <b>${slotsUsed}/${s.skillSlots >= 50 ? "∞" : s.skillSlots}</b></span>
-      <span>攻撃 <b>${fmt(s.atk)}</b></span>
-      <span>装填 <b>${s.reloadTime.toFixed(2)}s</b></span>
-      <span>投擲数 <b>${s.dicePerThrow}</b></span>
-      <span>貫通 <b>${s.pierce}</b></span>
+      <span>${TEXT.levelUp.slots} <b>${slotsUsed}/${s.skillSlots >= 50 ? "∞" : s.skillSlots}</b></span>
+      <span>${TEXT.levelUp.atk} <b>${fmt(s.atk)}</b></span>
+      <span>${TEXT.levelUp.reload} <b>${s.reloadTime.toFixed(2)}s</b></span>
+      <span>${TEXT.levelUp.throws} <b>${s.dicePerThrow}</b></span>
+      <span>${TEXT.levelUp.pierce} <b>${s.pierce}</b></span>
     </div>
   </div>`;
 }
@@ -867,12 +870,12 @@ function heatDeckHtml(g: Game): string {
     .map((id) => {
       const m = HEAT_MODS[id];
       const rk = Math.min(m.maxRank, r[id] ?? 0);
-      return `<div class="codex-item heat-item"><div class="up-ico">${icon(m.icon, 18)}</div><div><b>${m.name}${m.maxRank > 1 ? ` ランク${rk}` : ''}<em>${rk * m.pt}pt</em></b><p>${hiNum(heatDesc(id, rk))}</p></div></div>`;
+      return `<div class="codex-item heat-item"><div class="up-ico">${icon(m.icon, 18)}</div><div><b>${m.name}${m.maxRank > 1 ? ` ${fillText(TEXT.common.rank, { n: rk })}` : ''}<em>${rk * m.pt}pt</em></b><p>${hiNum(heatDesc(id, rk))}</p></div></div>`;
     })
     .join('') +
-    buffs.map((id) => `<div class="codex-item heat-item buff"><div class="up-ico">${icon(DAILY_BUFFS[id].icon, 18)}</div><div><b>${DAILY_BUFFS[id].name}<em>恩恵</em></b><p>${hiNum(buffDesc(id))}</p></div></div>`).join('');
-  return `<div class="section-title">${g.cfg.daily ? `日替わりの試練（${g.cfg.daily}）` : '刻印'}${g.mods.heat ? ` ・ ${g.mods.heat}pt（コイン +${Math.round((heatCoinMul(g.mods.heat) - 1) * 100)}%）` : ''}</div>
-      <div class="codex-grid pause-build">${rows || '<div class="up-eff">刻印なし</div>'}</div>`;
+    buffs.map((id) => `<div class="codex-item heat-item buff"><div class="up-ico">${icon(DAILY_BUFFS[id].icon, 18)}</div><div><b>${DAILY_BUFFS[id].name}<em>${TEXT.pause.buff}</em></b><p>${hiNum(buffDesc(id))}</p></div></div>`).join('');
+  return `<div class="section-title">${g.cfg.daily ? fillText(TEXT.pause.daily, { name: g.cfg.daily }) : TEXT.pause.heat}${g.mods.heat ? fillText(TEXT.pause.heatPts, { pts: g.mods.heat, n: Math.round((heatCoinMul(g.mods.heat) - 1) * 100) }) : ''}</div>
+      <div class="codex-grid pause-build">${rows || `<div class="up-eff">${TEXT.pause.noHeat}</div>`}</div>`;
 }
 
 export function pauseHtml(g: Game): string {
@@ -880,28 +883,25 @@ export function pauseHtml(g: Game): string {
   return `
   <div class="wrap center-col">
     <div class="modal pause-modal">
-      <h2>一時停止</h2>
+      <h2>${TEXT.pause.title}</h2>
       <div class="kv">
-        <div><small>ウェーブ</small><b>${g.wave}</b></div>
-        <div><small>レベル</small><b>${g.level}</b></div>
-        <div><small>撃破</small><b>${g.kills}</b></div>
+        <div><small>${TEXT.pause.wave}</small><b>${g.wave}</b></div>
+        <div><small>${TEXT.pause.level}</small><b>${g.level}</b></div>
+        <div><small>${TEXT.pause.kills}</small><b>${g.kills}</b></div>
       </div>
       ${heatDeckHtml(g)}
-      <div class="section-title">現在のビルド</div>
-      ${g.banished.size ? `<div class="banned-row">${icon('ban', 14)} 除外したカード：${[...g.banished].map((id) => `<span>${CARD_MAP[id]?.name ?? id}</span>`).join('')}</div>` : ''}
-      <div class="codex-grid pause-build">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${hiNum(c.desc(g.owned[c.id]))}</p></div></div>`).join('') || '<div class="up-eff">まだカードがありません</div>'}</div>
-      <button class="btn-main gold" data-act="resume">${icon('play', 18)}再開</button>
-      <button class="btn-main ghost" data-act="pause-codex">${icon('book', 18)}図鑑（カード・敵・進化）</button>
-      <button class="btn-main ghost" data-act="settings">${icon('gear', 18)}設定</button>
-      <button class="btn-main ghost" data-act="retreat">${icon('flag', 18)}ゲームを終える（コインは持ち帰り）</button>
+      <div class="section-title">${TEXT.pause.build}</div>
+      ${g.banished.size ? `<div class="banned-row">${icon('ban', 14)} ${TEXT.pause.banished}${[...g.banished].map((id) => `<span>${CARD_MAP[id]?.name ?? id}</span>`).join('')}</div>` : ''}
+      <div class="codex-grid pause-build">${owned.map((c) => `<div class="codex-item"><div class="up-ico r-${c.rarity}">${icon(c.icon, 18)}</div><div><b>${c.name} ${c.maxLv > 1 ? `Lv${g.owned[c.id]}` : ''}</b><p>${hiNum(c.desc(g.owned[c.id]))}</p></div></div>`).join('') || `<div class="up-eff">${TEXT.pause.noCards}</div>`}</div>
+      <button class="btn-main gold" data-act="resume">${icon('play', 18)}${TEXT.pause.resume}</button>
+      <button class="btn-main ghost" data-act="pause-codex">${icon('book', 18)}${TEXT.pause.codex}</button>
+      <button class="btn-main ghost" data-act="settings">${icon('gear', 18)}${TEXT.pause.settings}</button>
+      <button class="btn-main ghost" data-act="retreat">${icon('flag', 18)}${TEXT.pause.retreat}</button>
     </div>
   </div>`;
 }
 
-export const SRC_LABEL: Record<string, string> = {
-  impact: '着弾', roll: '転がり', hop: '跳弾', mini: '分裂', lightning: '雷撃', explosion: '爆発', fire: '炎',
-  poison: '毒', thorns: '棘', shock: '衝撃波', gravity: '重力', turret: 'レーザー', typhoon: '台風', chain: '誘爆', soldier: '兵士', meteor: '流星', pit: '落とし穴', trinity: '三元素', bell: '聖域の鐘', mirror: '反射', gold: '金貨',
-};
+export const SRC_LABEL: Record<string, string> = TEXT.result.sources;
 
 export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: number): string {
   const win = rew.cleared;
@@ -917,37 +917,37 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
   return `
   <div class="wrap" style="overflow-y:auto">
     <div class="result-head ${win ? 'win' : 'lose'}">
-      <h2>${win ? '全ウェーブ突破！' : 'ゲームオーバー'}</h2>
-      <p>${g.cfg.daily ? `日替わりの試練（${g.cfg.daily}）・` : ''}${g.cfg.endless ? 'エンドレス' : threatLabel(rew.threat)}${rew.heat ? ` ・ 刻印${rew.heat}` : ''} ・ ${win ? `全${FINAL_WAVE}ウェーブ突破` : `ウェーブ ${g.wave} で力尽きた`}${rew.newBest ? '<span class="newbest">自己ベスト</span>' : ''}</p>
+      <h2>${win ? TEXT.result.win : TEXT.result.lose}</h2>
+      <p>${g.cfg.daily ? fillText(TEXT.result.daily, { name: g.cfg.daily }) : ''}${g.cfg.endless ? TEXT.result.endless : threatLabel(rew.threat)}${rew.heat ? fillText(TEXT.result.heat, { n: rew.heat }) : ''}${TEXT.common.sepWide}${win ? fillText(TEXT.result.winSub, { n: FINAL_WAVE }) : fillText(TEXT.result.loseSub, { n: g.wave })}${rew.newBest ? `<span class="newbest">${TEXT.result.newBest}</span>` : ''}</p>
     </div>
     <div class="kv">
-      <div><small>到達</small><b>W${win ? FINAL_WAVE : g.wave}</b></div>
-      <div><small>撃破</small><b>${g.kills}</b></div>
-      <div><small>時間</small><b>${mm}:${ss}</b></div>
+      <div><small>${TEXT.result.reached}</small><b>W${win ? FINAL_WAVE : g.wave}</b></div>
+      <div><small>${TEXT.result.kills}</small><b>${g.kills}</b></div>
+      <div><small>${TEXT.result.time}</small><b>${mm}:${ss}</b></div>
     </div>
     <div class="card-panel">
       <div class="reward-list">
-        <div><span>戦利品</span><b>${fmt(rew.runGold)}</b></div>
-        ${rew.milestoneGold ? `<div><span>初クリアボーナス（W${rew.milestones.join(', W')}）</span><b>${fmt(rew.milestoneGold)}</b></div>` : ''}
-        ${rew.clearGold ? `<div><span>${rew.newThreat ? '初クリア報酬' : 'クリア報酬'}</span><b>${fmt(rew.clearGold)}</b></div>` : ''}
-        ${rew.heatGold ? `<div><span>刻印ボーナス（${rew.heat}pt ・ +${Math.round((heatCoinMul(rew.heat) - 1) * 100)}%）</span><b>${fmt(rew.heatGold)}</b></div>` : ''}
-        ${rew.dailyGold ? `<div><span>日替わりの試練（${rew.dailyStreak}日連続）</span><b>${fmt(rew.dailyGold)}</b></div>` : ''}
+        <div><span>${TEXT.result.loot}</span><b>${fmt(rew.runGold)}</b></div>
+        ${rew.milestoneGold ? `<div><span>${fillText(TEXT.result.milestone, { waves: rew.milestones.join(', W') })}</span><b>${fmt(rew.milestoneGold)}</b></div>` : ''}
+        ${rew.clearGold ? `<div><span>${rew.newThreat ? TEXT.result.firstClear : TEXT.result.clear}</span><b>${fmt(rew.clearGold)}</b></div>` : ''}
+        ${rew.heatGold ? `<div><span>${fillText(TEXT.result.heatBonus, { pts: rew.heat, n: Math.round((heatCoinMul(rew.heat) - 1) * 100) })}</span><b>${fmt(rew.heatGold)}</b></div>` : ''}
+        ${rew.dailyGold ? `<div><span>${fillText(TEXT.result.dailyBonus, { n: rew.dailyStreak })}</span><b>${fmt(rew.dailyGold)}</b></div>` : ''}
       </div>
       <div class="reward-total">${icon('coin', 26)}<span id="reward-count">0</span></div>
-      ${rew.newBestHeat ? `<div class="hint">${icon('flame', 16)}${threatLabel(rew.threat)}の刻印記録を更新！（${rew.heat}pt）</div>` : ''}
-      ${rew.gaugeGain > 0 ? `<div class="hint">${icon('flame', 16)}刻印ゲージ +${rew.gaugeGain}（${rew.gauge}）</div>` : ''}
-      ${rew.unlocked.map((u) => `<div class="hint unlock">${icon('star', 16)}刻印ゲージの報酬：<b>${gaugeItemName(u.id, u.kind)}</b>が手に入った！</div>`).join('')}
-      ${g.cfg.daily && win && !rew.dailyGold ? `<div class="hint">${icon('flag', 16)}今日の試練はクリア済み。また明日挑戦しよう</div>` : ''}
-      ${rew.newThreat && rew.threat < MAX_THREAT ? `<div class="hint">${icon('star', 16)}「危険度 ${rew.threat + 1}」${rew.threat + 1 > 10 ? `（${themeOf(rew.threat + 1).name}）` : ''}が解放された！より強い敵とより多くのコインが待つ。</div>` : ''}
-      ${affordable.length ? `<div class="hint">${icon('book', 16)}研究所で新しいカードを解放できます（${affordable.length}件）</div>` : canResearch.length ? `<div class="hint">${icon('book', 16)}研究可能なカードがあります。コインを貯めて解放しよう</div>` : ''}
+      ${rew.newBestHeat ? `<div class="hint">${icon('flame', 16)}${fillText(TEXT.result.newHeatBest, { threat: threatLabel(rew.threat), pts: rew.heat })}</div>` : ''}
+      ${rew.gaugeGain > 0 ? `<div class="hint">${icon('flame', 16)}${fillText(TEXT.result.gauge, { n: rew.gaugeGain, gauge: rew.gauge })}</div>` : ''}
+      ${rew.unlocked.map((u) => `<div class="hint unlock">${icon('star', 16)}${fillText(TEXT.result.gaugeItem, { name: `<b>${gaugeItemName(u.id, u.kind)}</b>` })}</div>`).join('')}
+      ${g.cfg.daily && win && !rew.dailyGold ? `<div class="hint">${icon('flag', 16)}${TEXT.result.dailyDone}</div>` : ''}
+      ${rew.newThreat && rew.threat < MAX_THREAT ? `<div class="hint">${icon('star', 16)}${fillText(TEXT.result.newThreat, { n: rew.threat + 1, stage: rew.threat + 1 > 10 ? fillText(TEXT.result.newThreatStage, { name: themeOf(rew.threat + 1).name }) : '' })}</div>` : ''}
+      ${affordable.length ? `<div class="hint">${icon('book', 16)}${fillText(TEXT.result.canResearch, { n: affordable.length })}</div>` : canResearch.length ? `<div class="hint">${icon('book', 16)}${TEXT.result.researchable}</div>` : ''}
     </div>
     <div class="card-panel">
-      <div class="section-title" style="margin-top:0">ダメージ内訳</div>
+      <div class="section-title" style="margin-top:0">${TEXT.result.damage}</div>
       ${dmg || '<div class="up-eff">—</div>'}
       <div class="build-row">${skillPips(g)}</div>
     </div>
-    <button class="btn-main gold" data-act="to-hub">${icon('cards', 18)}メニューに戻る</button>
-    <button class="btn-main ghost" data-act="again">${icon('reroll', 18)}もう一度遊ぶ</button>
+    <button class="btn-main gold" data-act="to-hub">${icon('cards', 18)}${TEXT.result.toHub}</button>
+    <button class="btn-main ghost" data-act="again">${icon('reroll', 18)}${TEXT.result.again}</button>
   </div>`;
 }
 
@@ -960,15 +960,15 @@ function seasonSettings(save: SaveData): string {
   const next = SEASONS[upcomingSeason(today)];
   const dbg = save.debug
     ? `<div class="season-dbg">
-        <div class="set-row"><span>${icon('chip', 14)} 今日の日付<small class="set-sub">日替わりの試練・シーズンがこの日付になる</small></span>
+        <div class="set-row"><span>${icon('chip', 14)} ${TEXT.debug.date}<small class="set-sub">${TEXT.debug.dateSub}</small></span>
           <input type="date" class="dbg-date" data-dbgdate value="${today}"></div>
-        <div class="dbg-ach-all">${save.debugDate ? `<button class="btn-sub" data-act="dbgdate-today">本当の今日に戻す</button>` : ''}<button class="btn-sub" data-act="season-log-reset">自動切り替えの記録をリセット</button></div>
-        <div class="season-chips">${(['none', ...SEASON_ORDER] as const).map((id) => `<button class="btn-sub ${(s.season ?? 'none') === id ? 'active' : ''}" data-act="season-pick" data-season="${id}">${id === 'none' ? 'なし' : SEASONS[id].name}</button>`).join('')}</div>
+        <div class="dbg-ach-all">${save.debugDate ? `<button class="btn-sub" data-act="dbgdate-today">${TEXT.debug.realToday}</button>` : ''}<button class="btn-sub" data-act="season-log-reset">${TEXT.debug.seasonLogReset}</button></div>
+        <div class="season-chips">${(['none', ...SEASON_ORDER] as const).map((id) => `<button class="btn-sub ${(s.season ?? 'none') === id ? 'active' : ''}" data-act="season-pick" data-season="${id}">${id === 'none' ? TEXT.common.none : SEASONS[id].name}</button>`).join('')}</div>
       </div>`
     : '';
   return `
-      <div class="set-row"><span>シーズン<small class="set-sub">${cur ? `${cur.name}（${cur.day.replace('-', '/')}）` : `OFF ・ 次は${next.name}（${next.day.replace('-', '/')}）`}</small></span>${tog('season', !!cur)}</div>
-      <div class="set-row"><span>シーズンの自動切り替え<small class="set-sub">記念日の${next.before}日前に1度だけ自動でONになる</small></span>${tog('seasonAuto', s.seasonAuto !== false)}</div>
+      <div class="set-row"><span>${TEXT.settings.season}<small class="set-sub">${cur ? fillText(TEXT.settings.seasonOn, { name: cur.name, day: cur.day.replace('-', '/') }) : fillText(TEXT.settings.seasonOff, { name: next.name, day: next.day.replace('-', '/') })}</small></span>${tog('season', !!cur)}</div>
+      <div class="set-row"><span>${TEXT.settings.seasonAuto}<small class="set-sub">${fillText(TEXT.settings.seasonAutoSub, { n: next.before })}</small></span>${tog('seasonAuto', s.seasonAuto !== false)}</div>
       ${dbg}`;
 }
 
@@ -980,23 +980,23 @@ export function settingsHtml(save: SaveData): string {
   return `
   <div class="wrap center-col">
     <div class="modal settings-modal">
-      <h2>設定</h2>
-      <div class="set-row"><span>効果音</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-range="sfx"></div>
-      <div class="set-row"><span>BGM</span><input type="range" min="0" max="1" step="0.05" value="${s.bgm}" data-range="bgm"></div>
+      <h2>${TEXT.settings.title}</h2>
+      <div class="set-row"><span>${TEXT.settings.sfx}</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-range="sfx"></div>
+      <div class="set-row"><span>${TEXT.settings.bgm}</span><input type="range" min="0" max="1" step="0.05" value="${s.bgm}" data-range="bgm"></div>
       <details class="set-group">
-        <summary><span>表示の設定</span><em>${[s.shake, s.numbers, s.faces, s.popups].filter(Boolean).length}/4 ON</em></summary>
-        <div class="set-row"><span>画面の揺れ</span>${tog('shake', s.shake)}</div>
-        <div class="set-row"><span>ダメージ数値</span>${tog('numbers', s.numbers)}</div>
-        <div class="set-row"><span>サイコロの目の表示</span>${tog('faces', s.faces)}</div>
-        <div class="set-row"><span>直撃・会心などの文字</span>${tog('popups', s.popups)}</div>
+        <summary><span>${TEXT.settings.display}</span><em>${fillText(TEXT.settings.displayOn, { n: [s.shake, s.numbers, s.faces, s.popups].filter(Boolean).length })}</em></summary>
+        <div class="set-row"><span>${TEXT.settings.shake}</span>${tog('shake', s.shake)}</div>
+        <div class="set-row"><span>${TEXT.settings.numbers}</span>${tog('numbers', s.numbers)}</div>
+        <div class="set-row"><span>${TEXT.settings.faces}</span>${tog('faces', s.faces)}</div>
+        <div class="set-row"><span>${TEXT.settings.popups}</span>${tog('popups', s.popups)}</div>
       </details>
-      <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
+      <div class="set-row"><span>${TEXT.settings.quality}</span>${tog('quality', s.quality === 'high')}</div>
       ${seasonSettings(save)}
-      <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
-      ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} デバッグモード ON</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
-      ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ゴールド編集モード ON</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
-      <button class="btn-main" data-act="close-settings">${icon('check', 18)}閉じる</button>
-      <button class="btn-main ghost" data-act="reset" style="color:#ff8fa3;font-size:13px">${icon('close', 16)}セーブデータを削除</button>
+      <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>${TEXT.settings.playTime}</span><span>${fillText(TEXT.settings.playTimeValue, { h, m })}</span></div>
+      ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} ${TEXT.settings.debugOn}</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}
+      ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ${TEXT.settings.coinDebugOn}</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}
+      <button class="btn-main" data-act="close-settings">${icon('check', 18)}${TEXT.common.close}</button>
+      <button class="btn-main ghost" data-act="reset" style="color:#ff8fa3;font-size:13px">${icon('close', 16)}${TEXT.settings.reset}</button>
     </div>
   </div>`;
 }
@@ -1005,15 +1005,15 @@ export function settingsHtml(save: SaveData): string {
 export function debugMetaHtml(save: SaveData, tab: 'upgrade' | 'research'): string {
   return `
   <div class="wrap">
-    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('chip', 20)} タイトルの強化（デバッグ）</h2>
-      <button class="btn-icon" data-act="close-dbgcards" aria-label="閉じる">${icon('close', 20)}</button></div>
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('chip', 20)} ${TEXT.debug.metaTitle}</h2>
+      <button class="btn-icon" data-act="close-dbgcards" aria-label="${TEXT.common.close}">${icon('close', 20)}</button></div>
     <div class="mode-row">
-      <button class="btn-sub ${tab === 'upgrade' ? 'active' : ''}" data-act="dbgmeta-upgrade">強化</button>
-      <button class="btn-sub ${tab === 'research' ? 'active' : ''}" data-act="dbgmeta-research">研究</button>
+      <button class="btn-sub ${tab === 'upgrade' ? 'active' : ''}" data-act="dbgmeta-upgrade">${TEXT.debug.metaUpgrade}</button>
+      <button class="btn-sub ${tab === 'research' ? 'active' : ''}" data-act="dbgmeta-research">${TEXT.debug.metaResearch}</button>
     </div>
-    <div class="card-panel" style="font-size:12px;color:var(--muted)">${icon('info', 14)} 変更は今のゲームにもすぐ反映されます（ダイスの種類はそのまま）。−で取り消し。</div>
+    <div class="card-panel" style="font-size:12px;color:var(--muted)">${icon('info', 14)} ${TEXT.debug.metaNote}</div>
     <div class="tabs-body">${tab === 'upgrade' ? upgradeTab(save) : researchTab(save)}</div>
-    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}ゲームに戻る</button>
+    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}${TEXT.common.backToGame}</button>
   </div>`;
 }
 
@@ -1021,28 +1021,28 @@ export function debugMetaHtml(save: SaveData, tab: 'upgrade' | 'research'): stri
 export function debugSpawnHtml(count: number): string {
   const groups: [string, EnemyDef[]][] = [];
   const all = Object.values(ENEMIES);
-  groups.push(['共通', all.filter((e) => !e.themes && !e.boss)]);
+  groups.push([TEXT.debug.spawnCommon, all.filter((e) => !e.themes && !e.boss)]);
   THEMES.forEach((t, i) => {
     if (t.mix) return;
     const list = all.filter((e) => !e.boss && e.themes?.includes(i) && !e.themes.some((x) => x < i && !THEMES[x].mix));
     if (list.length) groups.push([t.name, list]);
   });
-  groups.push(['ボス', all.filter((e) => e.boss)]);
+  groups.push([TEXT.debug.spawnBoss, all.filter((e) => e.boss)]);
   const btn = (e: EnemyDef) => {
     const col = e.color.toString(16).padStart(6, '0');
     return `<button class="spawn-btn" data-spawn="${e.kind}"><i style="background:#${col}"></i>${e.name}</button>`;
   };
   return `
   <div class="wrap">
-    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('skull', 20)} 敵を出現させる</h2>
-      <button class="btn-icon" data-act="close-dbgcards" aria-label="閉じる">${icon('close', 20)}</button></div>
+    <div class="hub-head"><h2 style="font-size:20px;font-weight:900">${icon('skull', 20)} ${TEXT.debug.spawnTitle}</h2>
+      <button class="btn-icon" data-act="close-dbgcards" aria-label="${TEXT.common.close}">${icon('close', 20)}</button></div>
     <div class="spawn-count">
-      <span>出現数</span>
+      <span>${TEXT.debug.spawnCount}</span>
       <button class="btn-sub dbg-step" data-spawnn="-1">−</button><b>${count}</b><button class="btn-sub dbg-step" data-spawnn="1">＋</button>
       ${[1, 5, 10, 20].map((n) => `<button class="btn-sub ${n === count ? 'active' : ''}" data-spawnset="${n}">${n}</button>`).join('')}
     </div>
     <div class="tabs-body">${groups.map(([t, list]) => `<div class="section-title">${t}</div><div class="spawn-grid">${list.map(btn).join('')}</div>`).join('')}</div>
-    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}ゲームに戻る</button>
+    <button class="btn-main gold" data-act="close-dbgcards">${icon('play', 18)}${TEXT.common.backToGame}</button>
   </div>`;
 }
 
