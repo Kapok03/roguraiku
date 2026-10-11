@@ -41,7 +41,7 @@ export const TEXT = {
   /** タイトル画面（上の部分・ロゴ） */
   title: {
     version: '0.1.0', // バージョン（タイトルの遊び方の下・設定のセーブデータ削除の下に出る）
-    versionLabel: 'バージョン {v}', // {v} に version が入る
+    versionLabel: 'V.{v}', // {v} に version が入る
     betaShow: true, // true = タイトルのコインの横に「ベータ版」を出す / false = 出さない（開発者モードの時は DEBUG がその下に並ぶ）
     beta: 'ベータ版',
     logo: 'ダイスボード',
@@ -187,7 +187,7 @@ export const TEXT = {
   /** 実績タブ（ほとんどの文字は config/achievements.ts の ACHIEVEMENT_TEXT） */
   achieve: {
     hiddenName: '？？？', // まだ手に入れていない隠しバッジの名前
-    hiddenDesc: '隠し実績。条件はひみつ。',
+    hiddenDesc: '隠し実績。',
   },
 
   /** 強化タブ */
@@ -445,7 +445,7 @@ export const TEXT = {
     cancel: 'キャンセル',
     ok: '決定',
     deleteTitle: 'セーブデータを削除',
-    deleteBody: '本当に削除しますか？<br>コイン・強化・研究がすべて消え、元に戻せません。',
+    deleteBody: '本当に削除しますか？<br>コイン・強化・研究・実績などがすべて消え、元に戻せません。',
     deleteOk: '削除する',
     quitTitle: 'ゲームを終える',
     quitBody: 'ここで終了しますか？<br>ここまでに集めたコインは持ち帰れます。',
@@ -581,7 +581,7 @@ export const TEXT = {
     god: '無敵',
     freeze: '敵の停止',
     gameStop: 'ゲームの停止',
-    nextWave: '次のウェーブへ',
+    nextWave: '次のウェーブ',
     kill: '敵を全滅',
     levelUp: 'レベルアップ',
     chest: '宝箱',
@@ -589,7 +589,7 @@ export const TEXT = {
     noLevel: 'レベルアップ・宝箱停止',
     cards: 'カードを選ぶ',
     spawn: '敵を出現',
-    meta: 'タイトルの強化',
+    meta: '強化',
     reload: '装填無視',
     autoPick: '自動選択',
     info: '情報表示',
