@@ -14,7 +14,7 @@ import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
 import { DebugInfo } from './ui/debugInfo';
 import { lookIndex, themeIndex, themeOf } from './core/themes';
-import { toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, setHeroSel, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { dailyCountdown, toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, setHeroSel, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -64,6 +64,17 @@ class App {
     this.screens.addEventListener('input', (e) => this.onInput(e));
     this.setupHold();
     this.setupBuyRepeat();
+    // 日替わり: the time left ticks every second, and at midnight the new challenge appears by itself
+    let day = dailyDate(this.save);
+    window.setInterval(() => {
+      const el = this.screens.querySelector('[data-countdown]');
+      if (el) el.textContent = dailyCountdown();
+      const now = dailyDate(this.save);
+      if (now !== day) {
+        day = now;
+        if (this.mode === 'hub' && !this.screens.querySelector('.modal')) this.refreshHub();
+      }
+    }, 1000);
     this.showHub();
     if (this.save.run) this.offerContinue();
     else this.creditPending();

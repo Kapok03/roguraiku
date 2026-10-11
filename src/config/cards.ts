@@ -583,3 +583,94 @@ export const ITEMS = {
   u_heal: { name: 'ポーション', desc: 'ライフを最大ライフの{heal}%回復', healPct: 40 }, // healPct: 回復量（最大ライフの%）
   u_gold: { name: '金貨袋', desc: 'コインを獲得（ウェーブに応じて増加）' },
 };
+
+/**
+ * ■ 図鑑の並び順（CODEX_ORDER）
+ *   図鑑の「スキル」「強化カード」「進化」に並ぶ順番。ここに書いた順に上から並ぶ（カードの名前は右のコメント）。
+ *   書き忘れたカードは、書いたカードの後ろに元の順番で並ぶ。存在しない名前は無視される。
+ *   gaugeLast : true なら、刻印ゲージで解放されるカード（config/endgame.ts の GAUGE_UNLOCKS）は
+ *               どこに書いても最後にまとめて並ぶ（ゲージで解放される順）。false ならここに書いた位置に並ぶ。
+ */
+export const CODEX_ORDER: { skill: string[]; stat: string[]; evo: string[]; gaugeLast: boolean } = {
+  gaugeLast: true,
+  skill: [
+    'lightning', // 雷撃ダイス
+    'frost', // 氷結ダイス
+    'fire', // 火炎ダイス
+    'poison', // 毒ダイス
+    'explosion', // 爆裂ダイス
+    'split', // 分裂ダイス
+    'combo', // ゾロ目
+    'bounce', // 跳弾
+    'thorns', // トゲの罠マス
+    'turret', // レーザー砲台
+    'curse', // 呪いダイス
+    'chain', // 誘爆ダイス
+    'gravity', // 重力ダイス
+    'typhoon', // 台風ダイス
+    'soldier', // 兵士ダイス
+    'meteor', // 流星群
+    'midas', // 黄金の手
+    'sanctuary', // 聖域の鐘
+    'shackle', // 鎖の呪縛（刻印ゲージ）
+    'shadow', // 影分身（刻印ゲージ）
+    'mirror', // 反射の鏡（刻印ゲージ）
+  ],
+  stat: [
+    'power', // 研がれた角
+    'reload', // 早撃ち
+    'stock', // 大きなポーチ
+    'size', // 巨大化
+    'pierce', // 重量級
+    'multi', // マルチスロー
+    'wall', // ライフアップ
+    'regen', // リジェネ
+    'armor', // お守り
+    'vampire', // 吸血の刻印
+    'xp', // 学習
+    'greed', // 強欲
+    'luck', // 四つ葉
+    'loaded', // イカサマ
+    'six', // 会心の六
+    'snake', // 1の逆襲
+    'crit', // 会心
+    'slayer', // 巨人殺し
+    'shieldbreak', // シールド砕き
+    'armorpierce', // 鎧通し
+    'antiair', // 対空
+    'farshot', // 遠当て
+    'closeguard', // 水際の守り
+    'moat', // ぬかるみマス
+    'amplify', // 魔力増幅
+    'adversity', // 逆境
+    'hyena', // ハイエナ
+    'glass', // ガラスの大砲
+    'brand', // 刻印の力（刻印ゲージ）
+    'dexterity', // 熟練の手（刻印ゲージ）
+    'fortune', // 金運（刻印ゲージ）
+  ],
+  evo: [
+    'evo_thunder', // 雷神の裁き
+    'evo_zero', // 絶対零度
+    'evo_inferno', // 煉獄
+    'evo_plague', // 疫病
+    'evo_meteor', // メテオダイス
+    'evo_mitosis', // 無限分裂
+    'evo_jackpot', // ジャックポット
+    'evo_pinball', // ピンボール
+    'evo_fortress', // 茨の要塞
+    'evo_megalaser', // メガレーザー
+    'evo_doom', // 死の宣告
+    'evo_chainblast', // 連鎖爆破
+    'evo_blackhole', // ブラックホール
+    'evo_storm', // 大嵐
+    'evo_army', // ダイス軍団
+    'evo_cataclysm', // 天変地異
+    'evo_trinity', // 三元素の極み
+    'evo_goldrush', // ミダス王の宝庫（刻印ゲージ）
+    'evo_cathedral', // 大聖堂の鐘（刻印ゲージ）
+    'evo_hellchain', // 冥府の鎖（刻印ゲージ）
+    'evo_phantom', // 千の影（刻印ゲージ）
+    'evo_mirrorcastle', // 鏡の城（刻印ゲージ）
+  ],
+};

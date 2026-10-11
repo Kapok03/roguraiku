@@ -1,12 +1,12 @@
 import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, achDesc, achHiddenFor, achState, achValue, badgeColor, badgeTier, countedAchievements, fmtMinutes, unclaimedCount, visibleAchievements, type AchievementType } from '../core/achievements';
-import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, evoNeeds, type CardDef } from '../core/cards';
+import { CARDS, CARD_MAP, RARITY_LABEL, cardHint, codexCards, evoNeeds, type CardDef } from '../core/cards';
 import { ENEMIES, FINAL_WAVE, MAX_THREAT, STAGE_BOSSES, mixedBossPool, threatGold, threatHp, type EnemyDef, type EnemyKind } from '../core/enemies';
 import type { Game } from '../core/game';
 import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
-import { affordable, freeGold, dailyActive, dailyDone, dailyReward, dailyUnlocked, endlessActive, endlessUnlocked, heatUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, todaysPlan, type RunReward } from '../core/progress';
-import { DAILY_BUFFS, GAUGE, GAUGE_UNLOCKS, HEAT_IDS, HEAT_MODS, MAX_HEAT, buffDesc, dayDiff, gaugeAt, heatCoinMul, heatDesc, heatGauge, heatPoints, nextGaugeUnlock } from '../core/heat';
+import { affordable, freeGold, shiftDate, dailyActive, dailyDone, dailyReward, dailyUnlocked, endlessActive, endlessUnlocked, heatUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, todaysPlan, type RunReward } from '../core/progress';
+import { DAILY, DAILY_BUFFS, dailyFixed, GAUGE, GAUGE_UNLOCKS, HEAT_IDS, HEAT_MODS, MAX_HEAT, buffDesc, dayDiff, gaugeAt, heatCoinMul, heatDesc, heatGauge, heatPoints, nextGaugeUnlock } from '../core/heat';
 import { fmt } from '../render/world';
 import { TEXT_COLORS, fillText, type TextColor } from '../config/cards';
 import { DICE_MAP, META_MAP, isDiceUnlocked } from '../core/meta';
@@ -338,38 +338,94 @@ function gaugeList(save: SaveData): string {
 }
 
 /** 日替わりの試練: the day's fixed rules instead of the dice / threat pickers */
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const weekday = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return WEEKDAYS[new Date(y, m - 1, d).getDay()];
+};
+/** time left until the next 日替わりの試練 (local midnight), as hh:mm:ss */
+export function dailyCountdown(now = new Date()): string {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const t = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`;
+}
+
+/**
+ * 日替わりの試練: an overview before playing — today's name, the time left, the streak week,
+ * stage + dice, the 刻印 (bad) and 恩恵 (good) side by side, the reward, then the button.
+ */
 function dailyPanel(save: SaveData, modeRow: string): string {
   const plan = todaysPlan(save);
   const dice = DICE_MAP[plan.dice] ?? DICE_TYPES[0];
   const col = '#' + dice.color.toString(16).padStart(6, '0');
   const done = dailyDone(save);
   const log = save.dailyLog;
-  const streakNext = log?.last && dayDiff(log.last, plan.date) === 1 ? log.streak + 1 : 1;
-  const mods =
-    HEAT_IDS.filter((id) => plan.heat[id]).map((id) => `<li class="debuff">${icon(HEAT_MODS[id].icon, 14)}<b>${HEAT_MODS[id].name}${(plan.heat[id] ?? 0) > 1 ? ` ランク${plan.heat[id]}` : ''}</b>${hiNum(heatDesc(id, plan.heat[id] ?? 1))}</li>`).join('') +
-    plan.buffs.map((id) => `<li class="buff">${icon(DAILY_BUFFS[id].icon, 14)}<b>${DAILY_BUFFS[id].name}</b>${hiNum(buffDesc(id))}</li>`).join('');
+  const alive = !!log?.last && dayDiff(log.last, plan.date) <= 1;
+  const streak = alive ? log!.streak : 0;
+  const streakNext = log?.last && dayDiff(log.last, plan.date) === 1 ? log.streak + 1 : done ? streak : 1;
+  const bonus = DAILY.streakBonus * Math.min(DAILY.streakMax, Math.max(0, streakNext - 1));
+  // the week up to today: a day is lit when it is part of the current streak
+  const week = Array.from({ length: 7 }, (_, k) => {
+    const d = shiftDate(plan.date, k - 6);
+    const lit = !!log?.last && alive && dayDiff(d, log.last) >= 0 && dayDiff(d, log.last) < log.streak;
+    const today = k === 6;
+    return `<div class="dly-day ${lit ? 'lit' : ''} ${today ? 'today' : ''}"><i>${lit ? icon('check', 12) : today ? '?' : ''}</i><small>${today ? '今日' : weekday(d)}</small></div>`;
+  }).join('');
+  const bad = HEAT_IDS.filter((id) => plan.heat[id])
+    .map((id) => `<div class="dly-mod bad"><span class="dly-ico">${icon(HEAT_MODS[id].icon, 15)}</span><div><b>${HEAT_MODS[id].name}${(plan.heat[id] ?? 0) > 1 ? ` <em>ランク${plan.heat[id]}</em>` : ''}</b><p>${hiNum(heatDesc(id, plan.heat[id] ?? 1))}</p></div></div>`)
+    .join('');
+  const good = plan.buffs
+    .map((id) => `<div class="dly-mod good"><span class="dly-ico">${icon(DAILY_BUFFS[id].icon, 15)}</span><div><b>${DAILY_BUFFS[id].name}</b><p>${hiNum(buffDesc(id))}</p></div></div>`)
+    .join('');
+  // the next special day (within a month) as a teaser
+  let teaser = '';
+  for (let k = 1; k <= 31; k++) {
+    const d = shiftDate(plan.date, k);
+    const f = dailyFixed(d);
+    if (f?.name) {
+      teaser = `<div class="dly-teaser">${icon('star', 13)}<span>${k === 1 ? '明日' : `あと${k}日`}：<b>${f.name}</b>${f.season ? `（${SEASONS[f.season].name}）` : ''}</span></div>`;
+      break;
+    }
+  }
+  const owned = isDiceUnlocked(save, dice.id);
   return `
-  <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
-  <div class="card-panel play-panel">
-    <div class="best">
-      <div>連続クリア<b>${log && log.last && dayDiff(log.last, plan.date) <= 1 ? log.streak : 0}日</b></div>
-      <div>最長<b>${log?.bestStreak ?? 0}日</b></div>
-      <div>試練クリア<b>${log?.clears ?? 0}</b></div>
-    </div>
+  <div class="logo small"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
+  <div class="card-panel play-panel dly">
     ${modeRow}
-    <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? 'もう一度挑む' : '今日の試練に挑む'}</button>
-    <div class="daily-box">
-      <div class="daily-date">${plan.date} の試練${plan.name ? `<b class="daily-name">${plan.season ? icon('star', 14) : ''}${plan.name}</b>` : ''}</div>
-      ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">◀ 前の日</button><button class="btn-sub" data-act="daily-today">今日</button><button class="btn-sub" data-act="daily-next">次の日 ▶</button></div>
-        <div class="daily-dbg-date"><small>${icon('chip', 12)} 日付を入力</small><input type="date" class="dbg-date" data-dbgdate value="${plan.date}"></div>` : ''}
-      <div class="daily-line"><small>ステージ</small><b>${THEMES[plan.theme]?.name ?? ''}${plan.season ? `（${SEASONS[plan.season].name}仕様）` : ''} ・ ${threatLabel(plan.threat)}</b></div>
-      <div class="daily-line"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}${isDiceUnlocked(save, dice.id) ? '' : '<em>（未所持でも使える）</em>'}</b></div>
-      <ul class="daily-mods">${mods}</ul>
-      <div class="daily-reward">${done ? `${icon('check', 14)} 今日はクリア済み（報酬は明日また受け取れる）` : `${icon('coin', 14)} 初クリア報酬 <b>${fmt(dailyReward(plan.threat, streakNext))}</b>${streakNext > 1 ? `（${streakNext}日連続ボーナス込み）` : ''}${GAUGE.perDaily ? ` ＋ 刻印ゲージ +${GAUGE.perDaily}` : ''}`}</div>
+    <div class="dly-head ${plan.season ? `season-${plan.season}` : ''}">
+      <div class="dly-title">
+        <small>${plan.date.replace(/-/g, '/')}（${weekday(plan.date)}）${plan.season ? ` ・ ${SEASONS[plan.season].name}` : ''}</small>
+        <h3>${plan.name ? `${icon('star', 16)}${plan.name}` : '今日の試練'}</h3>
+      </div>
+      <div class="dly-timer"><small>次の試練まで</small><b data-countdown>${dailyCountdown()}</b></div>
+      ${done ? `<div class="dly-stamp">${icon('check', 14)}クリア済み</div>` : ''}
     </div>
-    <div class="sel-desc">${hiNum(dice.desc)}</div>
+    ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">◀ 前の日</button><button class="btn-sub" data-act="daily-today">今日</button><button class="btn-sub" data-act="daily-next">次の日 ▶</button></div>
+      <div class="daily-dbg-date"><small>${icon('chip', 12)} 日付を入力</small><input type="date" class="dbg-date" data-dbgdate value="${plan.date}"></div>` : ''}
+    <div class="dly-streak">
+      <div class="dly-flame ${streak ? 'on' : ''}">${icon('flame', 22)}<b>${streak}</b><small>日連続</small></div>
+      <div class="dly-week">${week}</div>
+    </div>
+    <div class="dly-load">
+      <div class="dly-tile"><small>ステージ</small><b>${THEMES[plan.theme]?.name ?? ''}</b><span>${threatLabel(plan.threat)}${plan.season ? ` ・ ${SEASONS[plan.season].name}仕様` : ''}</span></div>
+      <div class="dly-tile"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}</b><span>${owned ? '所持' : '未所持でも使える'}</span></div>
+    </div>
+    <div class="dly-dice-desc">${hiNum(dice.desc)}</div>
+    <div class="dly-mods">
+      <div class="dly-col"><div class="dly-h bad">${icon('skull', 13)}刻印（不利）</div>${bad || '<div class="dly-none">なし</div>'}</div>
+      <div class="dly-col"><div class="dly-h good">${icon('star', 13)}恩恵（有利）</div>${good || '<div class="dly-none">なし</div>'}</div>
+    </div>
+    <div class="dly-reward ${done ? 'done' : ''}">
+      ${done
+        ? `${icon('check', 16)}<span>今日の報酬は受け取り済み。<br><small>明日も続けると ${streak + 1}日連続ボーナス</small></span>`
+        : `<span class="dly-coin">${icon('coin', 18)}<b>${fmt(dailyReward(plan.threat, streakNext))}</b></span><span class="dly-rw-sub">初クリア報酬${bonus ? `<em>連続ボーナス +${bonus}%</em>` : ''}${GAUGE.perDaily ? `<em class="g">${icon('flame', 11)}刻印ゲージ +${GAUGE.perDaily}</em>` : ''}</span>`}
+    </div>
+    <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? 'もう一度挑む' : '今日の試練に挑む'}</button>
+    ${teaser}
+    <div class="dly-foot"><span>最長 <b>${log?.bestStreak ?? 0}日</b></span><span>試練クリア <b>${log?.clears ?? 0}回</b></span></div>
   </div>
-  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">毎日ちがうステージ・ダイスに、刻印（不利な効果）と恩恵（有利な効果）が付く特別ルール。記念日には特別な試練が待っている。持っていないダイスでも挑戦できる。日付が変わると新しい試練になり、続けてクリアすると連続ボーナスが増える。</div>`;
+  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">毎日、全員同じステージ・ダイスに刻印（不利）と恩恵（有利）が付く特別ルール。持っていないダイスでも挑戦できる。0時に新しい試練になり、毎日続けてクリアすると報酬が増える（最大${DAILY.streakMax}日分）。記念日には特別な試練が待っている。</div>`;
 }
 
 function playTab(save: SaveData): string {
@@ -517,11 +573,11 @@ function codexTab(save: SaveData): string {
     return `<div class="codex-item ${ok ? '' : 'locked'}"><div class="up-ico r-${c.rarity}">${icon(ok ? c.icon : 'lock', 18)}</div><div><b>${c.name}</b><p>${ok ? hiNum(c.desc(1)) : gat !== undefined ? `刻印ゲージ${gat}で解放` : '研究で解放'}</p></div></div>`;
   };
   const groups: [string, CardDef[]][] = [
-    ['スキル（枠を使う・最大Lv5）', CARDS.filter((c) => c.kind === 'skill')],
-    ['強化カード', CARDS.filter((c) => c.kind === 'stat')],
-    ['進化（スキルLv5＋対応カードで宝箱に出現）', CARDS.filter((c) => c.kind === 'evo')],
+    ['スキル（枠を使う・最大Lv5）', codexCards('skill')],
+    ['強化カード', codexCards('stat')],
+    ['進化（スキルLv5＋対応カードで宝箱に出現）', codexCards('evo')],
   ];
-  const evoInfo = CARDS.filter((c) => c.kind === 'evo')
+  const evoInfo = codexCards('evo')
     .map((c) => `<div class="evo-recipe">${icon(c.icon, 16)}<b>${c.name}</b><span>＝ ${evoNeeds(c).map(([n, lv]) => `${CARD_MAP[n].name}${lv > 1 ? ` Lv${lv}` : ''}`).join(' ＋ ')}</span></div>`)
     .join('');
   const dice = DICE_TYPES.map((d) => {
@@ -570,9 +626,9 @@ function evoReqHtml(c: CardDef, g: Game): string {
 /** debug: set any card's level during a run */
 export function debugCardsHtml(g: Game): string {
   const groups: [string, CardDef[]][] = [
-    ['スキル', CARDS.filter((c) => c.kind === 'skill')],
-    ['進化', CARDS.filter((c) => c.kind === 'evo')],
-    ['強化', CARDS.filter((c) => c.kind === 'stat')],
+    ['スキル', codexCards('skill')],
+    ['進化', codexCards('evo')],
+    ['強化', codexCards('stat')],
   ];
   const row = (c: CardDef) => {
     const lv = g.owned[c.id] ?? 0;

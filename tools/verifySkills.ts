@@ -3,7 +3,8 @@
  *   npx tsx tools/verifySkills.ts
  */
 import { Game, type GameEvent } from '../src/core/game';
-import { CARDS, CARD_MAP, EVOS, SK, cardHint } from '../src/core/cards';
+import { CARDS, CARD_MAP, EVOS, SK, cardHint, codexCards } from '../src/core/cards';
+import { CODEX_ORDER } from '../src/config/cards';
 import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { metaLocked, researchLocked } from '../src/core/progress';
 import { DAILY, DAILY_BUFFS, GAUGE, GAUGE_UNLOCKS, HEAT, HEAT_MODS, MAX_HEAT, dailyFixed, dailyPlan, gaugeAt, heatGauge, heatPoints } from '../src/core/heat';
@@ -822,6 +823,28 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
     check('日替わり: 特別な日（ダイス指定）の前後でも同じダイスが続かない', rep === 0, `${rep}`);
   }
   check('日替わり: 刻印の記録には残らない', !(ds.bestHeat ?? {})[dcfg.threat]);
+}
+
+// ── 図鑑の並び順 ──
+{
+  const kinds = ['skill', 'stat', 'evo'] as const;
+  const all = kinds.every((k) => codexCards(k).length === CARDS.filter((c) => c.kind === k).length);
+  const gaugeLastOk = kinds.every((k) => {
+    const ids = codexCards(k).map((c) => c.id);
+    const first = ids.findIndex((id) => gaugeAt(id) !== undefined);
+    return first < 0 || ids.slice(first).every((id) => gaugeAt(id) !== undefined);
+  });
+  const normalOk = kinds.every((k) => {
+    const ids = codexCards(k).map((c) => c.id).filter((id) => gaugeAt(id) === undefined);
+    const listed = CODEX_ORDER[k].filter((id) => ids.includes(id));
+    return JSON.stringify(ids.slice(0, listed.length)) === JSON.stringify(listed);
+  });
+  check('図鑑: 全カードがコンフィグ（CODEX_ORDER）の順に並び、刻印ゲージで解放されるカードは最後', all && gaugeLastOk && normalOk);
+  const saved = CODEX_ORDER.skill.slice();
+  CODEX_ORDER.skill.splice(0, CODEX_ORDER.skill.length, 'meteor', 'lightning');
+  const first = codexCards('skill').slice(0, 2).map((c) => c.id).join(',');
+  CODEX_ORDER.skill.splice(0, CODEX_ORDER.skill.length, ...saved);
+  check('図鑑: 並び順を書き換えるとその順になる（書き忘れたカードは後ろ）', first === 'meteor,lightning', first);
 }
 
 // ── シーズン ──

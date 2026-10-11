@@ -1,6 +1,7 @@
 import type { RunStats, SkillId, EvoId } from './stats';
 import { RESEARCH, type ResearchCfg } from '../config/balance';
-import { EVOS, ITEMS, SKILLS, STATS as ST, fillText, type Rarity } from '../config/cards';
+import { CODEX_ORDER, EVOS, ITEMS, SKILLS, STATS as ST, fillText, type Rarity } from '../config/cards';
+import { gaugeAt } from './heat';
 
 /** a card's entry in config/cards.ts (name / desc / rarity / maxLv + its numbers) */
 function cardCfg(id: string): Record<string, unknown> | undefined {
@@ -584,6 +585,25 @@ for (const c of CARDS) {
 export { EVOS };
 
 export const CARD_MAP: Record<string, CardDef> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
+
+/**
+ * Cards of a kind in the 図鑑 order (config/cards.ts CODEX_ORDER): the listed ones first, the rest in
+ * their usual order, and (gaugeLast) the 刻印ゲージ rewards at the end in the order the gauge unlocks them.
+ */
+export function codexCards(kind: 'skill' | 'stat' | 'evo'): CardDef[] {
+  const list = CODEX_ORDER[kind] ?? [];
+  const pos = (id: string) => {
+    const i = list.indexOf(id);
+    return i < 0 ? list.length : i;
+  };
+  const all = CARDS.filter((c) => c.kind === kind);
+  const keyed = all.map((c, i) => {
+    const g = CODEX_ORDER.gaugeLast ? gaugeAt(c.id) : undefined;
+    return { c, k: g !== undefined ? [1, g, pos(c.id), i] : [0, 0, pos(c.id), i] };
+  });
+  keyed.sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.k[3] - b.k[3]);
+  return keyed.map((x) => x.c);
+}
 
 export const RARITY_WEIGHT: Record<Rarity, number> = { common: 100, rare: 45, epic: 16, legendary: 6 };
 export const RARITY_LUCK: Record<Rarity, number> = { common: 0, rare: 0.1, epic: 0.18, legendary: 0.25 };
