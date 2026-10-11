@@ -82,7 +82,7 @@ export function gaugeAt(id: string): number | undefined {
 }
 export function gaugeUnlocked(save: SaveData, id: string): boolean {
   const at = GAUGE_AT.get(id);
-  return at === undefined || !!save.debug || heatGauge(save) >= at;
+  return at === undefined || heatGauge(save) >= at;
 }
 /** the next gauge reward still to come */
 export function nextGaugeUnlock(save: SaveData): { at: number; id: string; kind: string } | null {

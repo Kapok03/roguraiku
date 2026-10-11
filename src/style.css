@@ -1269,3 +1269,6 @@ body { font-family: var(--font); }
 .gauge-item.soon { color: #ffd166; }
 .gauge-item.soon b { color: #ffd166; }
 .gauge-item span em { display: block; font-style: normal; font-size: 10px; color: #e8b86a; }
+.heat-dbg { padding: 0 10px; margin: 4px 0 2px; }
+.daily-dbg { margin: 2px 0 6px; }
+.daily-dbg .btn-sub { padding: 5px 4px; font-size: 11.5px; }

@@ -813,6 +813,7 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   g.phase = 'victory';
   const rew = applyRunResult(fresh, g, 60);
   check(`刻印ゲージの報酬: ゲージが${first.at}に届くと手に入り、結果に表示される`, isCardUnlocked(fresh, first.id) && rew.unlocked.some((u) => u.id === first.id), JSON.stringify(rew.unlocked));
+  check('開発者モードでも、刻印ゲージが届くまで報酬は解放されない', !isCardUnlocked({ ...newSave(), debug: true }, first.id) && metaLocked({ ...newSave(), debug: true }, 'm_heatgold'));
   check('刻印ゲージの報酬のダイスは研究なしで使える', !isDiceUnlocked(newSave(), 'd_gambler') && isDiceUnlocked({ ...newSave(), bestHeat: { 1: gaugeAt('d_gambler')! } }, 'd_gambler'));
 }
 
@@ -821,19 +822,20 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const g = setup({ shackle: 3 });
   const e = dummy(g, 'grunt', 0, -20);
   e.speed = 2;
-  g.onDieHit(e);
+  g.damage(e, 1, 'lightning'); // a skill hit binds too
   const z0 = e.z;
   run(g, SK.shackleTime(3) * 0.8);
-  check(`鎖の呪縛 Lv3: ${SK.shackleTime(3)}秒 動けない`, near(e.z, z0) && e.rootT > 0);
-  g.onDieHit(e);
+  check(`鎖の呪縛 Lv3: スキルでダメージを受けた敵も${SK.shackleTime(3)}秒 動けない`, near(e.z, z0) && e.rootT > 0);
+  g.damage(e, 1, 'impact');
   check(`鎖の呪縛: ${SKILLS.shackle.cooldown}秒間は縛り直せない`, e.rootT < SK.shackleTime(3));
   const boss = dummy(g, 'boss_ogre', 3, -25);
-  g.onDieHit(boss);
+  g.damage(boss, 1, 'fire');
   check(`鎖の呪縛: ボスは${SKILLS.shackle.bossMul}倍の時間`, near(boss.rootT, SK.shackleTime(3) * SKILLS.shackle.bossMul));
   const h = setup({ shackle: 5, moat: 1, evo_hellchain: 1 });
   const a = dummy(h, 'grunt', 0, -20);
   const b = dummy(h, 'grunt', 2, -20);
-  h.onDieHit(a);
+  h.damage(a, 1, 'impact');
+  h.drainEvents();
   h.damage(a, 100, 'impact');
   const d = (h.drainEvents().find((x: GameEvent) => x.t === 'hit') as any).dmg;
   check(`冥府の鎖: 縛った敵は被ダメ+${EVOS.hellchain.vulnPct}%、近くの敵にも鎖`, near(d, 100 * (1 + EVOS.hellchain.vulnPct / 100)) && b.rootT > 0, `dmg ${d}`);

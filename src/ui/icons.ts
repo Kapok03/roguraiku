@@ -1,5 +1,23 @@
 /** Minimal stroke icon set (24×24, lucide-style). */
 const P: Record<string, string> = {
+  // ── 刻印・やり込み要素の新スキル／強化（既存と被らない絵） ──
+  midas: '<circle cx="15.5" cy="7" r="4"/><path d="M15.5 5.3v3.4"/><path d="M3 21v-5.5L7 12h4.5a1.8 1.8 0 0 1 0 3.6H8.5"/><path d="M11.5 15.6h4.2L20 12.5"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M12 3v2"/><path d="M2.5 9.5 4 11M21.5 9.5 20 11"/>',
+  chain: '<rect x="1.8" y="8.6" width="11" height="6.8" rx="3.4" transform="rotate(-35 7.3 12)"/><rect x="11.2" y="8.6" width="11" height="6.8" rx="3.4" transform="rotate(-35 16.7 12)"/>',
+  shadowdie: '<rect x="9" y="3" width="12" height="12" rx="2.2" stroke-dasharray="2.2 2"/><rect x="3" y="9" width="12" height="12" rx="2.2"/><circle cx="7" cy="13" r=".9" fill="currentColor"/><circle cx="11" cy="17" r=".9" fill="currentColor"/>',
+  mirror: '<ellipse cx="12" cy="9" rx="6" ry="7"/><path d="M12 16v6"/><path d="M9.5 21.5h5"/><path d="M9 7.5l2.5-2.2M9 10.5l4.5-4"/>',
+  brand: '<path d="M9.5 3h5v4l3 3h-11l3-3z"/><rect x="5" y="12" width="14" height="3.5" rx="1"/><path d="M8 19.5h8"/><path d="M12 19.5v2"/>',
+  dexhand: '<path d="M7.5 21v-7.5L5.2 10.6a1.3 1.3 0 0 1 2-1.6l1.8 2V5.5a1.4 1.4 0 0 1 2.8 0v5V4.2a1.4 1.4 0 0 1 2.8 0v6.3V5.8a1.4 1.4 0 0 1 2.8 0v8.4a6.8 6.8 0 0 1-6.8 6.8z"/><path d="M20.5 3.5v2.5M19.2 4.75h2.6"/>',
+  fortune: '<circle cx="12" cy="12" r="9.5"/><circle cx="10" cy="10" r="2.2"/><circle cx="14" cy="10" r="2.2"/><circle cx="12" cy="13.6" r="2.2"/><path d="M12 15.8l1 3"/>',
+  treasure: '<path d="M4 10l3.2 3 4.8-6.5 4.8 6.5L20 10v6.2H4z"/><ellipse cx="12" cy="19.2" rx="8" ry="2"/><circle cx="12" cy="11.4" r=".9" fill="currentColor"/>',
+  cathedral: '<path d="M12 2l3 5v14H9V7z"/><path d="M3 21v-8.5l6-3M21 21v-8.5l-6-3"/><path d="M12 10.5v3M10.8 12h2.4"/><path d="M11 21v-3.5h2V21"/>',
+  hellchain: '<rect x="1.8" y="10.6" width="10" height="6" rx="3" transform="rotate(-35 6.8 13.6)"/><rect x="10.2" y="10.6" width="10" height="6" rx="3" transform="rotate(-35 15.2 13.6)"/><path d="M15 2.5c1.5 1.6 1.6 3.2.3 4.6M18.8 3.5c.9 1.2.9 2.4 0 3.4"/>',
+  phantom: '<rect x="2" y="11" width="9.5" height="9.5" rx="2"/><rect x="7.5" y="6.5" width="9.5" height="9.5" rx="2" stroke-dasharray="2 1.8"/><rect x="12.5" y="2" width="9.5" height="9.5" rx="2" stroke-dasharray="1.2 2"/>',
+  mirrorcastle: '<path d="M4 21V9h3v3h3V9h4v3h3V9h3v12z"/><path d="M12 14.2l2 3-2 3-2-3z"/>',
+  dragon: '<path d="M3 20.5c3-1 5.2-4.2 5.2-8.3 3.1 1.1 5.4-.2 6.3-3.2l2.1 2.1L21.5 5l-1 7.2-3.2 1.1c-.1 4.3-3.3 7.4-8.6 7.6z"/><circle cx="14.2" cy="11.2" r=".9" fill="currentColor"/>',
+  heartplus: '<path d="M12 21s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.5 2.6C19.5 16.4 12 21 12 21z"/><path d="M12 11.2v5.6M9.2 14h5.6"/>',
+  fistplus: '<path d="M6 11V7.5a1.5 1.5 0 0 1 3 0V10V6.5a1.5 1.5 0 0 1 3 0V10V7a1.5 1.5 0 0 1 3 0v3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5.6-3.9L4 13.4a1.5 1.5 0 0 1 2.6-1.4z"/><path d="M19.5 2.5v4M17.5 4.5h4"/>',
+  heatcoin: '<circle cx="12" cy="14" r="7"/><path d="M12 11v6M10 12.5h3a1.5 1.5 0 0 1 0 3h-2"/><path d="M12 1.8c1.6 1.6 1.7 3.2.3 4.6"/>',
   sword: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/>',
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>',
   bag: '<path d="M6 8h12l1 13H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><circle cx="10" cy="14" r=".9" fill="currentColor"/><circle cx="14" cy="16" r=".9" fill="currentColor"/>',

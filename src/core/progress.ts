@@ -59,11 +59,18 @@ export function dailyUnlocked(save: SaveData): boolean {
 export function dailyActive(save: SaveData): boolean {
   return !!save.daily && dailyUnlocked(save);
 }
-export function todaysPlan(save: SaveData, date = todayKey()): DailyPlan {
+/** the 日替わりの試練 date: today, or shifted by the developer-mode date buttons */
+export function dailyDate(save: SaveData): string {
+  const shift = save.debug ? save.dailyShift ?? 0 : 0;
+  const d = new Date();
+  d.setDate(d.getDate() + shift);
+  return todayKey(d);
+}
+export function todaysPlan(save: SaveData, date = dailyDate(save)): DailyPlan {
   return dailyPlan(date, save.maxThreatCleared, DICE_TYPES.map((d) => d.id));
 }
 /** already cleared today's challenge? */
-export function dailyDone(save: SaveData, date = todayKey()): boolean {
+export function dailyDone(save: SaveData, date = dailyDate(save)): boolean {
   return save.dailyLog?.last === date;
 }
 /** reward for clearing a 日替わりの試練 for the first time that day (streak counts the day being cleared) */
@@ -219,8 +226,9 @@ export function canBuyUpgrade(save: SaveData, id: string): boolean {
 /** an upgrade still behind its wave / threat-clear requirement (debug mode ignores both) */
 export function metaLocked(save: SaveData, id: string): boolean {
   const m = META_MAP[id];
-  if (!m || save.debug) return false;
-  if (!gaugeUnlocked(save, id)) return true; // 刻印ゲージの報酬
+  if (!m) return false;
+  if (!gaugeUnlocked(save, id)) return true; // 刻印ゲージの報酬（開発者モードでも、ゲージが届くまでは解放しない）
+  if (save.debug) return false;
   if (!waveReqMet(save, m.reqWave)) return true;
   if (m.reqHeat !== undefined && (save.maxHeat ?? 0) < m.reqHeat) return true;
   return m.reqClear !== undefined && save.maxThreatCleared < m.reqClear;

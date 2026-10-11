@@ -67,11 +67,11 @@ const APPLY: Record<string, Pick<MetaUpgrade, 'icon' | 'group' | 'apply'>> = {
   m_start: { icon: 'star', group: 'tactics', apply: () => {} },
   m_pick: { icon: 'trophy', group: 'tactics', apply: (s, lv) => { s.startPick = lv > 0; } },
   m_chest: { icon: 'chest', group: 'tactics', apply: (s, lv) => { s.chestEye = lv; } },
-  m_atk2: { icon: 'fist', group: 'attack', apply: (s, lv) => { s.atk *= 1 + (U.m_atk2.perLv / 100) * lv; } },
-  m_hp2: { icon: 'castle', group: 'defense', apply: (s, lv) => { s.wallMaxHp *= 1 + (U.m_hp2.perLv / 100) * lv; } },
-  m_boss: { icon: 'skullx', group: 'attack', apply: (s, lv) => { s.bossDmg *= 1 + (U.m_boss.perLv / 100) * lv; } },
+  m_atk2: { icon: 'fistplus', group: 'attack', apply: (s, lv) => { s.atk *= 1 + (U.m_atk2.perLv / 100) * lv; } },
+  m_hp2: { icon: 'heartplus', group: 'defense', apply: (s, lv) => { s.wallMaxHp *= 1 + (U.m_hp2.perLv / 100) * lv; } },
+  m_boss: { icon: 'dragon', group: 'attack', apply: (s, lv) => { s.bossDmg *= 1 + (U.m_boss.perLv / 100) * lv; } },
   // read by applyRunResult (刻印ボーナス), nothing to do in a run
-  m_heatgold: { icon: 'flame', group: 'economy', apply: () => {} },
+  m_heatgold: { icon: 'heatcoin', group: 'economy', apply: () => {} },
 };
 
 export const META_UPGRADES: MetaUpgrade[] = Object.entries(U).map(([id, c]) => ({
@@ -237,6 +237,8 @@ export interface SaveData {
   maxHeat?: number;
   /** 日替わりの試練 selected in the hub */
   daily?: boolean;
+  /** developer mode: days added to today for the 日替わりの試練 */
+  dailyShift?: number;
   /** 日替わりの試練 record */
   dailyLog?: { last?: string; streak: number; bestStreak: number; clears: number };
 }

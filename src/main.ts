@@ -3,10 +3,10 @@ import { fillText } from './config/cards';
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
-import { ENEMIES, FINAL_WAVE, type EnemyKind } from './core/enemies';
+import { ENEMIES, FINAL_WAVE, MAX_THREAT, type EnemyKind } from './core/enemies';
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
-import { HEAT_MODS, type HeatId } from './core/heat';
+import { HEAT_MODS, MAX_HEAT, heatGauge, type HeatId } from './core/heat';
 import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
@@ -541,6 +541,34 @@ class App {
       case 'heat-toggle':
         uiFilter.heatOpen = !uiFilter.heatOpen;
         audio.play('click');
+        this.refreshHub();
+        break;
+      // debug: 刻印ゲージ MAX (every threat cleared with every 刻印) / back to nothing
+      case 'gauge-max':
+      case 'gauge-reset': {
+        if (!this.save.debug) break;
+        if (d.act === 'gauge-max') {
+          this.save.bestHeat = Object.fromEntries(Array.from({ length: MAX_THREAT + 1 }, (_, t) => [t, MAX_HEAT]));
+          this.save.maxHeat = MAX_HEAT;
+        } else {
+          this.save.bestHeat = {};
+          this.save.maxHeat = 0;
+          if (this.save.dailyLog) this.save.dailyLog.clears = 0;
+        }
+        audio.play('click');
+        this.toast(d.act === 'gauge-max' ? `刻印ゲージ ${heatGauge(this.save)}（すべての報酬を解放）` : '刻印の記録とゲージを0に戻しました');
+        this.persist();
+        this.refreshHub();
+        break;
+      }
+      // debug: move the 日替わりの試練 to another day
+      case 'daily-prev':
+      case 'daily-next':
+      case 'daily-today':
+        if (!this.save.debug) break;
+        this.save.dailyShift = d.act === 'daily-today' ? 0 : (this.save.dailyShift ?? 0) + (d.act === 'daily-next' ? 1 : -1);
+        audio.play('click');
+        this.persist();
         this.refreshHub();
         break;
       case 'heat-clear':

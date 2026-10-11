@@ -275,6 +275,7 @@ function heatPanel(save: SaveData): string {
   }).join('');
   return `<div class="heat-panel ${pts ? 'lit' : ''}">
     ${gaugeBar(save)}
+    ${save.debug ? `<div class="dbg-ach-all heat-dbg"><button class="btn-sub dbg-ach" data-act="gauge-max">${icon('chip', 14)}刻印を全て入手（ゲージMAX）</button><button class="btn-sub" data-act="gauge-reset">無かったことに</button></div>` : ''}
     <button class="heat-head" data-act="heat-toggle">${icon('flame', 16)}<span>刻印</span><b>${pts}<small>/${MAX_HEAT}pt</small></b><em>${pts ? `コイン +${Math.round((heatCoinMul(pts) - 1) * 100)}%` : '自分で難しくして報酬アップ'}</em>${icon(open ? 'up' : 'plus', 14)}</button>
     ${open ? `<div class="heat-body"><p>付けた刻印の合計ポイントが多いほど獲得コインが増える。刻印をつけてクリアすると、その危険度の記録（最高ポイント）が<b>刻印ゲージ</b>に加わり、ゲージが貯まると新しいスキル・ダイス・強化が手に入る。同じ危険度は最高記録しか数えないので、いろいろな危険度で記録を伸ばそう。日替わりの試練のクリアでも +${GAUGE.perDaily}。</p>${rows}${pts ? '<button class="btn-sub heat-clear" data-act="heat-clear">すべて外す</button>' : ''}${gaugeList(save)}</div>` : ''}
   </div>`;
@@ -356,6 +357,7 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? 'もう一度挑む' : '今日の試練に挑む'}</button>
     <div class="daily-box">
       <div class="daily-date">${plan.date} の試練</div>
+      ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">◀ 前の日</button><button class="btn-sub" data-act="daily-today">今日</button><button class="btn-sub" data-act="daily-next">次の日 ▶</button></div>` : ''}
       <div class="daily-line"><small>ステージ</small><b>${threatLabel(plan.threat)}</b></div>
       <div class="daily-line"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}${isDiceUnlocked(save, dice.id) ? '' : '<em>（未所持でも使える）</em>'}</b></div>
       <ul class="daily-mods">${mods}</ul>

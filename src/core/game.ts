@@ -831,6 +831,18 @@ export class Game {
     if (show) this.emit({ t: 'hit', id: e.id, x: e.x, y: e.y, z: e.z, dmg: amount, big: amount > this.stats.atk * 10, src });
     e.lastSrc = src;
     if (e.hp <= 0) this.kill(e);
+    else if (s.skills.shackle && e.rootCd <= 0 && src !== 'pit') this.shackle(e, s.skills.shackle);
+  }
+
+  /** 鎖の呪縛: anything that takes damage (dice or skills) is bound; 冥府の鎖 throws the chain on to more enemies */
+  private shackle(e: Enemy, lv: number) {
+    this.bind(e, lv);
+    if (!this.stats.evos.evo_hellchain) return;
+    for (const o of this.nearestEnemies(e.x, e.z, EVOS.hellchain.range, EVOS.hellchain.extra, new Set([e.id]), true)) {
+      if (o.rootCd > 0) continue;
+      this.bind(o, lv);
+      this.emit({ t: 'soldiermagic', x: e.x, z: e.z, tx: o.x, tz: o.z, skill: 'shackle' });
+    }
   }
 
   private onDieHit(e: Enemy, d?: Die) {
@@ -847,18 +859,6 @@ export class Game {
       e.goldT = SK.midasTime(ml);
       e.goldVuln = SK.midasVuln(ml) * (s.evos.evo_goldrush ? EVOS.goldrush.vulnMul : 1);
       e.goldBonus = SK.midasGold(ml);
-    }
-    const shl = s.skills.shackle ?? 0;
-    if (shl && e.rootCd <= 0) {
-      this.bind(e, shl);
-      // 冥府の鎖: the chain jumps on to more enemies nearby
-      if (s.evos.evo_hellchain) {
-        for (const o of this.nearestEnemies(e.x, e.z, EVOS.hellchain.range, EVOS.hellchain.extra, new Set([e.id]), true)) {
-          if (o.rootCd > 0) continue;
-          this.bind(o, shl);
-          this.emit({ t: 'soldiermagic', x: e.x, z: e.z, tx: o.x, tz: o.z, skill: 'shackle' });
-        }
-      }
     }
     const fl = s.skills.frost ?? 0;
     if (fl) {
