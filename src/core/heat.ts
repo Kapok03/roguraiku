@@ -1,8 +1,9 @@
-import { DAILY, GAUGE, GAUGE_UNLOCKS, HEAT, HEAT_MODS, type HeatId } from '../config/endgame';
+import { DAILY, DAILY_BUFFS, GAUGE, GAUGE_UNLOCKS, HEAT, HEAT_MODS, type DailyFixed, type HeatId } from '../config/endgame';
+import type { SeasonId } from '../config/seasons';
 import type { RunStats } from './stats';
 import type { SaveData } from './meta';
 
-export { HEAT_MODS, HEAT, DAILY, GAUGE, GAUGE_UNLOCKS, type HeatId };
+export { HEAT_MODS, HEAT, DAILY, DAILY_BUFFS, GAUGE, GAUGE_UNLOCKS, type HeatId };
 export const HEAT_IDS = Object.keys(HEAT_MODS) as HeatId[];
 
 /** chosen rank of every 刻印 (0 = off) */
@@ -119,6 +120,34 @@ export interface DailyPlan {
   theme: number;
   dice: string;
   heat: HeatRanks;
+  /** 恩恵 (DAILY_BUFFS ids) */
+  buffs: string[];
+  /** special name of the day (DAILY.fixed) */
+  name?: string;
+  /** played on a season's board (DAILY.fixed) */
+  season?: SeasonId;
+}
+
+/** the 恩恵 of a 日替わりの試練 (applied to the stats a run starts with) */
+export function applyDailyBuffs(s: RunStats, buffs: string[]) {
+  for (const id of buffs) {
+    const b = DAILY_BUFFS[id];
+    if (!b) continue;
+    const cur = s[b.stat] as number;
+    const v = b.op === 'mul' ? cur * (1 + b.v / 100) : b.op === 'div' ? cur / (1 + b.v / 100) : b.op === 'pct' ? cur + b.v / 100 : cur + b.v;
+    (s[b.stat] as number) = v;
+  }
+}
+export function buffDesc(id: string): string {
+  const b = DAILY_BUFFS[id];
+  return b ? b.desc.replace('{v}', String(b.v)) : '';
+}
+
+/** DAILY.fixed of a date: the yearly 'MM-DD' entry, overridden by a 'YYYY-MM-DD' one */
+export function dailyFixed(date: string): DailyFixed | null {
+  const a = DAILY.fixed[date.slice(5)];
+  const b = DAILY.fixed[date];
+  return a || b ? { ...a, ...b } : null;
 }
 
 const rngFrom = (seed: number) => {
@@ -150,6 +179,30 @@ function dailyDice(n: number, pool: string[]): string {
   return cur[k];
 }
 
+const dateOf = (n: number) => {
+  const d = new Date(Date.UTC(2020, 0, 1 + n));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+};
+const fixedDice = (n: number, diceIds: string[]) => {
+  const f = dailyFixed(dateOf(n))?.dice;
+  return f && diceIds.includes(f) ? f : undefined;
+};
+/** the dice of day n: a DAILY.fixed dice, or the day's turn in the lap — moved aside when it would repeat a neighbouring day */
+function finalDice(n: number, pool: string[], diceIds: string[], depth: number): string {
+  const fx = fixedDice(n, diceIds);
+  if (fx) return fx;
+  const d = dailyDice(n, pool);
+  if (depth > 4 || pool.length < 3) return d;
+  const avoid = new Set([finalDice(n - 1, pool, diceIds, depth + 1), fixedDice(n + 1, diceIds)]);
+  if (!avoid.has(d)) return d;
+  const lap = pool.indexOf(d);
+  for (let k = 1; k < pool.length; k++) {
+    const c = pool[(lap + k) % pool.length];
+    if (!avoid.has(c)) return c;
+  }
+  return d;
+}
+
 /**
  * The challenge of a day: same for everyone on that date (the threat follows the player's progress).
  * Rules live in config/endgame.ts (DAILY); DAILY.fixed overrides chosen days.
@@ -163,21 +216,29 @@ export function dailyPlan(date: string, maxCleared: number, diceIds: string[]): 
   let theme = themes[Math.floor(rnd() * themes.length) % themes.length];
   const pool = (DAILY.dice.length ? DAILY.dice : diceIds).filter((d) => diceIds.includes(d));
   const n = dayNumber(date);
-  let dice = DAILY.noRepeatDice ? dailyDice(n, pool) : pool[Math.floor(rnd() * pool.length) % pool.length];
+  let dice = DAILY.noRepeatDice ? finalDice(n, pool, diceIds, 0) : pool[Math.floor(rnd() * pool.length) % pool.length];
   const mods = (DAILY.modPool.length ? DAILY.modPool : HEAT_IDS).slice();
   let heat: HeatRanks = {};
   for (let i = 0; i < DAILY.mods && mods.length; i++) {
     const id = mods.splice(Math.floor(rnd() * mods.length) % mods.length, 1)[0];
     heat[id] = 1;
   }
-  const fix = DAILY.fixed[date];
+  const bpool = (DAILY.buffPool.length ? DAILY.buffPool : Object.keys(DAILY_BUFFS)).filter((b) => b in DAILY_BUFFS);
+  let buffs: string[] = [];
+  for (let i = 0; i < DAILY.buffs && bpool.length; i++) buffs.push(bpool.splice(Math.floor(rnd() * bpool.length) % bpool.length, 1)[0]);
+  const fix = dailyFixed(date);
+  let name: string | undefined;
+  let season: SeasonId | undefined;
   if (fix) {
-    if (fix.threat !== undefined) threat = fix.threat;
+    if (fix.threat !== undefined) threat = Math.max(0, Math.min(20, fix.threat));
     if (fix.theme !== undefined) theme = fix.theme;
     if (fix.dice && diceIds.includes(fix.dice)) dice = fix.dice;
     if (fix.heat) heat = { ...fix.heat };
+    if (fix.buffs) buffs = fix.buffs.filter((b) => b in DAILY_BUFFS);
+    name = fix.name;
+    season = fix.season;
   }
-  return { date, seed, threat, theme, dice, heat };
+  return { date, seed, threat, theme, dice, heat, buffs, name, season };
 }
 
 /** days between two YYYY-MM-DD keys */

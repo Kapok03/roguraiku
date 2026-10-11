@@ -22,8 +22,10 @@
  *
  * ■ DAILY … 日替わりの試練（毎日、ステージ・危険度・ダイス・刻印が自動で決まる特別ルール。同じ日は全員同じ内容）
  *   unlockClear : この危険度をクリアすると遊べる
- *   mods        : 付く刻印の数（ランダム、各1段階）
+ *   mods        : 付く刻印（デバフ）の数（ランダム、各1段階）
  *   modPool     : 付く刻印の候補（空 [] なら全部）
+ *   buffs       : 付く恩恵（バフ）の数（ランダム。DAILY_BUFFS から選ばれる）
+ *   buffPool    : 付く恩恵の候補（空 [] なら全部）
  *   themes      : 出てくるステージ（盤面の見た目と敵）の番号 0〜10（0 草原・1 砂漠 … 10 混沌）。毎日この中からランダム
  *   threatBelow : 危険度 = クリア済みの最高危険度 から 0〜threatBelow だけ下（ランダム。開発者モードは危険度20が最高扱い）
  *   dice        : 出てくるダイス（空 [] なら全部。持っていないダイスも使える）
@@ -31,8 +33,27 @@
  *   rewardMul   : その日初めてクリアした時の報酬 = 危険度クリア報酬 × rewardMul
  *   streakBonus : 連続日数1日ごとの報酬 +%（最大 streakMax 日分）
  *   fixed       : 特定の日だけ内容を決める（書いた項目だけ上書き）
- *     例) '2026-12-25': { theme: 0, dice: 'd_gold', threat: 3, heat: { hp: 2, elite: 1 } }
+ *     キーは 'YYYY-MM-DD'（その年のその日だけ）か 'MM-DD'（毎年その日）。両方あれば 'YYYY-MM-DD' が優先
+ *     name   : 試練の名前（例：'聖夜の試練'）
+ *     theme  : ステージ番号 0〜10
+ *     season : シーズンの盤で遊ぶ（'halloween' / 'christmas' / 'newyear' / 'sakura' / 'summer'。config/seasons.ts）
+ *              盤面の色・敵の飾り・小物がそのシーズン仕様になる（設定のシーズンがOFFでもその日は特別仕様）
+ *     threat : 危険度（書かなければいつも通りプレイヤーの進み具合で決まる）
+ *     dice   : ダイス
+ *     heat   : 刻印（デバフ）{ 刻印の名前: ランク }
+ *     buffs  : 恩恵（バフ）[ 'might', ... ]
+ *     例) '12-25': { name: '聖夜の試練', season: 'christmas', theme: 2, dice: 'd_gold', heat: { hp: 2, elite: 1 }, buffs: ['fortune'] }
+ *
+ * ■ DAILY_BUFFS … 日替わりの試練に付く恩恵（バフ）
+ *   name / desc / icon : 名前・説明（{v} に v が入る）・アイコン
+ *   stat : 変える能力（攻撃力 atk / 装填時間 reloadTime / 最大ライフ wallMaxHp / 経験値 xpMul / コイン goldMul /
+ *          スキルダメージ skillDmg / ボスへのダメージ bossDmg / ダイスの大きさ size / スキル枠 skillSlots /
+ *          カードの選択肢 choices / リロール rerolls / 会心率 critChance / 1投のダイス数 dicePerThrow）
+ *   op   : 'mul' = ×(1 + v/100)、'div' = ÷(1 + v/100)（装填時間を短くする時など）、'add' = +v、'pct' = +v/100（会心率など 1 = 100% の能力）
+ *   v    : 数値
  */
+
+import type { SeasonId } from './seasons';
 
 export type HeatId = 'hp' | 'dmg' | 'speed' | 'elite' | 'boss' | 'slot' | 'heal' | 'reload' | 'choice' | 'life';
 
@@ -87,26 +108,68 @@ export const GAUGE_UNLOCKS: { at: number; id: string; kind: GaugeKind }[] = [
   { at: 120, id: 'd_star', kind: 'dice' }, // 星詠みのダイス
 ];
 
+export type BuffStat = 'atk' | 'reloadTime' | 'wallMaxHp' | 'xpMul' | 'goldMul' | 'skillDmg' | 'bossDmg' | 'size' | 'skillSlots' | 'choices' | 'rerolls' | 'critChance' | 'dicePerThrow';
+export interface DailyBuffCfg {
+  name: string;
+  desc: string;
+  icon: string;
+  stat: BuffStat;
+  op: 'mul' | 'div' | 'add' | 'pct';
+  v: number;
+}
+
+export const DAILY_BUFFS: Record<string, DailyBuffCfg> = {
+  might: { name: '剛力', desc: '攻撃力 +{v}%', icon: 'fistplus', stat: 'atk', op: 'mul', v: 30 },
+  haste: { name: '早業', desc: '装填速度 +{v}%', icon: 'timer', stat: 'reloadTime', op: 'div', v: 25 },
+  bulwark: { name: '城壁', desc: '最大ライフ +{v}%', icon: 'heartplus', stat: 'wallMaxHp', op: 'mul', v: 50 },
+  wisdom: { name: '叡智', desc: '獲得経験値 +{v}%', icon: 'book', stat: 'xpMul', op: 'mul', v: 35 },
+  fortune: { name: '福運', desc: 'ゲーム中のコイン +{v}%', icon: 'coin', stat: 'goldMul', op: 'mul', v: 50 },
+  arcane: { name: '秘術', desc: 'スキルのダメージ +{v}%', icon: 'star', stat: 'skillDmg', op: 'mul', v: 30 },
+  slayer: { name: '王殺し', desc: 'ボスへのダメージ +{v}%', icon: 'skullx', stat: 'bossDmg', op: 'mul', v: 40 },
+  giant: { name: '巨大化', desc: 'ダイスの大きさ +{v}%', icon: 'expand', stat: 'size', op: 'mul', v: 20 },
+  wide: { name: '広き道', desc: 'スキル枠 +{v}', icon: 'plus', stat: 'skillSlots', op: 'add', v: 1 },
+  insight: { name: '洞察', desc: 'カードの選択肢 +{v}', icon: 'cards', stat: 'choices', op: 'add', v: 1 },
+  fate: { name: '運命の糸', desc: 'リロール +{v}回', icon: 'reroll', stat: 'rerolls', op: 'add', v: 3 },
+  keen: { name: '鷹の目', desc: '会心率 +{v}%', icon: 'crit', stat: 'critChance', op: 'pct', v: 15 },
+};
+
 export interface DailyFixed {
+  /** 試練の名前（日替わりの画面に出る） */
+  name?: string;
   theme?: number;
+  /** シーズンの盤で遊ぶ */
+  season?: SeasonId;
   threat?: number;
   dice?: string;
   heat?: Partial<Record<HeatId, number>>;
+  buffs?: string[];
 }
 
 export const DAILY: {
-  unlockClear: number; mods: number; modPool: HeatId[]; themes: number[]; threatBelow: number; dice: string[]; noRepeatDice: boolean;
+  unlockClear: number; mods: number; modPool: HeatId[]; buffs: number; buffPool: string[]; themes: number[]; threatBelow: number; dice: string[]; noRepeatDice: boolean;
   rewardMul: number; streakBonus: number; streakMax: number; fixed: Record<string, DailyFixed>;
 } = {
   unlockClear: 0,
   mods: 2,
   modPool: [],
+  buffs: 1,
+  buffPool: [],
   themes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
   threatBelow: 2,
   dice: [],
   noRepeatDice: true,
   fixed: {
-    // '2026-12-25': { theme: 2, dice: 'd_gold', heat: { elite: 2 } }, // 例：クリスマスは氷雪の盤・黄金のダイス・精鋭たっぷり
+    // ── シーズンの特別な試練（毎年） ──
+    '01-01': { name: '初日の出の試練', season: 'newyear', theme: 6, dice: 'd_gold', heat: { boss: 2, hp: 1 }, buffs: ['fortune', 'wisdom'] }, // 元日：天空の盤・黄金のダイス・ボスが硬いぶんコインと経験値たっぷり
+    '01-02': { name: '書き初めの試練', season: 'newyear', theme: 0, heat: { choice: 1 }, buffs: ['might'] },
+    '02-14': { name: '甘い罠の試練', theme: 9, heat: { speed: 2, heal: 1 }, buffs: ['bulwark'] }, // バレンタイン：毒沼・回復なし
+    '04-05': { name: '花吹雪の試練', season: 'sakura', theme: 0, heat: { speed: 1, elite: 2 }, buffs: ['giant'] }, // お花見：精鋭が舞う草原
+    '08-15': { name: '大花火の試練', season: 'summer', theme: 3, heat: { dmg: 1, reload: 1 }, buffs: ['arcane', 'wide'] }, // 夏祭り：火山の盤・スキルが主役
+    '10-31': { name: '百鬼夜行の試練', season: 'halloween', theme: 4, dice: 'd_chaos', heat: { elite: 3, hp: 1 }, buffs: ['slayer'] }, // ハロウィン：墓地の盤・精鋭の大行進
+    '12-24': { name: '聖夜前夜の試練', season: 'christmas', theme: 2, heat: { speed: 1, life: 1 }, buffs: ['insight'] }, // クリスマスイブ：氷雪の盤
+    '12-25': { name: '聖夜の試練', season: 'christmas', theme: 2, dice: 'd_gold', heat: { hp: 2, elite: 1 }, buffs: ['fortune', 'fate'] }, // クリスマス：氷雪の盤・黄金のダイス・精鋭たっぷり
+    '12-31': { name: '大晦日の試練', season: 'newyear', theme: 10, heat: { hp: 1, dmg: 1, boss: 1 }, buffs: ['might', 'haste'] }, // 大晦日：混沌の盤で1年の締めくくり
+    // '2026-12-25': { theme: 0 }, // 年まで書くとその年だけ
   },
   rewardMul: 1.5,
   streakBonus: 10,

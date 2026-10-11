@@ -94,12 +94,6 @@ export function lookIndex(threat: number): number {
   return t < LOOKS.length ? t : themeIndex(t);
 }
 
-/** ハロウィン: board / sky colours while the season is on */
-export const HALLOWEEN_LOOK: StageTheme = {
-  name: 'ハロウィン', tileA: '#f3e9dc', tileB: '#f4a259', border: '#1b1029', accent: '#ff7518', inner: '#e8d5c4',
-  nest: '#7b2cbf', home: '#ff9f1c', homeAccent: '#9d4edd', bg: 0x140a1f, table: 0x8c6a9c, portal: 0xff7518, baseWeight: 1,
-};
-
 /** stages of 危険度1〜10; 危険度11〜20 play them again as the stronger 「・極」 versions */
 const BASE_STAGES = THEMES.length - 1;
 

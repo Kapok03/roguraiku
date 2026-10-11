@@ -7,7 +7,8 @@ import { ENEMIES, FINAL_WAVE, MAX_THREAT, type EnemyKind } from './core/enemies'
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
 import { HEAT_MODS, MAX_HEAT, heatGauge, type HeatId } from './core/heat';
-import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, dailyLook, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
+import { SEASONS, autoSeason, effectiveToday, isSeasonId, upcomingSeason, type SeasonId } from './core/season';
+import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, dailyDate, dailyLook, shiftDate, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
@@ -79,7 +80,27 @@ class App {
     this.world.facesEnabled = s.faces;
     this.world.popupsEnabled = s.popups;
     if (this.world.quality !== s.quality) this.world.setQuality(s.quality);
-    this.world.setSeason(s.season ?? 'none');
+    this.world.setSeason(this.shownSeason());
+  }
+
+  /** season on the board: a daily's own season (in that run / while it is picked in the hub), otherwise the setting */
+  private shownSeason(): 'none' | SeasonId {
+    if (this.mode !== 'hub' && this.game) return this.game.cfg.season ?? this.save.settings.season ?? 'none';
+    if (this.mode === 'hub' && dailyActive(this.save)) {
+      const p = todaysPlan(this.save);
+      if (p.season) return p.season;
+    }
+    return this.save.settings.season ?? 'none';
+  }
+
+  /** シーズンの切り替え (calendar / once-a-year auto ON); `follow` also moves a hand-picked developer-mode season */
+  private checkSeason(follow?: boolean) {
+    const msg = autoSeason(this.save, follow);
+    if (msg) {
+      this.persist();
+      this.toast(msg);
+    }
+    this.world.setSeason(this.shownSeason());
   }
 
   persist() {
@@ -120,6 +141,7 @@ class App {
     this.noteAchievements();
     this.mode = 'hub';
     this.world.menuMode = true;
+    this.checkSeason();
     this.world.setTheme(this.hubTheme());
     this.hud.show(false);
     this.screen(hubHtml(this.save, this.tab));
@@ -152,6 +174,7 @@ class App {
 
   private refreshHub() {
     this.noteAchievements();
+    this.world.setSeason(this.shownSeason());
     this.world.setTheme(this.hubTheme());
     const body = this.screens.querySelector('.tabs-body');
     const top = body?.scrollTop ?? 0;
@@ -326,14 +349,21 @@ class App {
       if (d.toggle === 'numbers') s.numbers = !s.numbers;
       if (d.toggle === 'faces') s.faces = !s.faces;
       if (d.toggle === 'popups') s.popups = !s.popups;
-      if (d.toggle === 'season') {
-        s.season = s.season === 'halloween' ? 'none' : 'halloween';
-        this.toast(s.season === 'halloween' ? 'ハロウィン仕様になりました' : 'シーズンをOFFにしました');
+      if (d.toggle === 'season' || d.toggle === 'seasonAuto') {
+        if (d.toggle === 'season') {
+          s.season = s.season && s.season !== 'none' ? 'none' : upcomingSeason(effectiveToday(this.save));
+          this.toast(s.season !== 'none' ? `${SEASONS[s.season].name}仕様になりました` : 'シーズンをOFFにしました');
+        } else s.seasonAuto = s.seasonAuto === false;
+        this.applySettings();
+        this.persist();
+        audio.play('click');
+        this.screen(settingsHtml(this.save), 'dim', false);
+        return;
       }
       if (d.toggle === 'quality') s.quality = s.quality === 'high' ? 'low' : 'high';
       this.applySettings();
       this.persist();
-      const on = d.toggle === 'quality' ? s.quality === 'high' : d.toggle === 'season' ? s.season === 'halloween' : !!s[d.toggle as 'shake' | 'numbers' | 'faces' | 'popups'];
+      const on = d.toggle === 'quality' ? s.quality === 'high' : !!s[d.toggle as 'shake' | 'numbers' | 'faces' | 'popups'];
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', String(on));
       // the count in the folded 表示の設定 header
@@ -455,6 +485,29 @@ class App {
       case 'coins-ok':
         this.submitCoins();
         break;
+      // developer mode: show any season / the 自動切り替え record starts over / back to the real date
+      case 'season-pick':
+        if (!this.save.debug) break;
+        this.save.settings.season = d.season === 'none' ? 'none' : isSeasonId(d.season) ? d.season : 'none';
+        audio.play('click');
+        this.applySettings();
+        this.persist();
+        this.screen(settingsHtml(this.save), 'dim', false);
+        break;
+      case 'season-log-reset':
+        this.save.seasonLog = {};
+        this.save.debugSeasonLog = {};
+        audio.play('click');
+        this.persist();
+        this.toast('シーズンの自動切り替えの記録をリセットしました');
+        break;
+      case 'dbgdate-today':
+        this.save.debugDate = undefined;
+        audio.play('click');
+        this.checkSeason(true);
+        this.persist();
+        this.screen(settingsHtml(this.save), 'dim', false);
+        break;
       case 'debug-off':
         this.save.debug = false;
         this.persist();
@@ -566,8 +619,9 @@ class App {
       case 'daily-next':
       case 'daily-today':
         if (!this.save.debug) break;
-        this.save.dailyShift = d.act === 'daily-today' ? 0 : (this.save.dailyShift ?? 0) + (d.act === 'daily-next' ? 1 : -1);
+        this.save.debugDate = d.act === 'daily-today' ? undefined : shiftDate(dailyDate(this.save), d.act === 'daily-next' ? 1 : -1);
         audio.play('click');
+        this.checkSeason(true);
         this.persist();
         this.refreshHub();
         break;
@@ -591,6 +645,16 @@ class App {
 
   private onInput(e: Event) {
     const el = e.target as HTMLInputElement;
+    // developer mode: pretend today is another date (日替わりの試練 and シーズン follow it)
+    if (el.dataset.dbgdate !== undefined) {
+      if (!this.save.debug || (el.value && !/^\d{4}-\d{2}-\d{2}$/.test(el.value))) return;
+      this.save.debugDate = el.value || undefined;
+      this.checkSeason(true);
+      this.persist();
+      if (this.screens.querySelector('.settings-modal')) this.screen(settingsHtml(this.save), 'dim', false);
+      else if (this.mode === 'hub') this.refreshHub();
+      return;
+    }
     const key = el.dataset.range as 'sfx' | 'bgm' | undefined;
     if (!key) return;
     this.save.settings[key] = Number(el.value);
@@ -980,6 +1044,7 @@ class App {
     this.game = new Game(cfg);
     this.runDice = cfg.dice ?? resume?.dice ?? this.save.selectedDice;
     const dice = DICE_MAP[this.runDice] ?? DICE_TYPES[0];
+    this.world.setSeason(cfg.season ?? this.save.settings.season ?? 'none');
     this.world.setDiceLook({ color: dice.color, pip: dice.pip, values: this.game.stats.faces });
     this.world.setTheme(this.game.cfg.daily ? dailyLook({ theme: this.game.theme, threat: this.game.threat }) : lookIndex(this.game.threat));
     this.world.reset();

@@ -1,6 +1,7 @@
 import type { RunCheckpoint } from './game';
 import { baseStats, type RunStats } from './stats';
 import { gaugeAt, gaugeUnlocked, type HeatRanks } from './heat';
+import type { SeasonId } from '../config/seasons';
 import { CARDS, CARD_MAP } from './cards';
 import { STATS, fillText } from '../config/cards';
 import { CLEAR_REWARD, COST_SOFT, DICE, UPGRADES as U, WAVE_BONUS, type ResearchCfg } from '../config/balance';
@@ -211,7 +212,7 @@ export interface SaveData {
   milestones: Record<string, boolean>;
   selectedDice: string;
   selectedThreat: number;
-  settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; faces: boolean; popups: boolean; quality: 'high' | 'low'; season?: 'none' | 'halloween' };
+  settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; faces: boolean; popups: boolean; quality: 'high' | 'low'; season?: 'none' | SeasonId; seasonAuto?: boolean };
   seenTutorial: boolean;
   /** endless mode selected in the hub (unlocked by clearing 危険度5) */
   endless?: boolean;
@@ -237,8 +238,12 @@ export interface SaveData {
   maxHeat?: number;
   /** 日替わりの試練 selected in the hub */
   daily?: boolean;
-  /** developer mode: days added to today for the 日替わりの試練 */
-  dailyShift?: number;
+  /** developer mode: pretend today is this date (YYYY-MM-DD) — 日替わりの試練 and シーズン follow it */
+  debugDate?: string;
+  /** シーズンの自動切り替え: what was done for each season window (e.g. christmas-2026: 'on' / 'off') */
+  seasonLog?: Record<string, 'on' | 'off'>;
+  /** developer mode: the record of the 自動切り替え while a debug date is set */
+  debugSeasonLog?: Record<string, 'on' | 'off'>;
   /** 日替わりの試練 record */
   dailyLog?: { last?: string; streak: number; bestStreak: number; clears: number };
 }
@@ -272,7 +277,7 @@ export function newSave(): SaveData {
     milestones: {},
     selectedDice: 'd_basic',
     selectedThreat: 0,
-    settings: { sfx: 0.8, bgm: 0.5, shake: true, numbers: true, faces: true, popups: true, quality: 'high', season: 'none' },
+    settings: { sfx: 0.8, bgm: 0.5, shake: true, numbers: true, faces: true, popups: true, quality: 'high', season: 'none', seasonAuto: true },
     seenTutorial: false,
   };
 }

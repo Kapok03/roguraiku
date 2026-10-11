@@ -15,7 +15,9 @@ const MAGIC_COLOR: Record<string, number> = {
   gravity: 0x5a189a, meteor: 0xffb703, typhoon: 0xcaf0f8, chain: 0xff5400, bounce: 0xffd166, split: 0xff70a6, soldier: 0x7dd3fc,
   midas: 0xffc300, sanctuary: 0xffe8a3, shackle: 0xadb5bd, shadow: 0x7b2cbf, mirror: 0xe0fbfc,
 };
-import { HALLOWEEN_LOOK, LOOKS, THEMES } from '../core/themes';
+import { LOOKS, THEMES } from '../core/themes';
+import { SEASONS, isSeasonId, seasonLook, type SeasonId } from '../core/season';
+import type { HatStyle } from '../config/seasons';
 import { visualScale } from '../core/enemies';
 import { FloatingText, HpBars, Particles, Transients } from './fx';
 import {
@@ -98,9 +100,6 @@ export class World {
   private boardDims: [number, number, number] = [0, 0, 0];
   private tableMat!: THREE.MeshLambertMaterial;
   private themeIdx = 0;
-  /** ハロウィン hats (shared by every enemy) */
-  private hatMat?: THREE.MeshLambertMaterial;
-  private hatBandMat?: THREE.MeshLambertMaterial;
   private boardSideMat!: THREE.MeshLambertMaterial;
   private thornZone!: THREE.Mesh;
   private thornEdge!: THREE.Mesh;
@@ -174,10 +173,10 @@ export class World {
   private props!: THREE.Group;
 
   private makeProps(theme: number): THREE.Group {
-    const hw = this.halloween;
+    const sc = this.seasonCfg;
     return buildStageProps(theme, -0.45, (i, r) => {
-      const texs = hw
-        ? diceFaceTextures(i % 2 ? 0xff7518 : 0x2b1036, i % 2 ? '#1a0a00' : '#ff9f1c', null)
+      const texs = sc
+        ? diceFaceTextures(i % 2 ? sc.dice.body : 0x2b1b12, i % 2 ? sc.dice.pip : '#' + sc.hatColor.toString(16).padStart(6, '0'), null)
         : diceFaceTextures(i % 2 ? 0xd62828 : 0xf8f4e3, i % 2 ? '#ffffff' : '#1b1b2f', null);
       const big = new THREE.Mesh(
         this.dieGeo,
@@ -188,7 +187,7 @@ export class World {
       big.quaternion.copy(FACE_UP[1 + (i % 6)]).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 3));
       big.castShadow = true;
       return big;
-    }, hw);
+    }, this.season === 'none' ? null : this.season);
   }
 
   private celebrateT = 0;
@@ -227,17 +226,71 @@ export class World {
     });
   }
 
-  /** ハロウィン etc. — changes props, sky, board, dice, soldiers and enemies */
-  season: 'none' | 'halloween' = 'none';
-  setSeason(season: 'none' | 'halloween') {
+  /** ハロウィン・クリスマス etc. — changes props, sky, board, dice, soldiers and enemies (config/seasons.ts) */
+  season: 'none' | SeasonId = 'none';
+  setSeason(season: 'none' | SeasonId) {
+    if (!isSeasonId(season)) season = 'none';
     if (season === this.season) return;
     this.season = season;
     const idx = this.themeIdx;
     this.themeIdx = -1; // force a rebuild of the board look
     this.setTheme(idx);
   }
-  get halloween(): boolean {
-    return this.season === 'halloween';
+  get seasonCfg() {
+    return this.season === 'none' ? null : SEASONS[this.season];
+  }
+
+  private hatMats = new Map<number, THREE.MeshLambertMaterial>();
+  private hatMat(c: number) {
+    let m = this.hatMats.get(c);
+    if (!m) this.hatMats.set(c, (m = new THREE.MeshLambertMaterial({ color: c, flatShading: true })));
+    return m;
+  }
+
+  /** シーズンの頭の飾り (unit size, sits on top of the head) */
+  private seasonHat(style: HatStyle, color: number, accent: number): THREE.Group {
+    const g = new THREE.Group();
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, p: [number, number, number], sc: [number, number, number], rz = 0) => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(...p);
+      mesh.scale.set(...sc);
+      mesh.rotation.z = rz;
+      g.add(mesh);
+      return mesh;
+    };
+    const c = this.hatMat(color);
+    const a = this.hatMat(accent);
+    switch (style) {
+      case 'witch':
+        add(sharedGeo.cyl, c, [0, 0, 0], [0.9, 0.06, 0.9]);
+        add(sharedGeo.cone, c, [0, 0.4, 0], [0.5, 0.8, 0.5], 0.25);
+        add(sharedGeo.cyl, a, [0, 0.1, 0], [0.52, 0.1, 0.52]);
+        break;
+      case 'santa':
+        add(sharedGeo.cyl, a, [0, 0.03, 0], [0.62, 0.14, 0.62]);
+        add(sharedGeo.cone, c, [0.05, 0.38, 0], [0.5, 0.65, 0.5], -0.45);
+        add(sharedGeo.sphereSmooth, a, [0.3, 0.62, 0], [0.18, 0.18, 0.18]);
+        break;
+      case 'band':
+        add(sharedGeo.cyl, c, [0, -0.1, 0], [0.62, 0.14, 0.62]);
+        add(sharedGeo.cyl, a, [0, -0.1, 0], [0.63, 0.05, 0.63]);
+        add(sharedGeo.box, c, [-0.12, -0.05, -0.3], [0.08, 0.22, 0.04], 0.6);
+        add(sharedGeo.box, c, [0.12, -0.05, -0.3], [0.08, 0.22, 0.04], -0.6);
+        break;
+      case 'flower':
+        for (let k = 0; k < 5; k++) {
+          const ang = (k / 5) * Math.PI * 2;
+          add(sharedGeo.sphereSmooth, c, [0.22 + Math.cos(ang) * 0.12, 0.02, Math.sin(ang) * 0.12], [0.14, 0.06, 0.14]);
+        }
+        add(sharedGeo.sphereSmooth, a, [0.22, 0.04, 0], [0.09, 0.07, 0.09]);
+        break;
+      case 'straw':
+        add(sharedGeo.cyl, c, [0, 0, 0], [1.1, 0.05, 1.1]);
+        add(sharedGeo.cyl, c, [0, 0.14, 0], [0.55, 0.28, 0.55]);
+        add(sharedGeo.cyl, a, [0, 0.07, 0], [0.57, 0.08, 0.57]);
+        break;
+    }
+    return g;
   }
 
   /** switch the board look (LOOKS index: 0〜10 = stages, 11〜20 = ・極) */
@@ -245,7 +298,7 @@ export class World {
     this.lastDraw = 0;
     if (index === this.themeIdx) return;
     this.themeIdx = index;
-    const t = this.halloween ? HALLOWEEN_LOOK : LOOKS[index] ?? THEMES[0];
+    const t = this.season !== 'none' ? seasonLook(this.season) : LOOKS[index] ?? THEMES[0];
     const [bw, bl, home] = this.boardDims;
     this.boardTop.map?.dispose();
     this.boardTop.map = boardTexture(bw, bl, FIELD_HALF_W, home, t);
@@ -551,8 +604,9 @@ export class World {
 
   setDiceLook(look: DiceLook) {
     this.lastDraw = 0;
-    // ハロウィン: every dice turns into a pumpkin (orange with dark pips)
-    const texs = this.halloween ? diceFaceTextures(0xff7518, '#2b0f00', look.values) : diceFaceTextures(look.color, look.pip, look.values);
+    // シーズン: every dice wears the season's colours (ハロウィン = pumpkin orange, クリスマス = red and white …)
+    const sc = this.seasonCfg;
+    const texs = sc ? diceFaceTextures(sc.dice.body, sc.dice.pip, look.values) : diceFaceTextures(look.color, look.pip, look.values);
     this.dieMats = FACE_LAYOUT.map(
       (f) => new THREE.MeshStandardMaterial({ map: texs[f - 1], roughness: 0.35, metalness: 0.05 }),
     );
@@ -791,21 +845,10 @@ export class World {
       aura.position.y = model.height * 0.5;
       model.root.add(aura);
     }
-    if (this.halloween) {
-      // ハロウィン: a little witch hat on every enemy
-      const hat = new THREE.Group();
-      const black = this.hatMat ??= new THREE.MeshLambertMaterial({ color: 0x1b1029, flatShading: true });
-      const band = this.hatBandMat ??= new THREE.MeshLambertMaterial({ color: 0xff7518, emissive: 0x401a00, flatShading: true });
-      const brim = new THREE.Mesh(sharedGeo.cyl, black);
-      brim.scale.set(0.9, 0.06, 0.9);
-      const top = new THREE.Mesh(sharedGeo.cone, black);
-      top.scale.set(0.5, 0.8, 0.5);
-      top.position.y = 0.4;
-      top.rotation.z = 0.25;
-      const ring = new THREE.Mesh(sharedGeo.cyl, band);
-      ring.scale.set(0.52, 0.1, 0.52);
-      ring.position.y = 0.1;
-      hat.add(brim, top, ring);
+    const sc = this.seasonCfg;
+    if (sc) {
+      // シーズン: every enemy wears the season's headwear (魔女帽子・サンタ帽・はちまき・花かんざし・麦わら帽子)
+      const hat = this.seasonHat(sc.hat, sc.hatColor, sc.hatAccent);
       const k = Math.max(0.6, Math.min(1.6, model.height * 0.45));
       hat.scale.setScalar(k);
       hat.position.y = model.height * 0.98;
@@ -1104,13 +1147,19 @@ export class World {
     };
     part(sharedGeo.cyl, gold, [0, 0.1, 0], [0.7, 0.2, 0.7]);
     part(sharedGeo.cone, white, [0, 0.6, 0], [0.55, 0.9, 0.55]);
-    if (this.halloween && !witch) {
+    const head = witch ? 'none' : this.seasonCfg?.soldierHead ?? 'none';
+    if (head === 'pumpkin') {
       // ハロウィン: a jack-o'-lantern head
       part(sharedGeo.sphereSmooth, new THREE.MeshLambertMaterial({ color: 0xff7518, emissive: 0x3a1500, flatShading: true }), [0, 1.15, 0], [0.5, 0.42, 0.5]);
       part(sharedGeo.cyl, new THREE.MeshLambertMaterial({ color: 0x386641 }), [0, 1.42, 0], [0.06, 0.14, 0.06]);
       part(sharedGeo.box, new THREE.MeshBasicMaterial({ color: 0xffd60a }), [0, 1.17, 0.24], [0.26, 0.06, 0.04]);
+    } else if (head === 'snowman') {
+      // クリスマス: a snowman head with a carrot nose and a red cap
+      part(sharedGeo.sphereSmooth, new THREE.MeshLambertMaterial({ color: 0xf6f7f9, flatShading: true }), [0, 1.15, 0], [0.46, 0.44, 0.46]);
+      part(sharedGeo.cone, new THREE.MeshLambertMaterial({ color: 0xff7b00, flatShading: true }), [0, 1.15, 0.27], [0.07, 0.18, 0.07]).rotation.x = Math.PI / 2;
+      part(sharedGeo.cone, new THREE.MeshLambertMaterial({ color: 0xc0392b, flatShading: true }), [0, 1.48, 0], [0.36, 0.34, 0.36]);
     } else part(sharedGeo.sphereSmooth, white, [0, 1.15, 0], [0.4, 0.4, 0.4]);
-    if (!(this.halloween && !witch)) part(sharedGeo.cone, gold, [0, 1.42, 0], [0.32, 0.25, 0.32]);
+    if (head === 'none') part(sharedGeo.cone, gold, [0, 1.42, 0], [0.32, 0.25, 0.32]);
     const arm = new THREE.Group();
     arm.position.set(0.28, 0.75, 0);
     g.add(arm);

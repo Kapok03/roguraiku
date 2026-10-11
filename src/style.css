@@ -972,7 +972,7 @@ button {
 .badge-detail.hint-only { justify-content: center; font-size: 12px; color: var(--muted); }
 .ach-row .badge { width: 40px; height: 40px; }
 /* 虹色の枠（コードの隠しバッジなど） */
-.badge.rainbow { border: 3px solid transparent; background-origin: border-box; background-clip: padding-box, border-box;
+.badge.got.rainbow { border: 3px solid transparent; background-origin: border-box; background-clip: padding-box, border-box;
   background-image: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 70%, #fff) 0%, var(--c) 45%, color-mix(in srgb, var(--c) 55%, #000) 100%),
     conic-gradient(from var(--rb-a, 0deg), #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93, #ff595e);
   animation: rainbow-spin 3s linear infinite; }
@@ -1286,3 +1286,19 @@ body { font-family: var(--font); }
 .dbg-ach-all .btn-sub:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
 .daily-dbg .btn-sub { background: #2c5f8a; color: #eef6ff; }
 .daily-box .daily-dbg { padding: 4px; border-radius: 6px; background: rgba(44, 95, 138, 0.12); border: 1px dashed rgba(44, 95, 138, 0.5); }
+
+/* 日替わり: 恩恵 (buff) lines and the special-day name */
+.daily-mods li.buff b { color: #1f7a5c; }
+.daily-mods li.buff svg { color: #1f7a5c; }
+.daily-name { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #8a2b17; color: #fff3e0; font-size: 12px; }
+.heat-item.buff .up-ico { background: #1f7a5c; color: #eafff6; }
+.heat-item.buff b em { color: #6ee7b7; }
+/* developer mode: date input + season chips */
+.dbg-date { flex: none; font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 8px; border: 2px solid var(--ink); background: #eef6ff; color: #1b2a3a; }
+.daily-dbg-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 12px; color: #2c5f8a; }
+.season-dbg { margin: 0 0 8px; padding: 6px 8px; border-radius: 10px; background: rgba(44, 95, 138, 0.14); border: 1px dashed rgba(120, 170, 220, 0.5); }
+.season-dbg .set-row { padding: 4px 0; }
+.season-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.season-chips .btn-sub { flex: 1 0 28%; padding: 7px 4px; font-size: 12px; background: #2c5f8a; color: #eef6ff; border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.season-chips .btn-sub.active { background: #d4a72c; color: #2b1a0a; }
+.season-chips .btn-sub:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }

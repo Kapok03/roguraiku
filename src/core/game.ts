@@ -1,3 +1,4 @@
+import type { SeasonId } from '../config/seasons';
 import { Rng } from './rng';
 import {
   ENEMIES, STAGE_BOSSES, mixedBossPool, shieldFrac, stageHpMul, type MissileKind, FINAL_WAVE, goldScale, visualScale, dmgScale, speedScale, waveEnemyCount, waveHpMul, threatHp, threatWaveDmg, threatGold,
@@ -259,6 +260,9 @@ export interface RunConfig {
   heat?: HeatRanks;
   /** date of the 日替わりの試練 this run is */
   daily?: string;
+  /** 日替わりの試練: its 恩恵 (already in `base`) and the season board it is played on */
+  buffs?: string[];
+  season?: SeasonId;
   /** dice of the run */
   dice?: string;
 }

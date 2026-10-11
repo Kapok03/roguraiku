@@ -1,4 +1,5 @@
 import { UPGRADES } from '../config/balance';
+import { effectiveToday } from './season';
 import { creditRun } from './achievements';
 import { CARDS } from './cards';
 import { FINAL_WAVE, MAX_THREAT } from './enemies';
@@ -6,7 +7,7 @@ import type { Game, RunConfig } from './game';
 import {
   CLEAR_REWARD, DICE_MAP, DICE_TYPES, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
 } from './meta';
-import { DAILY, HEAT, applyHeatStats, dailyPlan, gaugeAt, gaugeUnlocked, heatGauge, GAUGE_UNLOCKS, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
+import { DAILY, HEAT, applyDailyBuffs, applyHeatStats, dailyPlan, gaugeAt, gaugeUnlocked, heatGauge, GAUGE_UNLOCKS, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
 
 export interface RunOptions {
   dice?: string;
@@ -33,6 +34,7 @@ export function makeRunConfig(save: SaveData, seed?: number, opt: RunOptions = {
   const heat: HeatRanks = plan ? plan.heat : opt.heat ?? (heatUnlocked(save) ? { ...(save.heat ?? {}) } : {});
   const base = metaStats(save, dice.id);
   applyHeatStats(base, heat);
+  if (plan) applyDailyBuffs(base, plan.buffs);
   return {
     base,
     unlocked,
@@ -45,6 +47,8 @@ export function makeRunConfig(save: SaveData, seed?: number, opt: RunOptions = {
     themeOverride: plan?.theme,
     heat,
     daily: plan?.date,
+    buffs: plan?.buffs,
+    season: plan?.season,
     dice: dice.id,
   };
 }
@@ -60,12 +64,14 @@ export function dailyUnlocked(save: SaveData): boolean {
 export function dailyActive(save: SaveData): boolean {
   return !!save.daily && dailyUnlocked(save);
 }
-/** the 日替わりの試練 date: today, or shifted by the developer-mode date buttons */
+/** the 日替わりの試練 date: today (developer mode: the date set in the settings / daily panel) */
 export function dailyDate(save: SaveData): string {
-  const shift = save.debug ? save.dailyShift ?? 0 : 0;
-  const d = new Date();
-  d.setDate(d.getDate() + shift);
-  return todayKey(d);
+  return effectiveToday(save);
+}
+/** a YYYY-MM-DD key moved by some days */
+export function shiftDate(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return todayKey(new Date(y, m - 1, d + days));
 }
 export function todaysPlan(save: SaveData, date = dailyDate(save)): DailyPlan {
   return dailyPlan(date, dailyTop(save), DICE_TYPES.map((d) => d.id));

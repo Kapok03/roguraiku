@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SeasonId } from '../config/seasons';
 
 /**
  * Tabletop decorations next to the board.
@@ -209,7 +210,7 @@ function cachedTex(key: string, w: number, h: number, draw: (g: CanvasRenderingC
 }
 const css = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
-type Emblem = 'diamond' | 'sun' | 'snow' | 'flame' | 'moon' | 'eye' | 'feather' | 'wave' | 'gear' | 'drop' | 'star' | 'pumpkin';
+type Emblem = 'diamond' | 'sun' | 'snow' | 'flame' | 'moon' | 'eye' | 'feather' | 'wave' | 'gear' | 'drop' | 'star' | 'pumpkin' | 'holly' | 'blossom' | 'firework';
 
 /** simple printed emblem, drawn as an ink outline the way a card-back ornament would be */
 function drawEmblem(g: CanvasRenderingContext2D, e: Emblem, x: number, y: number, s: number) {
@@ -303,6 +304,34 @@ function drawEmblem(g: CanvasRenderingContext2D, e: Emblem, x: number, y: number
       g.moveTo(0, -s * 0.6); g.quadraticCurveTo(-s * 0.35, s * 0.1, 0, s * 0.8);
       g.moveTo(0, -s * 0.6); g.quadraticCurveTo(s * 0.35, s * 0.1, 0, s * 0.8);
       g.moveTo(0, -s * 0.6); g.lineTo(s * 0.12, -s * 0.95);
+      break;
+    case 'holly':
+      for (const d of [-1, 1]) {
+        g.moveTo(0, 0);
+        g.quadraticCurveTo(d * s * 0.5, -s * 0.55, d * s, -s * 0.2);
+        g.quadraticCurveTo(d * s * 0.55, s * 0.15, 0, 0);
+      }
+      for (let k = 0; k < 3; k++) {
+        const a = Math.PI / 2 + (k - 1) * 0.7;
+        g.moveTo(Math.cos(a) * s * 0.35 + s * 0.17, Math.sin(a) * s * 0.35);
+        g.arc(Math.cos(a) * s * 0.35, Math.sin(a) * s * 0.35, s * 0.17, 0, Math.PI * 2);
+      }
+      break;
+    case 'blossom':
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+        const cx = Math.cos(a) * s * 0.5, cy = Math.sin(a) * s * 0.5;
+        g.moveTo(cx + s * 0.38, cy);
+        g.arc(cx, cy, s * 0.38, 0, Math.PI * 2);
+      }
+      g.moveTo(s * 0.15, 0); g.arc(0, 0, s * 0.15, 0, Math.PI * 2);
+      break;
+    case 'firework':
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        g.moveTo(Math.cos(a) * s * 0.25, Math.sin(a) * s * 0.25);
+        g.lineTo(Math.cos(a) * s * (k % 2 ? 0.7 : 1), Math.sin(a) * s * (k % 2 ? 0.7 : 1));
+      }
       break;
   }
   g.stroke();
@@ -2689,6 +2718,342 @@ const ghostStand: Maker = (r) => {
   return g;
 };
 
+// ── クリスマス ──
+/** a fir decorated with baubles, a garland and a star, presents underneath */
+const xmasTree: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.5, 0xe9eef2);
+  part(g, cyl, mat(0x5c3d24), [0, y + 0.3, 0], [0.32, 0.6, 0.32]);
+  const green = mat(0x1f5a3a);
+  const green2 = mat(0x2a6e48);
+  const balls = [0xc0392b, 0xd4a72c, 0x3a6ea5, 0xf6f1e7].map((c) => mat(c, shade(c, 0.25)));
+  for (let k = 0; k < 4; k++) {
+    const s = 2.1 - k * 0.45;
+    const ty = y + 0.75 + k * 0.62;
+    part(g, cone, k % 2 ? green : green2, [0, ty, 0], [s, 1.1, s]);
+    for (let b = 0; b < 5; b++) {
+      const a = b * 1.26 + k * 0.6;
+      const rr = s * 0.42;
+      part(g, sph, balls[(b + k) % balls.length], [Math.cos(a) * rr, ty - 0.38, Math.sin(a) * rr], [0.16, 0.16, 0.16]);
+    }
+  }
+  const gold = mat(0xf2c66b, 0x8a6a10);
+  part(g, oct, gold, [0, y + 3.25, 0], [0.42, 0.55, 0.16]);
+  // presents
+  const cols = [0xc0392b, 0x2a6e48, 0xd4a72c];
+  for (let k = 0; k < 3; k++) {
+    const s = 0.45 + r() * 0.2;
+    const px = (k - 1) * 0.8;
+    const pz = 0.95 + (k % 2) * 0.15;
+    part(g, box, mat(cols[k]), [px, y + s / 2, pz], [s, s, s], [0, r(), 0]);
+    part(g, box, mat(0xf6f1e7), [px, y + s / 2, pz], [s * 1.02, s * 1.02, s * 0.18], [0, 0, 0]);
+  }
+  return g;
+};
+
+/** a wooden sleigh piled with sacks */
+const sleigh: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.6, 0xe9eef2, 0x2a2420, 0.7);
+  const red = mat(0xa82a2a);
+  const gold = mat(0xd4a72c);
+  for (const s of [-1, 1]) {
+    part(g, box, gold, [0, y + 0.08, s * 0.55], [2.4, 0.08, 0.1]);
+    const curl = new THREE.Mesh(anchorArc, gold);
+    curl.position.set(1.2, y + 0.4, s * 0.55);
+    curl.rotation.z = -Math.PI / 2;
+    curl.scale.set(0.5, 0.5, 0.5);
+    g.add(curl);
+    part(g, box, gold, [-0.6, y + 0.3, s * 0.55], [0.08, 0.4, 0.08]);
+    part(g, box, gold, [0.5, y + 0.3, s * 0.55], [0.08, 0.4, 0.08]);
+  }
+  part(g, box, red, [-0.1, y + 0.75, 0], [1.9, 0.6, 1.2]);
+  part(g, box, red, [-0.95, y + 1.15, 0], [0.25, 0.9, 1.2]);
+  part(g, box, gold, [-0.1, y + 1.07, 0], [1.95, 0.08, 1.25]);
+  const sack = mat(0x8a6a44);
+  part(g, sph, sack, [-0.35, y + 1.35, 0.1], [0.9, 0.9, 0.85]);
+  part(g, sph, sack, [0.35, y + 1.25, -0.15], [0.7, 0.7, 0.7]);
+  part(g, box, mat(0x2a6e48), [0.45, y + 1.3, 0.35], [0.4, 0.4, 0.4], [0, 0.4, 0]);
+  return g;
+};
+
+/** gingerbread house with icing and gumdrops */
+const gingerHouse: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.4, 0xe9eef2);
+  const ginger = mat(0xa8652e);
+  const icing = mat(0xfaf6ee);
+  part(g, box, ginger, [0, y + 0.6, 0], [1.6, 1.2, 1.3]);
+  roof(g, icing, [0, y + 1.2, 0], 1.95, 1.65, 0.85);
+  roof(g, ginger, [0, y + 1.15, 0], 1.85, 1.55, 0.8);
+  part(g, box, mat(0x6a3a1e), [0, y + 0.35, 0.66], [0.38, 0.7, 0.04]);
+  for (const s of [-1, 1]) {
+    part(g, box, mat(0xf2c66b, 0x6a4a10), [s * 0.5, y + 0.75, 0.66], [0.3, 0.3, 0.03]);
+    part(g, box, icing, [s * 0.5, y + 0.75, 0.68], [0.34, 0.05, 0.02]);
+  }
+  const drops = [0xc0392b, 0x2a9a5a, 0xd4a72c, 0x9d4edd];
+  for (let k = 0; k < 5; k++) part(g, dome, mat(drops[k % 4]), [-0.6 + k * 0.3, y + 1.95, 0], [0.2, 0.24, 0.2]);
+  for (let k = 0; k < 4; k++) {
+    const cane = new THREE.Mesh(anchorArc, mat(k % 2 ? 0xc0392b : 0xfaf6ee));
+    cane.position.set(-0.75 + k * 0.5, y + 0.25, 0.95);
+    cane.scale.set(0.22, 0.22, 0.22);
+    g.add(cane);
+  }
+  return g;
+};
+
+// ── お正月 ──
+/** 門松: three diagonally cut bamboos, pine sprigs, a straw-bound base */
+const kadomatsu: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.1, 0xd8c8a8);
+  const bamboo = mat(0x7a9a3a);
+  const cut = mat(0xd8e0a8);
+  const hs = [2.6, 2.1, 1.7];
+  [[0, -0.12], [-0.22, 0.14], [0.22, 0.14]].forEach(([x, z], k) => {
+    part(g, cyl, bamboo, [x, y + hs[k] / 2, z], [0.26, hs[k], 0.26]);
+    part(g, cyl, cut, [x, y + hs[k], z + 0.03], [0.24, 0.02, 0.36], [0.6, 0, 0]);
+    part(g, cyl, mat(0x5a7a2a), [x, y + hs[k] * 0.55, z], [0.28, 0.06, 0.28]);
+  });
+  part(g, cyl, mat(0xc9a95c), [0, y + 0.4, 0], [1.1, 0.8, 1.1]);
+  for (let k = 0; k < 3; k++) part(g, cyl, mat(0x6a4a2a), [0, y + 0.15 + k * 0.25, 0], [1.14, 0.05, 1.14]);
+  const pine = mat(0x2f5544);
+  for (let k = 0; k < 6; k++) part(g, cone, pine, [Math.cos(k) * 0.5, y + 0.95, Math.sin(k) * 0.5], [0.35, 0.45, 0.35], [Math.cos(k) * 0.4, 0, Math.sin(k) * 0.4]);
+  part(g, sph, mat(0xd9402a), [0.35, y + 0.95, 0.4], [0.16, 0.16, 0.16]);
+  return g;
+};
+
+/** 鏡餅 on a sanbō stand with a bitter orange on top */
+const kagamiMochi: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.1, 0xd8c8a8);
+  const wood = mat(0xd9c08a);
+  part(g, box, wood, [0, y + 0.35, 0], [1.2, 0.7, 1.2]);
+  part(g, box, wood, [0, y + 0.75, 0], [1.5, 0.1, 1.5]);
+  part(g, box, mat(0xfaf6ee), [0, y + 0.82, 0], [1.3, 0.04, 1.3], [0, Math.PI / 4, 0]);
+  part(g, box, mat(0xc0392b), [0, y + 0.85, 0], [1.1, 0.03, 1.1]);
+  const mochi = mat(0xf6f2e8);
+  part(g, sph, mochi, [0, y + 1.1, 0], [1.1, 0.5, 1.1]);
+  part(g, sph, mochi, [0, y + 1.42, 0], [0.82, 0.38, 0.82]);
+  part(g, sph, mat(0xf08c2a), [0, y + 1.7, 0], [0.38, 0.34, 0.38]);
+  part(g, frondGeo, mat(0x3a6a2a), [0, y + 1.82, 0], [0.4, 0.4, 0.4], [0, 0.6, 0.4]);
+  return g;
+};
+
+/** a vermilion torii with a shimenawa rope */
+const torii = (ground: number): Maker => (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.6, ground, 0x2a2420, 0.55);
+  const red = mat(0xc8361e);
+  const black = mat(0x1e1a1a);
+  for (const s of [-1, 1]) {
+    part(g, cyl, red, [s * 0.9, y + 1.2, 0], [0.24, 2.4, 0.24]);
+    part(g, cyl, black, [s * 0.9, y + 0.1, 0], [0.3, 0.2, 0.3]);
+  }
+  part(g, box, red, [0, y + 1.85, 0], [2.2, 0.16, 0.18]);
+  part(g, box, black, [0, y + 2.45, 0], [2.9, 0.18, 0.32], [0, 0, 0]);
+  part(g, box, red, [0, y + 2.3, 0], [2.6, 0.16, 0.24]);
+  part(g, box, red, [0, y + 2.08, 0], [0.18, 0.4, 0.14]);
+  const rope = mat(0xd9c08a);
+  part(g, cyl, rope, [0, y + 1.72, 0.04], [0.12, 1.6, 0.12], [0, 0, Math.PI / 2]);
+  for (let k = 0; k < 4; k++) part(g, box, mat(0xfaf6ee), [-0.5 + k * 0.33, y + 1.5, 0.06], [0.1, 0.3, 0.02]);
+  return g;
+};
+
+/** だるま with one eye painted in */
+const daruma: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 0.95, 0xd8c8a8);
+  const red = mat(0xc0392b);
+  part(g, sph, red, [0, y + 0.75, 0], [1.4, 1.5, 1.3]);
+  part(g, sph, mat(0xf6e8d8), [0, y + 0.95, 0.42], [0.8, 0.6, 0.5]);
+  part(g, sph, mat(0xfaf6ee), [-0.18, y + 1.0, 0.64], [0.24, 0.24, 0.06]);
+  part(g, sph, mat(0xfaf6ee), [0.18, y + 1.0, 0.64], [0.24, 0.24, 0.06]);
+  part(g, sph, mat(0x1e1a1a), [-0.18, y + 1.0, 0.67], [0.12, 0.12, 0.04]);
+  const ink = mat(0x1e1a1a);
+  for (const sd of [-1, 1]) {
+    part(g, box, ink, [sd * 0.2, y + 1.2, 0.6], [0.28, 0.06, 0.04], [0, 0, sd * 0.25]);
+    part(g, box, ink, [sd * 0.14, y + 0.82, 0.66], [0.22, 0.05, 0.04], [0, 0, -sd * 0.35]);
+  }
+  part(g, box, mat(0xd4a72c), [0, y + 0.45, 0.62], [0.5, 0.25, 0.04]);
+  return g;
+};
+
+// ── お花見 ──
+/** a cherry tree in full bloom with petals on the ground */
+const sakuraTree = (ground: number): Maker => (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.5, ground);
+  const bark = mat(0x4a3430);
+  part(g, cyl, bark, [0, y + 0.8, 0], [0.38, 1.6, 0.38], [0, 0, 0.1]);
+  part(g, cyl, bark, [0.35, y + 1.6, 0], [0.2, 0.9, 0.2], [0, 0, -0.6]);
+  part(g, cyl, bark, [-0.3, y + 1.65, 0.1], [0.2, 0.9, 0.2], [0.2, 0, 0.6]);
+  const pink = [0xf2b6c6, 0xf7cfd9, 0xe895ab].map((c) => mat(c));
+  const blobs: [number, number, number, number][] = [[0, 2.3, 0, 1.7], [0.8, 2.0, 0.2, 1.2], [-0.8, 2.1, -0.1, 1.2], [0.2, 2.7, -0.4, 1.1], [-0.3, 2.0, 0.6, 1.0]];
+  blobs.forEach(([x, by, z, s], k) => part(g, lump, pink[k % 3], [x, y + by, z], [s, s * 0.8, s], [r(), r(), 0]));
+  for (let k = 0; k < 10; k++) {
+    const a = r() * Math.PI * 2;
+    const d = 0.5 + r() * 0.9;
+    part(g, cyl, pink[k % 3], [Math.cos(a) * d, y + 0.02, Math.sin(a) * d], [0.14, 0.02, 0.14]);
+  }
+  return g;
+};
+
+/** a picnic mat with a lacquered bento box, a dango plate and a sake bottle */
+const picnic = (ground: number): Maker => (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.5, ground, 0x2a2420, 0.75);
+  part(g, box, mat(0x4a7ab8), [0, y + 0.02, 0], [2.3, 0.03, 1.6]);
+  for (let k = 0; k < 4; k++) part(g, box, mat(0xeef2f8), [-0.85 + k * 0.57, y + 0.035, 0], [0.12, 0.02, 1.6]);
+  const lacquer = mat(0x1e1414);
+  part(g, box, lacquer, [-0.45, y + 0.2, -0.2], [0.75, 0.3, 0.75]);
+  part(g, box, mat(0x9a1e1e), [-0.45, y + 0.5, -0.2], [0.75, 0.3, 0.75]);
+  part(g, box, mat(0xd4a72c), [-0.45, y + 0.66, -0.2], [0.78, 0.03, 0.78]);
+  part(g, cyl24, mat(0xfaf6ee), [0.45, y + 0.06, 0.3], [0.8, 0.04, 0.8]);
+  const dangoCols = [0xf2a6b8, 0xfaf6ee, 0x8ab060];
+  for (let s = 0; s < 2; s++) {
+    for (let k = 0; k < 3; k++) part(g, sph, mat(dangoCols[k]), [0.3 + s * 0.3, y + 0.17, 0.05 + k * 0.2], [0.18, 0.18, 0.18]);
+    part(g, cyl, mat(0xc9a95c), [0.3 + s * 0.3, y + 0.17, 0.25], [0.03, 0.85, 0.03], [Math.PI / 2, 0, 0]);
+  }
+  part(g, cyl, mat(0xe8e0d0), [0.8, y + 0.35, -0.45], [0.26, 0.6, 0.26]);
+  part(g, cyl, mat(0xe8e0d0), [0.8, y + 0.75, -0.45], [0.1, 0.25, 0.1]);
+  return g;
+};
+
+/** 石灯籠 */
+const stoneLantern = (ground: number, light = 0xf2c66b): Maker => (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.0, ground);
+  const stone = mat(0x8a867e);
+  part(g, hex, stone, [0, y + 0.12, 0], [1.0, 0.24, 1.0]);
+  part(g, cyl, stone, [0, y + 0.75, 0], [0.32, 1.1, 0.32]);
+  part(g, hex, stone, [0, y + 1.35, 0], [0.9, 0.16, 0.9]);
+  part(g, box, mat(light, shade(light, 0.6)), [0, y + 1.7, 0], [0.5, 0.5, 0.5]);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) part(g, box, stone, [x * 0.26, y + 1.7, z * 0.26], [0.1, 0.55, 0.1]);
+  part(g, cone7, stone, [0, y + 2.18, 0], [1.25, 0.5, 1.25]);
+  part(g, sph, stone, [0, y + 2.5, 0], [0.22, 0.26, 0.22]);
+  return g;
+};
+
+/** a little arched vermilion bridge over a stream */
+const archBridge = (ground: number): Maker => (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.6, ground, 0x2a2420, 0.65);
+  part(g, box, mat(0x6aa6c8, 0, { transparent: true, opacity: 0.85 }), [0, y + 0.02, 0], [0.9, 0.04, 2.0]);
+  const red = mat(0xc8361e);
+  const deck = mat(0x7a5232);
+  for (let k = 0; k < 7; k++) {
+    const t = (k - 3) / 3;
+    part(g, box, deck, [t * 1.2, y + 0.55 - t * t * 0.4, 0], [0.4, 0.08, 0.9], [0, 0, -t * 0.55]);
+  }
+  const top = (t: number) => y + 1.05 - t * t * 0.4;
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++) {
+      const t = (k - 2) / 2;
+      part(g, cyl, red, [t * 1.1, (top(t) + y + 0.55 - t * t * 0.4) / 2, s * 0.42], [0.09, 0.5, 0.09]);
+      part(g, sph, mat(0xd4a72c), [t * 1.1, top(t) + 0.05, s * 0.42], [0.13, 0.13, 0.13]);
+      if (k === 4) continue;
+      const t2 = (k - 1) / 2;
+      const ax = t * 1.1, ay = top(t), bx = t2 * 1.1, by = top(t2);
+      const len = Math.hypot(bx - ax, by - ay);
+      part(g, cyl, red, [(ax + bx) / 2, (ay + by) / 2, s * 0.42], [0.07, len, 0.07], [0, 0, Math.PI / 2 + Math.atan2(by - ay, bx - ax)]);
+    }
+  }
+  return g;
+};
+
+// ── 夏祭り ──
+/** a food stall (屋台) with a striped awning and paper lanterns */
+const yatai: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.6, 0x6a5a4a);
+  const wood = mat(0x8a6a44);
+  part(g, box, wood, [0, y + 0.5, 0], [2.2, 1.0, 1.1]);
+  part(g, box, mat(0xfaf6ee), [0, y + 0.6, 0.56], [1.8, 0.4, 0.02]);
+  for (const x of [-1.05, 1.05]) for (const z of [-0.5, 0.5]) part(g, box, wood, [x, y + 1.3, z], [0.1, 1.6, 0.1]);
+  for (let k = 0; k < 6; k++) part(g, box, mat(k % 2 ? 0xfaf6ee : 0xc0392b), [-0.95 + k * 0.38, y + 2.1, 0.1], [0.38, 0.08, 1.5], [0.2, 0, 0]);
+  const lamp = mat(0xf26a3a, 0x9a3a10);
+  for (let k = 0; k < 3; k++) {
+    part(g, sph, lamp, [-0.7 + k * 0.7, y + 1.75, 0.75], [0.3, 0.38, 0.3]);
+    part(g, cyl, mat(0x1e1a1a), [-0.7 + k * 0.7, y + 1.96, 0.75], [0.16, 0.05, 0.16]);
+  }
+  // takoyaki pan
+  part(g, box, mat(0x2a2a2e), [0, y + 1.03, 0.1], [1.0, 0.06, 0.6]);
+  for (let k = 0; k < 6; k++) part(g, sph, mat(0xc98a3a), [-0.35 + (k % 3) * 0.35, y + 1.08, -0.05 + Math.floor(k / 3) * 0.3], [0.2, 0.15, 0.2]);
+  return g;
+};
+
+/** 金魚すくい: a shallow tub of goldfish with paper scoops */
+const goldfishTub: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.4, 0x6a5a4a);
+  part(g, cyl24, mat(0x2a6aa8), [0, y + 0.22, 0], [2.2, 0.44, 2.2]);
+  const rim = new THREE.Mesh(ring, mat(0x4a8ac8));
+  rim.position.set(0, y + 0.46, 0);
+  rim.rotation.x = Math.PI / 2;
+  rim.scale.set(2.15, 2.15, 1.2);
+  g.add(rim);
+  part(g, cyl24, mat(0x7ab8d8), [0, y + 0.45, 0], [2.0, 0.04, 2.0]);
+  const fish = [0xf26a1a, 0xe8401a, 0xfaf6ee, 0xf26a1a];
+  for (let k = 0; k < 7; k++) {
+    const a = r() * Math.PI * 2;
+    const d = 0.2 + r() * 0.6;
+    const f = new THREE.Group();
+    f.position.set(Math.cos(a) * d, y + 0.48, Math.sin(a) * d);
+    f.rotation.y = r() * Math.PI * 2;
+    const m = mat(fish[k % 4]);
+    part(f, sph, m, [0, 0, 0], [0.16, 0.08, 0.28]);
+    part(f, pyr, m, [0, 0, -0.18], [0.16, 0.12, 0.03], [Math.PI / 2, 0, 0]);
+    g.add(f);
+  }
+  for (const s of [-1, 1]) {
+    part(g, cyl24, mat(0xfaf6ee), [s * 1.25, y + 0.55, 0.4], [0.4, 0.03, 0.4], [0.3, 0, s * 0.3]);
+    part(g, box, mat(0xd9c08a), [s * 1.45, y + 0.5, 0.75], [0.06, 0.04, 0.5], [0, s * 0.4, 0]);
+  }
+  return g;
+};
+
+/** a firework bursting above an acrylic stand */
+const fireworkStand = (col: number): Maker => (r) => {
+  const g = new THREE.Group();
+  const y = flightStand(g, 1.5 + r() * 0.4) + 1.1;
+  const m = mat(col, col);
+  const hot = mat(shade(col, 1.5), shade(col, 1.2));
+  part(g, sph, hot, [0, y, 0], [0.45, 0.45, 0.45]);
+  // the rising trail below the burst
+  part(g, cyl, mat(0xfff0c8, 0x8a7a50), [0, y - 0.75, 0], [0.06, 1.1, 0.06]);
+  for (let k = 0; k < 22; k++) {
+    const a = k * 2.399; // golden angle: rays spread evenly over the sphere
+    const dy = 1 - ((k + 0.5) / 22) * 2;
+    const rr = Math.sqrt(1 - dy * dy);
+    const dx = Math.cos(a) * rr, dz = Math.sin(a) * rr;
+    const ray = part(g, cyl, k % 2 ? m : hot, [dx * 0.7, y + dy * 0.7, dz * 0.7], [0.09, 1.0, 0.09]);
+    ray.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz));
+    part(g, sph, hot, [dx * 1.3, y + dy * 1.3, dz * 1.3], [0.2, 0.2, 0.2]);
+  }
+  return g;
+};
+
+/** a wind chime (風鈴) on a bamboo stand with a paper strip */
+const furin: Maker = (r) => {
+  const g = new THREE.Group();
+  const y = base(g, r, 1.1, 0x6a5a4a);
+  const bamboo = mat(0x9aaa5a);
+  part(g, cyl, bamboo, [-0.7, y + 1.5, 0], [0.18, 3.0, 0.18]);
+  for (let k = 1; k < 4; k++) part(g, cyl, mat(0x7a8a3a), [-0.7, y + k * 0.75, 0], [0.21, 0.05, 0.21]);
+  part(g, cyl, bamboo, [-0.05, y + 2.95, 0], [0.12, 1.5, 0.12], [0, 0, Math.PI / 2]);
+  part(g, cyl, mat(0x2a2a2e), [0.4, y + 2.75, 0], [0.03, 0.4, 0.03]);
+  // a glass bell painted with goldfish, the clapper and the paper strip that catches the wind
+  const glass = mat(0xd8ecf4, 0, { transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  part(g, dome, glass, [0.4, y + 2.05, 0], [0.95, 0.9, 0.95]);
+  part(g, sph, mat(0xe8401a), [0.4, y + 2.25, 0.4], [0.2, 0.12, 0.05]);
+  part(g, sph, mat(0x4a8ac8), [0.62, y + 2.15, 0.3], [0.16, 0.1, 0.05]);
+  part(g, sph, mat(0x2a2a2e), [0.4, y + 1.95, 0], [0.12, 0.12, 0.12]);
+  part(g, cyl, mat(0x2a2a2e), [0.4, y + 1.7, 0], [0.02, 0.5, 0.02]);
+  part(g, box, mat(0xfaf6ee), [0.4, y + 1.1, 0], [0.32, 0.8, 0.02], [0, 0, 0.12]);
+  return g;
+};
+
 // ───────────────────────── stage sets ─────────────────────────
 
 interface StageSet {
@@ -2776,10 +3141,30 @@ const SETS: StageSet[] = [
   { minis: [armillary(0xd9b44a, GILD, 0xfff0b0), dragonSkull(0x3a342c, GILD, 0xd9b44a, 'gold'), monolithStand(0x1a1814, 0xd9b44a), stoneArch(0x2a2620, 0xd9b44a, GILD), shardsStand(0xd9b44a, 0x4a3a00)], parts: kit(0x141414, 0xd9b44a, 'star', 0xb08900, 0xffd700, [candle(), potions([0xffd700, 0xd9b44a, 0xfff0b0])]) },
 ];
 
-/** ハロウィン: the props every stage gets while the season is on */
-const HALLOWEEN_SET: StageSet = {
-  minis: [scarecrow, pumpkinPatch, cauldron, ghostStand, graves(0x8d8a96, 0x4a3a2a)],
-  parts: kit(0x1b1029, 0xff9f40, 'pumpkin', 0xd9772a, 0xff9f40, [candle(), potions([0x9ef01a, 0xff7518, 0x9d4edd])]),
+const SPRING = 0x8aa66a;
+const GRAVEL = 0xd8c8a8;
+/** シーズン: the props every stage gets while a season is on */
+const SEASON_SETS: Record<SeasonId, StageSet> = {
+  halloween: {
+    minis: [scarecrow, pumpkinPatch, cauldron, ghostStand, graves(0x8d8a96, 0x4a3a2a)],
+    parts: kit(0x1b1029, 0xff9f40, 'pumpkin', 0xd9772a, 0xff9f40, [candle(), potions([0x9ef01a, 0xff7518, 0x9d4edd])]),
+  },
+  christmas: {
+    minis: [xmasTree, sleigh, snowman, gingerHouse, snowPine()],
+    parts: kit(0x7a1f1f, 0xf2d48a, 'holly', 0x2a6e48, 0xf6f1e7, [candle(0xffc85a)]),
+  },
+  newyear: {
+    minis: [kadomatsu, torii(GRAVEL), kagamiMochi, daruma, stoneLantern(GRAVEL)],
+    parts: kit(0x8c1c13, 0xf2d48a, 'sun', 0xc0392b, 0xf8f1e2),
+  },
+  sakura: {
+    minis: [sakuraTree(SPRING), picnic(SPRING), stoneLantern(SPRING, 0xf7cfd9), archBridge(SPRING), sakuraTree(SPRING)],
+    parts: kit(0x6a3b4a, 0xf7cfd9, 'blossom', 0xe58fa5, 0xf2c9d2),
+  },
+  summer: {
+    minis: [yatai, goldfishTub, fireworkStand(0xff6a3a), furin, fireworkStand(0x4cc9f0)],
+    parts: kit(0x1d3557, 0xffd166, 'firework', 0xe63946, 0xa8d8e8, [candle(0xffb703)]),
+  },
 };
 
 /** positions along both sides of the board, on the tabletop */
@@ -2792,10 +3177,10 @@ const SPOTS: [number, number][] = [
 const CAM_X = 0;
 const CAM_Z = 17;
 
-export function buildStageProps(theme: number, tableY: number, dice: (i: number, r: () => number) => THREE.Object3D, halloween = false): THREE.Group {
+export function buildStageProps(theme: number, tableY: number, dice: (i: number, r: () => number) => THREE.Object3D, season: SeasonId | null = null): THREE.Group {
   let seed = 42 + theme * 101;
   const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const set = halloween ? HALLOWEEN_SET : SETS[Math.min(theme, SETS.length - 1)];
+  const set = season ? SEASON_SETS[season] : SETS[Math.min(theme, SETS.length - 1)];
   const group = new THREE.Group();
   let mi = 0;
   let pi = 0;

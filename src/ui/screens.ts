@@ -6,11 +6,12 @@ import {
   DICE_TYPES, META_UPGRADES, WAVE_MILESTONES, isCardUnlocked, metaCost, researchList, type SaveData,
 } from '../core/meta';
 import { affordable, freeGold, dailyActive, dailyDone, dailyReward, dailyUnlocked, endlessActive, endlessUnlocked, heatUnlocked, maxSelectableThreat, metaLocked, reqText, researchLocked, todaysPlan, type RunReward } from '../core/progress';
-import { GAUGE, GAUGE_UNLOCKS, HEAT_IDS, HEAT_MODS, MAX_HEAT, dayDiff, gaugeAt, heatCoinMul, heatDesc, heatGauge, heatPoints, nextGaugeUnlock } from '../core/heat';
+import { DAILY_BUFFS, GAUGE, GAUGE_UNLOCKS, HEAT_IDS, HEAT_MODS, MAX_HEAT, buffDesc, dayDiff, gaugeAt, heatCoinMul, heatDesc, heatGauge, heatPoints, nextGaugeUnlock } from '../core/heat';
 import { fmt } from '../render/world';
 import { TEXT_COLORS, fillText, type TextColor } from '../config/cards';
 import { DICE_MAP, META_MAP, isDiceUnlocked } from '../core/meta';
 import { THEMES, stageEnemies, themeOf } from '../core/themes';
+import { SEASONS, SEASON_ORDER, effectiveToday, upcomingSeason } from '../core/season';
 import { icon } from './icons';
 import { skillPips } from './hud';
 
@@ -193,14 +194,14 @@ function achievementsTab(save: SaveData): string {
   const badges = shown.map((a) => {
     const st = achState(save, a.id);
     const col = badgeColor(a);
-    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? badgeFace(a, 22) : '<b>?</b>'}</button>`;
+    return `<button class="badge ${st ? 'got' : ''} ${a.rainbow && st ? 'rainbow' : `tier-${badgeTier(a)}`} ${sel?.id === a.id ? 'sel' : ''} ${st === 1 ? 'new' : ''}" data-badge="${a.id}" style="--c:${col}" aria-label="${achHiddenFor(save, a) ? '？？？' : a.name}">${st ? badgeFace(a, 22) : '<b>?</b>'}</button>`;
   }).join('');
   const detail = sel
     ? (() => {
         const st = achState(save, sel.id);
         const hid = achHiddenFor(save, sel);
         return `<div class="badge-detail pinned" style="--c:${badgeColor(sel)}">
-          <div class="badge got big ${sel.rainbow ? 'rainbow' : `tier-${badgeTier(sel)}`}">${st ? badgeFace(sel, 30) : '<b>?</b>'}</div>
+          <div class="badge ${st ? 'got' : ''} big ${sel.rainbow && st ? 'rainbow' : `tier-${badgeTier(sel)}`}">${st ? badgeFace(sel, 30) : '<b>?</b>'}</div>
           <div><b>${hid ? '？？？' : sel.name}</b>${hid ? '<p>隠し実績。条件はひみつ。</p>' : `<p>${achDesc(sel)}</p>`}<em>${sel.hidden ? `${T.hiddenLabel} ・ ` : ''}${st ? T.got : T.notGot}${sel.reward && !hid ? ` ・ ${fillText(T.reward, { coins: fmt(sel.reward) })}` : ''}</em></div>
           ${st === 1 ? `<button class="btn-buy gold" data-claim="${sel.id}">${sel.reward ? `${icon('coin', 14)}${fmt(sel.reward)}` : T.claim}</button>` : ''}
         </div>`;
@@ -344,7 +345,9 @@ function dailyPanel(save: SaveData, modeRow: string): string {
   const done = dailyDone(save);
   const log = save.dailyLog;
   const streakNext = log?.last && dayDiff(log.last, plan.date) === 1 ? log.streak + 1 : 1;
-  const mods = HEAT_IDS.filter((id) => plan.heat[id]).map((id) => `<li>${icon(HEAT_MODS[id].icon, 14)}<b>${HEAT_MODS[id].name}</b>${hiNum(heatDesc(id, 1))}</li>`).join('');
+  const mods =
+    HEAT_IDS.filter((id) => plan.heat[id]).map((id) => `<li class="debuff">${icon(HEAT_MODS[id].icon, 14)}<b>${HEAT_MODS[id].name}${(plan.heat[id] ?? 0) > 1 ? ` ランク${plan.heat[id]}` : ''}</b>${hiNum(heatDesc(id, plan.heat[id] ?? 1))}</li>`).join('') +
+    plan.buffs.map((id) => `<li class="buff">${icon(DAILY_BUFFS[id].icon, 14)}<b>${DAILY_BUFFS[id].name}</b>${hiNum(buffDesc(id))}</li>`).join('');
   return `
   <div class="logo"><h1>ダイスボード</h1><small>DICE BOARD DEFENSE</small></div>
   <div class="card-panel play-panel">
@@ -356,16 +359,17 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     ${modeRow}
     <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? 'もう一度挑む' : '今日の試練に挑む'}</button>
     <div class="daily-box">
-      <div class="daily-date">${plan.date} の試練</div>
-      ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">◀ 前の日</button><button class="btn-sub" data-act="daily-today">今日</button><button class="btn-sub" data-act="daily-next">次の日 ▶</button></div>` : ''}
-      <div class="daily-line"><small>ステージ</small><b>${THEMES[plan.theme]?.name ?? ''} ・ ${threatLabel(plan.threat)}</b></div>
+      <div class="daily-date">${plan.date} の試練${plan.name ? `<b class="daily-name">${plan.season ? icon('star', 14) : ''}${plan.name}</b>` : ''}</div>
+      ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">◀ 前の日</button><button class="btn-sub" data-act="daily-today">今日</button><button class="btn-sub" data-act="daily-next">次の日 ▶</button></div>
+        <div class="daily-dbg-date"><small>${icon('chip', 12)} 日付を入力</small><input type="date" class="dbg-date" data-dbgdate value="${plan.date}"></div>` : ''}
+      <div class="daily-line"><small>ステージ</small><b>${THEMES[plan.theme]?.name ?? ''}${plan.season ? `（${SEASONS[plan.season].name}仕様）` : ''} ・ ${threatLabel(plan.threat)}</b></div>
       <div class="daily-line"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}${isDiceUnlocked(save, dice.id) ? '' : '<em>（未所持でも使える）</em>'}</b></div>
       <ul class="daily-mods">${mods}</ul>
       <div class="daily-reward">${done ? `${icon('check', 14)} 今日はクリア済み（報酬は明日また受け取れる）` : `${icon('coin', 14)} 初クリア報酬 <b>${fmt(dailyReward(plan.threat, streakNext))}</b>${streakNext > 1 ? `（${streakNext}日連続ボーナス込み）` : ''}${GAUGE.perDaily ? ` ＋ 刻印ゲージ +${GAUGE.perDaily}` : ''}`}</div>
     </div>
     <div class="sel-desc">${hiNum(dice.desc)}</div>
   </div>
-  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">毎日ちがうステージ・ダイス・刻印の組み合わせで遊べる特別ルール。持っていないダイスでも挑戦できる。日付が変わると新しい試練になり、続けてクリアすると連続ボーナスが増える。</div>`;
+  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">毎日ちがうステージ・ダイスに、刻印（不利な効果）と恩恵（有利な効果）が付く特別ルール。記念日には特別な試練が待っている。持っていないダイスでも挑戦できる。日付が変わると新しい試練になり、続けてクリアすると連続ボーナスが増える。</div>`;
 }
 
 function playTab(save: SaveData): string {
@@ -787,6 +791,7 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
 function heatDeckHtml(g: Game): string {
   const r = g.cfg.heat ?? {};
   const ids = HEAT_IDS.filter((id) => (r[id] ?? 0) > 0);
+  const buffs = (g.cfg.buffs ?? []).filter((id) => DAILY_BUFFS[id]);
   if (!ids.length && !g.cfg.daily) return '';
   const rows = ids
     .map((id) => {
@@ -794,7 +799,8 @@ function heatDeckHtml(g: Game): string {
       const rk = Math.min(m.maxRank, r[id] ?? 0);
       return `<div class="codex-item heat-item"><div class="up-ico">${icon(m.icon, 18)}</div><div><b>${m.name}${m.maxRank > 1 ? ` ランク${rk}` : ''}<em>${rk * m.pt}pt</em></b><p>${hiNum(heatDesc(id, rk))}</p></div></div>`;
     })
-    .join('');
+    .join('') +
+    buffs.map((id) => `<div class="codex-item heat-item buff"><div class="up-ico">${icon(DAILY_BUFFS[id].icon, 18)}</div><div><b>${DAILY_BUFFS[id].name}<em>恩恵</em></b><p>${hiNum(buffDesc(id))}</p></div></div>`).join('');
   return `<div class="section-title">${g.cfg.daily ? `日替わりの試練（${g.cfg.daily}）` : '刻印'}${g.mods.heat ? ` ・ ${g.mods.heat}pt（コイン +${Math.round((heatCoinMul(g.mods.heat) - 1) * 100)}%）` : ''}</div>
       <div class="codex-grid pause-build">${rows || '<div class="up-eff">刻印なし</div>'}</div>`;
 }
@@ -875,6 +881,27 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
   </div>`;
 }
 
+/** シーズン: ON/OFF (follows the calendar), the once-a-year auto switch, and in developer mode the date + any season */
+function seasonSettings(save: SaveData): string {
+  const s = save.settings;
+  const tog = (key: string, on: boolean) => `<button class="toggle ${on ? 'on' : ''}" data-toggle="${key}" aria-pressed="${on}"></button>`;
+  const cur = s.season && s.season !== 'none' ? SEASONS[s.season] : null;
+  const today = effectiveToday(save);
+  const next = SEASONS[upcomingSeason(today)];
+  const dbg = save.debug
+    ? `<div class="season-dbg">
+        <div class="set-row"><span>${icon('chip', 14)} 今日の日付<small class="set-sub">日替わりの試練・シーズンがこの日付になる</small></span>
+          <input type="date" class="dbg-date" data-dbgdate value="${today}"></div>
+        <div class="dbg-ach-all">${save.debugDate ? `<button class="btn-sub" data-act="dbgdate-today">本当の今日に戻す</button>` : ''}<button class="btn-sub" data-act="season-log-reset">自動切り替えの記録をリセット</button></div>
+        <div class="season-chips">${(['none', ...SEASON_ORDER] as const).map((id) => `<button class="btn-sub ${(s.season ?? 'none') === id ? 'active' : ''}" data-act="season-pick" data-season="${id}">${id === 'none' ? 'なし' : SEASONS[id].name}</button>`).join('')}</div>
+      </div>`
+    : '';
+  return `
+      <div class="set-row"><span>シーズン<small class="set-sub">${cur ? `${cur.name}（${cur.day.replace('-', '/')}）` : `OFF ・ 次は${next.name}（${next.day.replace('-', '/')}）`}</small></span>${tog('season', !!cur)}</div>
+      <div class="set-row"><span>シーズンの自動切り替え<small class="set-sub">記念日の${next.before}日前に1度だけ自動でONになる</small></span>${tog('seasonAuto', s.seasonAuto !== false)}</div>
+      ${dbg}`;
+}
+
 export function settingsHtml(save: SaveData): string {
   const s = save.settings;
   const tog = (key: string, on: boolean) => `<button class="toggle ${on ? 'on' : ''}" data-toggle="${key}" aria-pressed="${on}"></button>`;
@@ -882,7 +909,7 @@ export function settingsHtml(save: SaveData): string {
   const m = Math.floor((save.playTime % 3600) / 60);
   return `
   <div class="wrap center-col">
-    <div class="modal">
+    <div class="modal settings-modal">
       <h2>設定</h2>
       <div class="set-row"><span>効果音</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-range="sfx"></div>
       <div class="set-row"><span>BGM</span><input type="range" min="0" max="1" step="0.05" value="${s.bgm}" data-range="bgm"></div>
@@ -894,7 +921,7 @@ export function settingsHtml(save: SaveData): string {
         <div class="set-row"><span>直撃・会心などの文字</span>${tog('popups', s.popups)}</div>
       </details>
       <div class="set-row"><span>高画質（影・パーティクル）</span>${tog('quality', s.quality === 'high')}</div>
-      <div class="set-row"><span>シーズン<small class="set-sub">ハロウィン</small></span>${tog('season', s.season === 'halloween')}</div>
+      ${seasonSettings(save)}
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>総プレイ時間</span><span>${h}時間${m}分</span></div>
       ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} デバッグモード ON</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}
       ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ゴールド編集モード ON</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">OFFにする</button></div>` : ''}

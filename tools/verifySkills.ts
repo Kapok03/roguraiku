@@ -6,11 +6,12 @@ import { Game, type GameEvent } from '../src/core/game';
 import { CARDS, CARD_MAP, EVOS, SK, cardHint } from '../src/core/cards';
 import { DICE_TYPES, META_MAP } from '../src/core/meta';
 import { metaLocked, researchLocked } from '../src/core/progress';
-import { DAILY, GAUGE, GAUGE_UNLOCKS, HEAT, HEAT_MODS, MAX_HEAT, dailyPlan, gaugeAt, heatGauge, heatPoints } from '../src/core/heat';
+import { DAILY, DAILY_BUFFS, GAUGE, GAUGE_UNLOCKS, HEAT, HEAT_MODS, MAX_HEAT, dailyFixed, dailyPlan, gaugeAt, heatGauge, heatPoints } from '../src/core/heat';
 import { isCardUnlocked, isDiceUnlocked } from '../src/core/meta';
 import { affordable, canResearch, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, freeGold } from '../src/core/progress';
 import { makeRunConfig } from '../src/core/progress';
 import { snapshot } from './balance';
+import { SEASONS, SEASON_ORDER, autoSeason, seasonAt, upcomingSeason } from '../src/core/season';
 import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, badgeColor, achDesc, achHiddenFor, achState, countedAchievements, fmtMinutes, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, claimAllAchievements, forceAllAchievements, resetAllAchievements, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave, researchList } from '../src/core/meta';
 const researchListAll = () => researchList().map((r) => r.id);
@@ -780,8 +781,77 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
     const fx = dailyPlan('2030-01-01', 10, ids);
     check('日替わり: コンフィグ（DAILY.fixed）で特定の日の内容を決められる', fx.theme === 2 && fx.dice === 'd_gold' && fx.threat === 3 && fx.heat.elite === 2 && Object.keys(fx.heat).length === 1);
     delete DAILY.fixed['2030-01-01'];
+    check(`日替わり: 刻印（デバフ）${DAILY.mods}つと恩恵（バフ）${DAILY.buffs}つが付く`, Object.keys(p1.heat).length === DAILY.mods && p1.buffs.length === DAILY.buffs && p1.buffs.every((b) => b in DAILY_BUFFS));
+    // 恩恵 really change the stats the run starts with
+    const b0 = makeRunConfig(ds, undefined, { dice: 'd_basic', heat: {} }).base;
+    const okBuff = Object.keys(DAILY_BUFFS).every((id) => {
+      const b = DAILY_BUFFS[id];
+      DAILY.fixed['2031-02-03'] = { dice: 'd_basic', heat: {}, buffs: [id] };
+      const c = makeRunConfig(ds, undefined, { daily: '2031-02-03' });
+      const want = b.op === 'mul' ? (b0[b.stat] as number) * (1 + b.v / 100) : b.op === 'div' ? (b0[b.stat] as number) / (1 + b.v / 100) : b.op === 'pct' ? (b0[b.stat] as number) + b.v / 100 : (b0[b.stat] as number) + b.v;
+      const ok = near(c.base[b.stat] as number, want, 1e-6) && JSON.stringify(c.buffs) === JSON.stringify([id]);
+      if (!ok) console.log('  buff', id, c.base[b.stat], want);
+      return ok;
+    });
+    delete DAILY.fixed['2031-02-03'];
+    check('日替わり: 恩恵（DAILY_BUFFS）がコンフィグ通りに能力を変える', okBuff);
+    // yearly 'MM-DD' entries and a 'YYYY-MM-DD' one on top
+    const mmdd = Object.keys(DAILY.fixed).filter((k) => /^\d{2}-\d{2}$/.test(k));
+    const specials = mmdd.map((k) => dailyPlan(`2027-${k}`, 10, ids));
+    check(`日替わり: 記念日の特別な試練（${mmdd.length}日分）が毎年出る`, mmdd.length >= 5 && specials.every((p, i) => p.name === DAILY.fixed[mmdd[i]].name) && mmdd.every((k) => dailyPlan(`2031-${k}`, 10, ids).name === DAILY.fixed[k].name));
+    check('日替わり: 特別な試練のシーズン・ダイス・恩恵が正しい', mmdd.every((k, i) => {
+      const f = DAILY.fixed[k];
+      const p = specials[i];
+      return (!f.season || (p.season === f.season && f.season in SEASONS)) && (!f.dice || p.dice === f.dice) && (!f.buffs || JSON.stringify(p.buffs) === JSON.stringify(f.buffs)) && Object.keys(f.heat ?? {}).every((h) => (HEAT_MODS as any)[h] && (f.heat as any)[h] <= (HEAT_MODS as any)[h].maxRank);
+    }));
+    check('日替わり: 特別な試練の盤面がシーズン仕様になる', makeRunConfig(ds, undefined, { daily: '2027-12-25' }).season === DAILY.fixed['12-25']?.season && !!DAILY.fixed['12-25']?.season);
+    DAILY.fixed['2027-12-25'] = { theme: 7 };
+    const both = dailyFixed('2027-12-25');
+    check("日替わり: 'YYYY-MM-DD' は 'MM-DD' を上書きする（書いた項目だけ）", both?.theme === 7 && both?.season === DAILY.fixed['12-25']?.season);
+    delete DAILY.fixed['2027-12-25'];
+    // dice never repeat even next to a fixed day
+    let rep = 0;
+    let pv = '';
+    for (let i = 0; i < 800; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1 + i));
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+      const p = dailyPlan(key, 10, ids);
+      if (p.dice === pv) rep++;
+      pv = p.dice;
+    }
+    check('日替わり: 特別な日（ダイス指定）の前後でも同じダイスが続かない', rep === 0, `${rep}`);
   }
   check('日替わり: 刻印の記録には残らない', !(ds.bestHeat ?? {})[dcfg.threat]);
+}
+
+// ── シーズン ──
+{
+  check('シーズン: 記念日の1週間前から期間に入る', seasonAt('2026-12-18')?.id === 'christmas' && seasonAt('2026-12-17') === null && seasonAt('2026-10-24')?.id === 'halloween' && seasonAt('2027-01-03')?.id === 'newyear');
+  check('シーズン: ONの時は暦に合わせて次のシーズンになる（来月11月はクリスマス）', upcomingSeason('2026-10-11') === 'halloween' && upcomingSeason('2026-11-01') === 'christmas' && upcomingSeason('2026-12-26') === 'newyear' && upcomingSeason('2027-02-01') === 'sakura' && upcomingSeason('2027-05-01') === 'summer');
+  const sv = newSave();
+  sv.debug = true;
+  sv.debugDate = '2026-12-10';
+  autoSeason(sv);
+  const offBefore = sv.settings.season === 'none';
+  sv.debugDate = '2026-12-18';
+  const m1 = autoSeason(sv);
+  const on1 = sv.settings.season === 'christmas' && !!m1;
+  sv.settings.season = 'none'; // the player turns it off again
+  sv.debugDate = '2026-12-20';
+  autoSeason(sv);
+  const stayOff = sv.settings.season === 'none';
+  sv.settings.season = 'christmas';
+  sv.debugDate = '2026-12-28';
+  autoSeason(sv, true);
+  const follows = (sv.settings.season as string) === 'newyear';
+  check('シーズン: 1週間前に1度だけ自動でON、OFFにしたらそのまま、終わると次のシーズンへ', offBefore && on1 && stayOff && follows, `${offBefore}/${on1}/${stayOff}/${follows}`);
+  const sv2 = newSave();
+  sv2.debug = true;
+  sv2.debugDate = '2026-12-20';
+  sv2.settings.seasonAuto = false;
+  autoSeason(sv2);
+  check('シーズン: 自動切り替えOFFなら勝手にONにならない', sv2.settings.season === 'none');
+  check('シーズン: 全シーズンにステージの見た目・ダイスの色・敵の飾りがある', SEASON_ORDER.every((id) => SEASONS[id].board && SEASONS[id].dice && SEASONS[id].hat));
 }
 
 // ── 刻印・日替わりの実績 ──
