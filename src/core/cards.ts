@@ -512,7 +512,7 @@ export const CARDS: CardDef[] = ([
   },
   {
     id: 'evo_phantom', name: '千の影', icon: 'phantom', rarity: 'legendary', kind: 'evo', maxLv: 1,
-    vars: () => ({ n: EVOS.phantom.always }),
+    vars: () => ({ n: EVOS.phantom.always, mul: Math.round(EVOS.phantom.dmgMul * 100) }),
     apply: evo('evo_phantom'),
     evo: { skill: 'shadow', partner: 'multi' },
   },

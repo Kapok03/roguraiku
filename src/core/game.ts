@@ -1700,7 +1700,7 @@ export class Game {
   /** 鎖の呪縛: bind an enemy in place (bosses only briefly) */
   private bind(e: Enemy, lv: number) {
     e.rootT = SK.shackleTime(lv) * (e.def.boss ? SKILLS.shackle.bossMul : 1);
-    e.rootCd = SKILLS.shackle.cooldown;
+    e.rootCd = e.rootT + SKILLS.shackle.cooldown; // free for a moment after the chains come off
   }
 
   /** 影分身: a shadow die now and then (千の影: always, at full power) */
@@ -1710,7 +1710,7 @@ export class Game {
     if (!lv) return;
     const phantom = !!s.evos.evo_phantom;
     const n = (phantom ? EVOS.phantom.always : 0) + (this.rng.chance(SK.shadowChance(lv)) ? 1 : 0);
-    const mul = phantom ? 1 : SK.shadowMul(lv);
+    const mul = phantom ? Math.max(EVOS.phantom.dmgMul, SK.shadowMul(lv)) : SK.shadowMul(lv);
     for (let i = 0; i < n; i++) {
       const before = this.dice.length;
       this.launch(THROW_ORIGIN.x, THROW_ORIGIN.y, THROW_ORIGIN.z, tx + this.rng.range(-2.2, 2.2), tz + this.rng.range(-2.5, 1.5), 1, false);

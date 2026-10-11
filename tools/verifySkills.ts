@@ -856,7 +856,7 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   run(g, SK.shackleTime(3) * 0.8);
   check(`鎖の呪縛 Lv3: スキルでダメージを受けた敵も${SK.shackleTime(3)}秒 動けない`, near(e.z, z0) && e.rootT > 0);
   g.damage(e, 1, 'impact');
-  check(`鎖の呪縛: ${SKILLS.shackle.cooldown}秒間は縛り直せない`, e.rootT < SK.shackleTime(3));
+  check(`鎖の呪縛: 鎖が解けて${SKILLS.shackle.cooldown}秒間は縛り直せない`, e.rootT < SK.shackleTime(3));
   const boss = dummy(g, 'boss_ogre', 3, -25);
   g.damage(boss, 1, 'fire');
   check(`鎖の呪縛: ボスは${SKILLS.shackle.bossMul}倍の時間`, near(boss.rootT, SK.shackleTime(3) * SKILLS.shackle.bossMul));
@@ -883,7 +883,7 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   ph.stock = 9;
   ph.throwVolley(0, -20);
   const shadows = ph.dice.filter((x: any) => x.shadow);
-  check('千の影: 影のダイスが必ず出て威力100%', shadows.length >= EVOS.phantom.always && shadows.every((x: any) => x.mul === 1));
+  check(`千の影: 影のダイスが必ず${EVOS.phantom.always}個出て威力${Math.round(EVOS.phantom.dmgMul * 100)}%以上`, shadows.length >= EVOS.phantom.always && shadows.every((x: any) => x.mul >= EVOS.phantom.dmgMul - 1e-9));
 
   const m = setup({ mirror: 5 });
   m.invincible = false;
