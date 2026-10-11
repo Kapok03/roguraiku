@@ -1272,3 +1272,17 @@ body { font-family: var(--font); }
 .heat-dbg { padding: 0 10px; margin: 4px 0 2px; }
 .daily-dbg { margin: 2px 0 6px; }
 .daily-dbg .btn-sub { padding: 5px 4px; font-size: 11.5px; }
+
+/* developer-mode buttons: clearly pressable (raised, coloured, with a "DEV" feel) */
+.dbg-ach-all .btn-sub {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  color: var(--paper); font-weight: 900; cursor: pointer;
+  background: #7a3b1e; border: 2px solid var(--ink); border-radius: 6px;
+  box-shadow: 0 3px 0 var(--ink), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.1s;
+}
+.dbg-ach-all .btn-sub.dbg-ach { background: #1f7a5c; color: #eafff6; border-color: var(--ink); }
+.dbg-ach-all .btn-sub:hover { filter: brightness(1.12); }
+.dbg-ach-all .btn-sub:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.daily-dbg .btn-sub { background: #2c5f8a; color: #eef6ff; }
+.daily-box .daily-dbg { padding: 4px; border-radius: 6px; background: rgba(44, 95, 138, 0.12); border: 1px dashed rgba(44, 95, 138, 0.5); }

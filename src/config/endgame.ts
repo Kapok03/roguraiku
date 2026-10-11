@@ -20,11 +20,18 @@
  *     kind: 'card' = スキル・進化・強化カード（config/cards.ts）／ 'dice' = ダイス（config/balance.ts の DICE）
  *           'upgrade' = 永久強化（買えるようになる。config/balance.ts の UPGRADES）
  *
- * ■ DAILY … 日替わりの試練（毎日、危険度・ダイス・刻印が自動で決まる特別ルール）
+ * ■ DAILY … 日替わりの試練（毎日、ステージ・危険度・ダイス・刻印が自動で決まる特別ルール。同じ日は全員同じ内容）
  *   unlockClear : この危険度をクリアすると遊べる
  *   mods        : 付く刻印の数（ランダム、各1段階）
+ *   modPool     : 付く刻印の候補（空 [] なら全部）
+ *   themes      : 出てくるステージ（盤面の見た目と敵）の番号 0〜10（0 草原・1 砂漠 … 10 混沌）。毎日この中からランダム
+ *   threatBelow : 危険度 = クリア済みの最高危険度 から 0〜threatBelow だけ下（ランダム。開発者モードは危険度20が最高扱い）
+ *   dice        : 出てくるダイス（空 [] なら全部。持っていないダイスも使える）
+ *   noRepeatDice: true なら前の日と同じダイスにならない（候補を1周するまで同じダイスが出ない順番で回る）
  *   rewardMul   : その日初めてクリアした時の報酬 = 危険度クリア報酬 × rewardMul
  *   streakBonus : 連続日数1日ごとの報酬 +%（最大 streakMax 日分）
+ *   fixed       : 特定の日だけ内容を決める（書いた項目だけ上書き）
+ *     例) '2026-12-25': { theme: 0, dice: 'd_gold', threat: 3, heat: { hp: 2, elite: 1 } }
  */
 
 export type HeatId = 'hp' | 'dmg' | 'speed' | 'elite' | 'boss' | 'slot' | 'heal' | 'reload' | 'choice' | 'life';
@@ -80,9 +87,27 @@ export const GAUGE_UNLOCKS: { at: number; id: string; kind: GaugeKind }[] = [
   { at: 120, id: 'd_star', kind: 'dice' }, // 星詠みのダイス
 ];
 
-export const DAILY = {
+export interface DailyFixed {
+  theme?: number;
+  threat?: number;
+  dice?: string;
+  heat?: Partial<Record<HeatId, number>>;
+}
+
+export const DAILY: {
+  unlockClear: number; mods: number; modPool: HeatId[]; themes: number[]; threatBelow: number; dice: string[]; noRepeatDice: boolean;
+  rewardMul: number; streakBonus: number; streakMax: number; fixed: Record<string, DailyFixed>;
+} = {
   unlockClear: 0,
   mods: 2,
+  modPool: [],
+  themes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  threatBelow: 2,
+  dice: [],
+  noRepeatDice: true,
+  fixed: {
+    // '2026-12-25': { theme: 2, dice: 'd_gold', heat: { elite: 2 } }, // 例：クリスマスは氷雪の盤・黄金のダイス・精鋭たっぷり
+  },
   rewardMul: 1.5,
   streakBonus: 10,
   streakMax: 7,

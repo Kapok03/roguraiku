@@ -358,7 +358,7 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     <div class="daily-box">
       <div class="daily-date">${plan.date} の試練</div>
       ${save.debug ? `<div class="dbg-ach-all daily-dbg"><button class="btn-sub" data-act="daily-prev">◀ 前の日</button><button class="btn-sub" data-act="daily-today">今日</button><button class="btn-sub" data-act="daily-next">次の日 ▶</button></div>` : ''}
-      <div class="daily-line"><small>ステージ</small><b>${threatLabel(plan.threat)}</b></div>
+      <div class="daily-line"><small>ステージ</small><b>${THEMES[plan.theme]?.name ?? ''} ・ ${threatLabel(plan.threat)}</b></div>
       <div class="daily-line"><small>ダイス</small><b><span class="dice-swatch" style="background:${col}"></span>${dice.name}${isDiceUnlocked(save, dice.id) ? '' : '<em>（未所持でも使える）</em>'}</b></div>
       <ul class="daily-mods">${mods}</ul>
       <div class="daily-reward">${done ? `${icon('check', 14)} 今日はクリア済み（報酬は明日また受け取れる）` : `${icon('coin', 14)} 初クリア報酬 <b>${fmt(dailyReward(plan.threat, streakNext))}</b>${streakNext > 1 ? `（${streakNext}日連続ボーナス込み）` : ''}${GAUGE.perDaily ? ` ＋ 刻印ゲージ +${GAUGE.perDaily}` : ''}`}</div>

@@ -756,6 +756,28 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   dg3.phase = 'victory';
   const r3 = applyRunResult(ds, dg3, 60);
   check('日替わり: その日の初クリアで報酬、次の日も続けると連続日数が増える', r1.dailyGold > 0 && r1.dailyStreak === 1 && r2.dailyGold > 0 && r2.dailyStreak === 2 && r3.dailyGold === 0, `${r1.dailyGold}/${r2.dailyGold}/${r3.dailyGold}`);
+  {
+    const ids = DICE_TYPES.map((d) => d.id);
+    let prev = '';
+    let repeats = 0;
+    const themes = new Set<number>();
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1 + i));
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+      const p = dailyPlan(key, 10, ids);
+      if (p.dice === prev) repeats++;
+      prev = p.dice;
+      themes.add(p.theme);
+      seen.add(p.dice);
+    }
+    check('日替わり: 400日間、前の日と同じダイスにならず、全てのダイスが出る', repeats === 0 && seen.size === ids.length, `repeats ${repeats}, dice ${seen.size}/${ids.length}`);
+    check('日替わり: ステージ（盤面と敵）が毎日いろいろ変わる', themes.size >= 8, `${themes.size} stages`);
+    DAILY.fixed['2030-01-01'] = { theme: 2, dice: 'd_gold', threat: 3, heat: { elite: 2 } };
+    const fx = dailyPlan('2030-01-01', 10, ids);
+    check('日替わり: コンフィグ（DAILY.fixed）で特定の日の内容を決められる', fx.theme === 2 && fx.dice === 'd_gold' && fx.threat === 3 && fx.heat.elite === 2 && Object.keys(fx.heat).length === 1);
+    delete DAILY.fixed['2030-01-01'];
+  }
   check('日替わり: 刻印の記録には残らない', !(ds.bestHeat ?? {})[dcfg.threat]);
 }
 

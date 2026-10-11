@@ -115,27 +115,69 @@ export interface DailyPlan {
   date: string;
   seed: number;
   threat: number;
+  /** stage (board look + enemies), 0〜10 */
+  theme: number;
   dice: string;
   heat: HeatRanks;
 }
 
+const rngFrom = (seed: number) => {
+  let s = seed % 2147483647 || 1;
+  return () => (s = (s * 48271) % 2147483647) / 2147483647;
+};
+const dayNumber = (date: string) => Math.round(dayDiff('2020-01-01', date));
+
 /**
- * The challenge of a day: same for everyone on that date (threat follows the player's progress).
- * dice: any dice (owned or not) — the point is to try something new.
+ * 日替わりのダイス: the pool is walked in a shuffled order, one dice a day, reshuffled every lap —
+ * so a dice never comes twice in a row (the first of a new lap is never the last of the previous one).
+ */
+function dailyDice(n: number, pool: string[]): string {
+  const L = pool.length;
+  if (L <= 1) return pool[0];
+  const lap = (c: number) => {
+    const r = rngFrom(hashStr(`dice-lap:${c}`));
+    const a = pool.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const c = Math.floor(n / L);
+  const k = ((n % L) + L) % L;
+  const cur = lap(c);
+  if (cur[0] === lap(c - 1)[L - 1]) [cur[0], cur[1]] = [cur[1], cur[0]];
+  return cur[k];
+}
+
+/**
+ * The challenge of a day: same for everyone on that date (the threat follows the player's progress).
+ * Rules live in config/endgame.ts (DAILY); DAILY.fixed overrides chosen days.
  */
 export function dailyPlan(date: string, maxCleared: number, diceIds: string[]): DailyPlan {
   const seed = hashStr(`dice-board:${date}`);
-  let s = seed || 1;
-  const rnd = () => ((s = (Math.imul(s, 48271) % 2147483647 + 2147483647) % 2147483647) / 2147483647);
-  const threat = Math.max(0, Math.min(20, maxCleared - (rnd() < 0.5 ? 1 : 0)));
-  const dice = diceIds[Math.floor(rnd() * diceIds.length) % diceIds.length];
-  const pool = HEAT_IDS.slice();
-  const heat: HeatRanks = {};
-  for (let i = 0; i < DAILY.mods && pool.length; i++) {
-    const id = pool.splice(Math.floor(rnd() * pool.length) % pool.length, 1)[0];
+  const rnd = rngFrom(seed);
+  const top = Math.max(0, Math.min(20, maxCleared));
+  let threat = Math.max(0, top - Math.floor(rnd() * (DAILY.threatBelow + 1)));
+  const themes = DAILY.themes.length ? DAILY.themes : [0];
+  let theme = themes[Math.floor(rnd() * themes.length) % themes.length];
+  const pool = (DAILY.dice.length ? DAILY.dice : diceIds).filter((d) => diceIds.includes(d));
+  const n = dayNumber(date);
+  let dice = DAILY.noRepeatDice ? dailyDice(n, pool) : pool[Math.floor(rnd() * pool.length) % pool.length];
+  const mods = (DAILY.modPool.length ? DAILY.modPool : HEAT_IDS).slice();
+  let heat: HeatRanks = {};
+  for (let i = 0; i < DAILY.mods && mods.length; i++) {
+    const id = mods.splice(Math.floor(rnd() * mods.length) % mods.length, 1)[0];
     heat[id] = 1;
   }
-  return { date, seed, threat, dice, heat };
+  const fix = DAILY.fixed[date];
+  if (fix) {
+    if (fix.threat !== undefined) threat = fix.threat;
+    if (fix.theme !== undefined) theme = fix.theme;
+    if (fix.dice && diceIds.includes(fix.dice)) dice = fix.dice;
+    if (fix.heat) heat = { ...fix.heat };
+  }
+  return { date, seed, threat, theme, dice, heat };
 }
 
 /** days between two YYYY-MM-DD keys */

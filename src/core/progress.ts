@@ -25,7 +25,7 @@ export function makeRunConfig(save: SaveData, seed?: number, opt: RunOptions = {
   const unlocked = new Set<string>();
   for (const c of CARDS) if (isCardUnlocked(save, c.id)) unlocked.add(c.id);
   let plan: DailyPlan | null = null;
-  if (opt.daily) plan = dailyPlan(opt.daily, save.maxThreatCleared, DICE_TYPES.map((d) => d.id));
+  if (opt.daily) plan = dailyPlan(opt.daily, dailyTop(save), DICE_TYPES.map((d) => d.id));
   else if (opt.dice === undefined && dailyActive(save)) plan = todaysPlan(save);
   const endless = plan ? false : opt.endless ?? endlessActive(save);
   const diceId = plan?.dice ?? opt.dice ?? save.selectedDice;
@@ -42,6 +42,7 @@ export function makeRunConfig(save: SaveData, seed?: number, opt: RunOptions = {
     endless,
     seed: plan ? plan.seed : seed,
     mods: runMods(heat),
+    themeOverride: plan?.theme,
     heat,
     daily: plan?.date,
     dice: dice.id,
@@ -67,7 +68,15 @@ export function dailyDate(save: SaveData): string {
   return todayKey(d);
 }
 export function todaysPlan(save: SaveData, date = dailyDate(save)): DailyPlan {
-  return dailyPlan(date, save.maxThreatCleared, DICE_TYPES.map((d) => d.id));
+  return dailyPlan(date, dailyTop(save), DICE_TYPES.map((d) => d.id));
+}
+/** highest threat a 日替わりの試練 may use (developer mode: everything) */
+function dailyTop(save: SaveData): number {
+  return save.debug ? MAX_THREAT : save.maxThreatCleared;
+}
+/** board look of a 日替わりの試練 (stage 1〜10 in its ・極 dress past 危険度10) */
+export function dailyLook(plan: { theme: number; threat: number }): number {
+  return plan.threat > 10 && plan.theme > 0 ? plan.theme + 10 : plan.theme;
 }
 /** already cleared today's challenge? */
 export function dailyDone(save: SaveData, date = dailyDate(save)): boolean {

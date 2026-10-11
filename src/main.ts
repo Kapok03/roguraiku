@@ -7,7 +7,7 @@ import { ENEMIES, FINAL_WAVE, MAX_THREAT, type EnemyKind } from './core/enemies'
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
 import { HEAT_MODS, MAX_HEAT, heatGauge, type HeatId } from './core/heat';
-import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
+import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, dailyLook, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
 import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
@@ -102,7 +102,7 @@ class App {
 
   /** stage shown behind the hub = the one the next run will use */
   private hubTheme() {
-    if (dailyActive(this.save)) return lookIndex(todaysPlan(this.save).threat);
+    if (dailyActive(this.save)) return dailyLook(todaysPlan(this.save));
     return lookIndex(endlessActive(this.save) ? ENDLESS_THREAT : Math.min(this.save.selectedThreat, maxSelectableThreat(this.save)));
   }
 
@@ -981,7 +981,7 @@ class App {
     this.runDice = cfg.dice ?? resume?.dice ?? this.save.selectedDice;
     const dice = DICE_MAP[this.runDice] ?? DICE_TYPES[0];
     this.world.setDiceLook({ color: dice.color, pip: dice.pip, values: this.game.stats.faces });
-    this.world.setTheme(lookIndex(this.game.threat));
+    this.world.setTheme(this.game.cfg.daily ? dailyLook({ theme: this.game.theme, threat: this.game.threat }) : lookIndex(this.game.threat));
     this.world.reset();
     this.world.menuMode = false;
     this.world.resize();
