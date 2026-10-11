@@ -1414,3 +1414,4 @@ button.dly-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--i
 .hub-tags .tag { text-align: center; min-width: 54px; }
 .tag-beta { background: var(--mustard); color: var(--ink); }
 .tag-debug { background: #06d6a0; color: #022c22; }
+.version { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); opacity: 0.75; margin: 4px 0 2px; letter-spacing: 0.05em; }

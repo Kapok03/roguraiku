@@ -40,6 +40,8 @@ export const TEXT = {
 
   /** タイトル画面（上の部分・ロゴ） */
   title: {
+    version: '0.1.0', // バージョン（タイトルの遊び方の下・設定のセーブデータ削除の下に出る）
+    versionLabel: 'バージョン {v}', // {v} に version が入る
     betaShow: true, // true = タイトルのコインの横に「ベータ版」を出す / false = 出さない（開発者モードの時は DEBUG がその下に並ぶ）
     beta: 'ベータ版',
     logo: 'ダイスボード',

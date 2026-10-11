@@ -501,7 +501,13 @@ function playTab(save: SaveData): string {
   <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">
     <b style="color:var(--text)">${TEXT.play.howToTitle}</b><br>
     ${TEXT.play.howTo.map(rich).join('<br>\n    ')}
-  </div>`;
+  </div>
+  ${versionHtml()}`;
+}
+
+/** バージョン表記（config/text.ts の title.version） */
+function versionHtml(): string {
+  return `<div class="version">${fillText(TEXT.title.versionLabel, { v: TEXT.title.version })}</div>`;
 }
 
 function lvBar(lv: number, max: number): string {
@@ -997,6 +1003,7 @@ export function settingsHtml(save: SaveData): string {
       ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ${TEXT.settings.coinDebugOn}</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}
       <button class="btn-main" data-act="close-settings">${icon('check', 18)}${TEXT.common.close}</button>
       <button class="btn-main ghost" data-act="reset" style="color:#ff8fa3;font-size:13px">${icon('close', 16)}${TEXT.settings.reset}</button>
+      ${versionHtml()}
     </div>
   </div>`;
 }
