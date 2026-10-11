@@ -320,30 +320,30 @@ export const DICE: Record<string, DiceCfg> = {
   d_mirror: {
     name: '鏡のダイス',
     desc: '1投で投げる数 +1。そのかわり攻撃力 {atk}%・大きさ -{size}%。たくさん投げて群れを削る。',
-    sizeMul: 0.85, atkMul: 0.6,
+    sizeMul: 0.9, atkMul: 0.8,
     cost: 15000, reqClear: 6,
   },
   d_hourglass: {
     name: '砂時計のダイス',
     desc: '装填速度 2倍・最大ストック +2・満タンで自動投擲。そのかわり攻撃力 {atk}%。手数で押し切る。',
-    atkMul: 0.5,
+    atkMul: 0.7,
     cost: 20000, reqClear: 8,
   },
   // ── 刻印ゲージで手に入るダイス（config/endgame.ts の GAUGE_UNLOCKS。研究は不要）──
   d_gambler: {
     name: '賭博師のダイス',
-    desc: '会心率 +30%・会心のダメージ ×3・幸運 +2。そのかわり攻撃力 {atk}%。',
-    atkMul: 0.75,
+    desc: '会心率 +40%・会心のダメージ ×3・幸運 +2。',
+    atkMul: 1,
   },
   d_shadow: {
     name: '影のダイス',
-    desc: '影分身 Lv2 を持って始まる。攻撃力 {atk}%。',
-    atkMul: 0.9,
+    desc: '影分身 Lv3 を持って始まる。攻撃力 +{atk}%。',
+    atkMul: 1.1,
   },
   d_chain: {
     name: '鎖のダイス',
-    desc: '鎖の呪縛 Lv2 を持って始まる。貫通 +2・大きさ +10%。',
-    sizeMul: 1.1,
+    desc: '鎖の呪縛 Lv3 を持って始まる。貫通 +2・大きさ +15%・攻撃力 +15%。',
+    sizeMul: 1.15,
   },
   d_star: {
     name: '星詠みのダイス',

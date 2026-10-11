@@ -155,7 +155,7 @@ export const DICE_TYPES: DiceType[] = [
   },
   {
     id: 'd_gambler', name: '賭博師のダイス', desc: '', color: 0x2d6a4f, pip: '#ffd166',
-    apply: (s) => { s.critChance += 0.3; s.critMul = Math.max(s.critMul, 3); s.luck += 2; s.atk *= DICE.d_gambler?.atkMul ?? 0.75; },
+    apply: (s) => { s.critChance += 0.4; s.critMul = Math.max(s.critMul, 3); s.luck += 2; s.atk *= DICE.d_gambler?.atkMul ?? 1; },
   },
   {
     id: 'd_star', name: '星詠みのダイス', desc: '', color: 0x1d3557, pip: '#ffe066',
@@ -163,13 +163,13 @@ export const DICE_TYPES: DiceType[] = [
   },
   {
     id: 'd_shadow', name: '影のダイス', desc: '', color: 0x3c2a5a, pip: '#c8b6ff',
-    startCards: { shadow: 2 },
-    apply: (s) => { s.atk *= DICE.d_shadow?.atkMul ?? 0.9; },
+    startCards: { shadow: 3 },
+    apply: (s) => { s.atk *= DICE.d_shadow?.atkMul ?? 1.1; },
   },
   {
     id: 'd_chain', name: '鎖のダイス', desc: '', color: 0x6c757d, pip: '#f8f9fa',
-    startCards: { shackle: 2 },
-    apply: (s) => { s.pierce += 2; s.size *= DICE.d_chain?.sizeMul ?? 1.1; },
+    startCards: { shackle: 3 },
+    apply: (s) => { s.pierce += 2; s.size *= DICE.d_chain?.sizeMul ?? 1.15; s.atk *= 1.15; },
   },
   {
     id: 'd_giant', name: '巨大サイコロ', desc: '1回に1個しか投げられない（二刀流・マルチスロー無効）。代わりに大きさ+200%・貫通無限・攻撃力+50%。装填は30%遅い。',

@@ -777,7 +777,7 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   const b0 = stat('d_basic');
   check('鏡のダイス: 1投の数 +1・攻撃力ダウン', stat('d_mirror').dicePerThrow === b0.dicePerThrow + 1 && stat('d_mirror').atk < b0.atk);
   check('砂時計のダイス: 装填2倍・ストック+2・自動投擲', near(stat('d_hourglass').reloadTime, b0.reloadTime * 0.5) && stat('d_hourglass').maxStock === b0.maxStock + 2 && stat('d_hourglass').autoThrow);
-  check('賭博師のダイス: 会心率+30%・会心×3', near(stat('d_gambler').critChance, b0.critChance + 0.3) && stat('d_gambler').critMul >= 3);
+  check('賭博師のダイス: 会心率+40%・会心×3', near(stat('d_gambler').critChance, b0.critChance + 0.4) && stat('d_gambler').critMul >= 3);
   check('星詠みのダイス: 出目2〜7・選択肢+1', JSON.stringify(stat('d_star').faces) === '[2,3,4,5,6,7]' && stat('d_star').choices === b0.choices + 1);
   const up = { ...base, upgrades: { ...base.upgrades, m_atk2: 10, m_boss: 10 } };
   const s2 = makeRunConfig(up, 1).base;

@@ -109,6 +109,7 @@ export const SK = {
   shadowMul: (lv: number) => at(K.shadow.mul, lv),
   mirrorChance: (lv: number) => at(K.mirror.chance, lv),
   mirrorMul: (lv: number) => at(K.mirror.mul, lv),
+  mirrorMelee: (lv: number) => at(K.mirror.melee, lv),
 };
 
 
@@ -421,7 +422,7 @@ export const CARDS: CardDef[] = ([
   },
   {
     id: 'mirror', name: '反射の鏡', icon: 'mirror', rarity: 'rare', kind: 'skill', maxLv: 5,
-    vars: (lv) => ({ chance: pct(SK.mirrorChance(lv)), mul: SK.mirrorMul(lv) }),
+    vars: (lv) => ({ chance: pct(SK.mirrorChance(lv)), mul: SK.mirrorMul(lv), melee: SK.mirrorMelee(lv) }),
     apply: skill('mirror'),
   },
 

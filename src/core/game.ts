@@ -1405,10 +1405,16 @@ export class Game {
         this.damage(e, s.atk * SK.thornsMul(thornLv) * (s.evos.evo_fortress ? EVOS.fortress.dmgMul : 1) * dt, 'thorns', false);
         if (!e.alive) continue;
       }
-      if (e.state === 'wall' && e.freezeT <= 0) {
+      if (e.state === 'wall' && e.freezeT <= 0 && e.rootT <= 0) {
         wallDmg += e.dps * dt;
         wallX = e.x;
-      } else if (e.state === 'shoot' && e.freezeT <= 0) {
+        // 反射の鏡: whoever hits home gets hurt back
+        const ml = s.skills.mirror ?? 0;
+        if (ml) {
+          this.damage(e, s.atk * SK.mirrorMelee(ml) * (s.evos.evo_mirrorcastle ? EVOS.mirrorcastle.dmgMul : 1) * dt, 'mirror', false);
+          if (!e.alive) continue;
+        }
+      } else if (e.state === 'shoot' && e.freezeT <= 0 && e.rootT <= 0) {
         e.atkT -= dt;
         if (e.atkT <= 0) {
           e.atkT = 2.4;
