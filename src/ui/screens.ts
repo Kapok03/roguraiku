@@ -289,21 +289,50 @@ export function gaugeItemName(id: string, kind: string): string {
 }
 
 /** 刻印ゲージ: value, progress to the next reward */
+/** what clearing the selected threat with the 刻印 now set would add to the gauge */
+function gaugeForecast(save: SaveData) {
+  const endless = endlessActive(save);
+  const t = Math.min(save.selectedThreat, maxSelectableThreat(save));
+  const pts = heatPoints(save.heat ?? {});
+  const best = save.bestHeat?.[t] ?? 0;
+  const gain = endless ? 0 : Math.max(0, Math.min(MAX_HEAT, pts) - best);
+  return { endless, t, pts, best, gain, proj: heatGauge(save) + gain };
+}
+
 function gaugeBar(save: SaveData): string {
   const g = heatGauge(save);
+  const max = GAUGE_UNLOCKS[GAUGE_UNLOCKS.length - 1]?.at ?? 1;
   const next = nextGaugeUnlock(save);
-  const prev = [...GAUGE_UNLOCKS].reverse().find((u) => u.at <= g)?.at ?? 0;
-  const k = next ? Math.max(0, Math.min(1, (g - prev) / (next.at - prev))) : 1;
+  // prediction: clearing the selected threat with the 刻印 now set
+  const { endless, t, pts, best, gain, proj } = gaugeForecast(save);
+  const pctOf = (v: number) => `${(Math.min(1, v / max) * 100).toFixed(2)}%`;
+  const ticks = GAUGE_UNLOCKS.map((u) => {
+    const cls = g >= u.at ? 'got' : proj >= u.at ? 'soon' : '';
+    return `<span class="gauge-tick ${cls}" style="left:${pctOf(u.at)}" title="${u.at}：${gaugeItemName(u.id, u.kind)}"></span>`;
+  }).join('');
+  const soon = GAUGE_UNLOCKS.filter((u) => u.at > g && u.at <= proj);
+  let forecast = '';
+  if (endless && pts) forecast = `エンドレスでは刻印ゲージは増えない（コインのボーナスのみ）`;
+  else if (gain > 0)
+    forecast = `この刻印（${pts}pt）で${threatLabel(t)}をクリアすると <b>+${gain}</b>（${g} → ${proj}）${soon.length ? `：<span class="gf-get">${soon.map((u) => gaugeItemName(u.id, u.kind)).join('・')}</span>を獲得` : next ? `：次の報酬まであと${next.at - proj}` : ''}`;
+  else if (pts > 0) forecast = `${threatLabel(t)}の記録は${best}pt。${best + 1}pt以上でクリアするとゲージが増える`;
+  else if (next) forecast = `刻印をつけてクリアするとゲージが増える（${threatLabel(t)}の記録：${best}pt）`;
   return `<div class="gauge-row">
-    <div class="gauge-top">${icon('flame', 14)}<span>刻印ゲージ</span><b>${g}</b>${next ? `<em>次：${gaugeItemName(next.id, next.kind)}（${next.at}）</em>` : '<em>すべて解放！</em>'}</div>
-    <div class="gauge-bar"><i style="width:${(k * 100).toFixed(1)}%"></i></div>
+    <div class="gauge-top">${icon('flame', 14)}<span>刻印ゲージ</span><b>${g}</b><small>/${max}</small>${next ? `<em>次：${gaugeItemName(next.id, next.kind)}（${next.at}）</em>` : '<em>すべて解放！</em>'}</div>
+    <div class="gauge-bar"><i class="gauge-now" style="width:${pctOf(g)}"></i>${gain > 0 ? `<i class="gauge-proj" style="left:${pctOf(g)};width:calc(${pctOf(proj)} - ${pctOf(g)})"></i>` : ''}${ticks}</div>
+    ${forecast ? `<div class="gauge-forecast">${forecast}</div>` : ''}
   </div>`;
 }
 
 /** every 刻印ゲージ reward, got or not */
 function gaugeList(save: SaveData): string {
   const g = heatGauge(save);
-  return `<div class="gauge-list"><div class="section-title">刻印ゲージの報酬</div>${GAUGE_UNLOCKS.map((u) => `<div class="gauge-item ${g >= u.at ? 'got' : ''}"><b>${u.at}</b><span>${gaugeItemName(u.id, u.kind)}</span>${g >= u.at ? icon('check', 14) : icon('lock', 12)}</div>`).join('')}</div>`;
+  const { proj } = gaugeForecast(save);
+  return `<div class="gauge-list"><div class="section-title">刻印ゲージの報酬</div>${GAUGE_UNLOCKS.map((u) => {
+    const got = g >= u.at;
+    const soon = !got && proj >= u.at;
+    return `<div class="gauge-item ${got ? 'got' : soon ? 'soon' : ''}"><b>${u.at}</b><span>${gaugeItemName(u.id, u.kind)}${soon ? '<em>この刻印でクリアすると獲得</em>' : ''}</span>${got ? icon('check', 14) : soon ? icon('star', 13) : icon('lock', 12)}</div>`;
+  }).join('')}</div>`;
 }
 
 /** 日替わりの試練: the day's fixed rules instead of the dice / threat pickers */
