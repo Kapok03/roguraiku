@@ -1,5 +1,5 @@
 import { UPGRADES } from '../config/balance';
-import { TEXT2 as X } from '../config/text_part2';
+import { TEXT as X } from '../config/text';
 import { fillText } from '../config/cards';
 import { effectiveToday } from './season';
 import { creditRun } from './achievements';

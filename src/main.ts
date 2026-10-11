@@ -1,6 +1,6 @@
 import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, forceAllAchievements, resetAllAchievements, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
 import { fillText } from './config/cards';
-import { TEXT2 as X } from './config/text_part2';
+import { TEXT as X } from './config/text';
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';

@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS, ACHIEVEMENT_TEXT, ACHIEVEMENT_TYPES, type AchievementCfg, type AchievementType } from '../config/achievements';
-import { TEXT2 as X } from '../config/text_part2';
+import { TEXT as X } from '../config/text';
 import { fillText } from '../config/cards';
 import { fmt } from './format';
 import { themeOf } from './themes';

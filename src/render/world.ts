@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TEXT2 as X } from '../config/text_part2';
+import { TEXT as X } from '../config/text';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   FIELD_HALF_W, SPAWN_Z, THROW_ORIGIN, WALL_Z, type Die, type Enemy, type Game, type GameEvent, type Projectile, type Zone,

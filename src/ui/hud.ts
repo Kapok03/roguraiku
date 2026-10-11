@@ -1,5 +1,5 @@
 import { CARDS, CARD_MAP, evoNeeds } from '../core/cards';
-import { TEXT2 as X } from '../config/text_part2';
+import { TEXT as X } from '../config/text';
 import { ENEMIES, FINAL_WAVE } from '../core/enemies';
 import type { Game } from '../core/game';
 import { fmt } from '../render/world';

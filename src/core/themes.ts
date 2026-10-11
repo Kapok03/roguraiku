@@ -1,5 +1,5 @@
 import { ENEMIES, type EnemyDef } from './enemies';
-import { TEXT2 as X } from '../config/text_part2';
+import { TEXT as X } from '../config/text';
 import { fillText } from '../config/cards';
 
 /** Each threat level is played on a different board with its own enemies. */
@@ -72,7 +72,7 @@ export const THEMES: StageTheme[] = [
     nest: '#7209b7', home: '#4cc9f0', homeAccent: '#f72585', bg: 0x030010, table: 0x5a4fcf, portal: 0xf72585, baseWeight: 0.45, mix: true,
   },
 ];
-// stage names from config/text_part2.ts (stage.names)
+// stage names from config/text.ts (stage.names)
 THEMES.forEach((t, i) => (t.name = X.stage.names[i] ?? t.name));
 
 /** 危険度11〜20 (・極): same enemies as 1〜10, but each gets a new board look (index 11〜20 of LOOKS) */

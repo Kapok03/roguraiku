@@ -447,7 +447,7 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     ${teaser}
     <div class="dly-foot"><span>${TEXT.daily.best} <b>${fillText(TEXT.daily.bestValue, { n: log?.bestStreak ?? 0 })}</b></span><span>${TEXT.daily.clears} <b>${fillText(TEXT.daily.clearsValue, { n: log?.clears ?? 0 })}</b></span></div>
   </div>
-  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">${fillText(TEXT.daily.about, { n: DAILY.streakMax })}</div>`;
+  <div class="card-panel" style="font-size:12px;line-height:1.6;color:var(--muted)">${fillText(TEXT.daily.about, { n: DAILY.streakMax, xp: DAILY.xpBonus })}</div>`;
 }
 
 function playTab(save: SaveData): string {

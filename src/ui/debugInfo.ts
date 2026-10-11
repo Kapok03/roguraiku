@@ -4,10 +4,10 @@ import type { DamageSource, Game } from '../core/game';
 import { themeOf } from '../core/themes';
 import { fmt } from '../render/world';
 import { SRC_LABEL } from './screens';
-import { TEXT2 } from '../config/text_part2';
+import { TEXT } from '../config/text';
 import { fillText } from '../config/cards';
 
-const L = TEXT2.debugInfo;
+const L = TEXT.debugInfo;
 
 /** debug: a column of live numbers on the right side of the screen (stats, damage by source, enemies) */
 export class DebugInfo {

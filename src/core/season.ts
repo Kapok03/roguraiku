@@ -1,5 +1,5 @@
 import { SEASONS, SEASON_ORDER, type SeasonId } from '../config/seasons';
-import { TEXT2 as X } from '../config/text_part2';
+import { TEXT as X } from '../config/text';
 import { fillText } from '../config/cards';
 import { dayDiff, todayKey } from './heat';
 import type { StageTheme } from './themes';
