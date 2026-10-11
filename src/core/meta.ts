@@ -244,7 +244,7 @@ export interface SaveData {
   seasonLog?: Record<string, 'on' | 'off'>;
   /** developer mode: the record of the 自動切り替え while a debug date is set */
   debugSeasonLog?: Record<string, 'on' | 'off'>;
-  /** 最終難易度をクリアした回数（演出の「○回目の制覇」） */
+  /** 最終難易度クリアの演出を見た（1度だけ出す） */
   finalClears?: number;
   /** 日替わりの試練 record */
   dailyLog?: { last?: string; streak: number; bestStreak: number; clears: number };

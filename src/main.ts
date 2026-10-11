@@ -1319,9 +1319,9 @@ class App {
   }
 
   /** 最終難易度クリアの大きな演出: light rays, falling confetti, a crown and the title over the result screen */
-  private showFinale(g: Game, first: boolean) {
+  private showFinale(g: Game) {
     const F = X.finale;
-    const clears = (this.save.finalClears = (this.save.finalClears ?? 0) + 1);
+    this.save.finalClears = (this.save.finalClears ?? 0) + 1; // shown once: never again after this
     this.persist();
     const mm = Math.floor(this.runTime / 60);
     const ss = String(Math.floor(this.runTime % 60)).padStart(2, '0');
@@ -1340,7 +1340,7 @@ class App {
         <div class="finale-crown">${icon('crown', 64)}</div>
         <small class="finale-kicker">${F.kicker}</small>
         <h1 class="finale-title">${F.title}</h1>
-        <div class="finale-stamp">${first ? F.first : fillText(F.again, { n: clears })}</div>
+        <div class="finale-stamp">${F.first}</div>
         <p class="finale-sub">${fillText(F.sub, { stage: themeOf(g.threat).name })}</p>
         <div class="finale-stats">
           <div><small>${F.time}</small><b>${mm}:${ss}</b></div>
@@ -1359,9 +1359,9 @@ class App {
     setTimeout(() => audio.play('victory'), 700);
   }
 
-  /** the clear of the last threat (normal mode, not a daily) */
+  /** the FIRST clear of the last threat (normal mode, not a daily) — the grand finale plays only once */
   private isFinalClear(g: Game): boolean {
-    return !g.cfg.endless && !g.cfg.daily && g.threat >= MAX_THREAT;
+    return !g.cfg.endless && !g.cfg.daily && g.threat >= MAX_THREAT && this.save.maxThreatCleared < MAX_THREAT && !this.save.finalClears;
   }
 
   private finishRun(finale = false) {
@@ -1377,7 +1377,7 @@ class App {
     this.hud.show(false);
     audio.play(rew.cleared ? 'victory' : 'defeat');
     this.screen(resultHtml(g, rew, this.save, this.runTime), 'dim');
-    if (finale) this.showFinale(g, rew.newThreat);
+    if (finale) this.showFinale(g);
     // count-up animation
     const el = document.getElementById('reward-count');
     if (el) {
