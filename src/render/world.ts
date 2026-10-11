@@ -193,10 +193,13 @@ export class World {
 
   private celebrateT = 0;
   private fireworkT = 0;
+  /** 最終難易度クリア: denser, mostly golden fireworks */
+  private grandCelebration = false;
 
   /** fireworks over the board for `seconds` (final boss defeated) */
-  celebrate(seconds: number) {
+  celebrate(seconds: number, grand = false) {
     this.celebrateT = seconds;
+    this.grandCelebration = grand;
     this.fireworkT = 0;
     this.addShake(1.2);
   }
@@ -206,8 +209,10 @@ export class World {
     this.celebrateT -= dt;
     this.fireworkT -= dt;
     if (this.fireworkT > 0) return;
-    this.fireworkT = 0.18 + Math.random() * 0.15;
-    const colors = [0xffd60a, 0xff006e, 0x4cc9f0, 0x80ffdb, 0xc77dff, 0xff7b00];
+    this.fireworkT = this.grandCelebration ? 0.07 + Math.random() * 0.08 : 0.18 + Math.random() * 0.15;
+    const colors = this.grandCelebration
+      ? [0xffd60a, 0xffd60a, 0xffe8a3, 0xffb703, 0xff006e, 0x4cc9f0, 0xffffff]
+      : [0xffd60a, 0xff006e, 0x4cc9f0, 0x80ffdb, 0xc77dff, 0xff7b00];
     const x = (Math.random() - 0.5) * 16;
     const z = -6 - Math.random() * 30;
     const y = 5 + Math.random() * 5;

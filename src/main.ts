@@ -1,6 +1,7 @@
 import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, forceAllAchievements, resetAllAchievements, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
 import { fillText } from './config/cards';
 import { TEXT as X } from './config/text';
+import { icon } from './ui/icons';
 import './style.css';
 import { audio } from './audio';
 import { CARD_MAP } from './core/cards';
@@ -1317,7 +1318,53 @@ class App {
     }
   }
 
-  private finishRun() {
+  /** 最終難易度クリアの大きな演出: light rays, falling confetti, a crown and the title over the result screen */
+  private showFinale(g: Game, first: boolean) {
+    const F = X.finale;
+    const clears = (this.save.finalClears = (this.save.finalClears ?? 0) + 1);
+    this.persist();
+    const mm = Math.floor(this.runTime / 60);
+    const ss = String(Math.floor(this.runTime % 60)).padStart(2, '0');
+    const heat = g.mods.heat;
+    const colors = ['#ffd60a', '#ffb703', '#fff3b0', '#ff006e', '#4cc9f0', '#80ffdb', '#ffffff'];
+    const confetti = Array.from({ length: 70 }, (_, i) => {
+      const c = colors[i % colors.length];
+      return `<i style="left:${Math.random() * 100}%;background:${c};animation-delay:${(Math.random() * 3).toFixed(2)}s;animation-duration:${(2.8 + Math.random() * 2.4).toFixed(2)}s;--sx:${((Math.random() - 0.5) * 160).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;width:${(6 + Math.random() * 6).toFixed(0)}px;height:${(9 + Math.random() * 9).toFixed(0)}px"></i>`;
+    }).join('');
+    const layer = document.createElement('div');
+    layer.className = 'finale-layer';
+    layer.innerHTML = `
+      <div class="finale-rays"></div>
+      <div class="finale-confetti">${confetti}</div>
+      <div class="finale-box">
+        <div class="finale-crown">${icon('crown', 64)}</div>
+        <small class="finale-kicker">${F.kicker}</small>
+        <h1 class="finale-title">${F.title}</h1>
+        <div class="finale-stamp">${first ? F.first : fillText(F.again, { n: clears })}</div>
+        <p class="finale-sub">${fillText(F.sub, { stage: themeOf(g.threat).name })}</p>
+        <div class="finale-stats">
+          <div><small>${F.time}</small><b>${mm}:${ss}</b></div>
+          <div><small>${F.kills}</small><b>${fmt(g.kills)}</b></div>
+          <div><small>${F.heat}</small><b>${heat ? `${heat}pt` : F.heatNone}</b></div>
+        </div>
+        ${heat < MAX_HEAT ? `<p class="finale-next">${F.next}</p>` : ''}
+        <button class="btn-main gold finale-ok">${icon('trophy', 18)}${F.ok}</button>
+      </div>`;
+    layer.querySelector('.finale-ok')!.addEventListener('click', () => {
+      audio.play('click');
+      layer.classList.add('out');
+      setTimeout(() => layer.remove(), 450);
+    });
+    document.body.appendChild(layer);
+    setTimeout(() => audio.play('victory'), 700);
+  }
+
+  /** the clear of the last threat (normal mode, not a daily) */
+  private isFinalClear(g: Game): boolean {
+    return !g.cfg.endless && !g.cfg.daily && g.threat >= MAX_THREAT;
+  }
+
+  private finishRun(finale = false) {
     const g = this.game;
     if (!g) return;
     this.cancelDrag();
@@ -1330,6 +1377,7 @@ class App {
     this.hud.show(false);
     audio.play(rew.cleared ? 'victory' : 'defeat');
     this.screen(resultHtml(g, rew, this.save, this.runTime), 'dim');
+    if (finale) this.showFinale(g, rew.newThreat);
     // count-up animation
     const el = document.getElementById('reward-count');
     if (el) {
@@ -1411,7 +1459,14 @@ class App {
         this.mode = 'result';
         // after the demon lord falls, let the celebration play before the result screen
         const lordRecent = performance.now() - this.lordDownAt < 4000;
-        setTimeout(() => this.finishRun(), phase === 'victory' ? (lordRecent ? 3800 : 1200) : 900);
+        // 最終難易度クリア: a longer, golden celebration, then the grand finale over the result screen
+        const finale = phase === 'victory' && this.isFinalClear(g);
+        if (finale) {
+          this.world.celebrate(14, true);
+          this.hud.flash();
+          audio.play('victory');
+        }
+        setTimeout(() => this.finishRun(finale), phase === 'victory' ? (finale ? 4200 : lordRecent ? 3800 : 1200) : 900);
       }
       // music intensity follows pressure
       const pressure = Math.min(1, g.enemies.length / 25 + (1 - g.wallHp / g.stats.wallMaxHp) * 0.6);
