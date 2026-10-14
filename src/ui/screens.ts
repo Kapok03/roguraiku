@@ -189,22 +189,6 @@ function badgeFace(a: { icon: string; text?: string }, size: number): string {
   return a.text ? `<span class="badge-text" style="font-size:${Math.round(size * (a.text.length > 3 ? 0.5 : 0.6))}px">${a.text}</span>` : icon(a.icon, size);
 }
 
-/** 称号: the ones earned, tap one to wear it (shown under the logo) */
-function titlesHtml(save: SaveData): string {
-  const T = TEXT.titles;
-  const list = Object.entries(save.titles ?? {});
-  const chips = list
-    .map(([name, date]) => `<button class="title-chip ${save.titleOn === name ? 'on' : ''}" data-act="title-set" data-title="${name}">${icon('crown', 13)}<b>${name}</b><small>${fillText(T.got, { date: date.replace(/-/g, '/') })}</small></button>`)
-    .join('');
-  return `<div class="section-title">${T.header}<em class="title-count">${fillText(T.count, { n: list.length })}</em></div>
-    ${list.length ? `<div class="title-hint">${T.hint}</div><div class="title-list">${chips}</div>` : `<div class="card-panel title-none">${T.none}</div>`}`;
-}
-
-/** the worn 称号 under the logo */
-export function titleRibbon(save: SaveData): string {
-  return save.titleOn && save.titles?.[save.titleOn] ? `<div class="title-ribbon">${icon('crown', 13)}${save.titleOn}</div>` : '';
-}
-
 /** 実績: badge wall (tap one to see it) + the list grouped by what it counts */
 function achievementsTab(save: SaveData): string {
   // 隠し実績: never counted; on the badge wall only once reached
@@ -238,7 +222,7 @@ function achievementsTab(save: SaveData): string {
       const rows = list
         .map((a) => {
           const st = achState(save, a.id);
-          const v = achValue(save, a.type);
+          const v = achValue(save, a.type, undefined, a);
           // ステージ / 隠し: reached or not; everything else: a progress bar
           const yesNo = a.type === 'clear' || a.type === 'debug';
           const prog = yesNo ? (st ? 1 : 0) : Math.min(1, Math.max(0, v) / Math.max(1, a.target));
@@ -270,7 +254,6 @@ function achievementsTab(save: SaveData): string {
     <div class="card-panel" style="font-size:12px;color:var(--muted);line-height:1.5">${icon('trophy', 14)} ${fillText(T.header, { n: `<b style="color:var(--text)">${done}`, total: `${counted.length}</b>` })}</div>
     ${save.debug ? `<div class="dbg-ach-all"><button class="btn-sub dbg-ach" data-act="ach-force-all">${icon('chip', 14)}${TEXT.debug.achForceAll}</button><button class="btn-sub" data-act="ach-reset-all">${TEXT.debug.achResetAll}</button></div>` : ''}
     <div class="badge-wall">${badges}</div>
-    ${titlesHtml(save)}
     ${(() => {
       const wait = ACHIEVEMENTS.filter((a) => achState(save, a.id) === 1);
       if (!wait.length) return '';
@@ -430,7 +413,6 @@ function dailyPanel(save: SaveData, modeRow: string): string {
   const info = uiFilter.dailyInfo;
   return `
   <div class="logo small"><h1>${TEXT.title.logo}</h1><small>${TEXT.title.logoSub}</small></div>
-  ${titleRibbon(save)}
   <div class="card-panel play-panel dly">
     ${modeRow}
     <div class="dly-head ${plan.season ? `season-${plan.season}` : ''}">
@@ -459,7 +441,7 @@ function dailyPanel(save: SaveData, modeRow: string): string {
     <div class="dly-reward ${done ? 'done' : ''}">
       ${done
         ? `${icon('check', 16)}<span>${TEXT.daily.doneReward}<br><small>${fillText(TEXT.daily.doneNext, { n: streak + 1 })}</small></span>`
-        : `<span class="dly-coin">${icon('coin', 18)}<b>${fmt(dailyReward(plan.threat, streakNext))}</b></span><span class="dly-rw-sub">${TEXT.daily.firstClear}${bonus ? `<em>${fillText(TEXT.daily.streakBonus, { n: bonus })}</em>` : ''}${GAUGE.perDaily ? `<em class="g">${icon('flame', 11)}${fillText(TEXT.daily.gauge, { n: GAUGE.perDaily })}</em>` : ''}${dailyFixed(plan.date)?.title && !save.titles?.[dailyFixed(plan.date)!.title!] ? `<em class="t">${icon('crown', 11)}${fillText(TEXT.titles.dailyReward, { name: dailyFixed(plan.date)!.title! })}</em>` : ''}</span>`}
+        : `<span class="dly-coin">${icon('coin', 18)}<b>${fmt(dailyReward(plan.threat, streakNext))}</b></span><span class="dly-rw-sub">${TEXT.daily.firstClear}${bonus ? `<em>${fillText(TEXT.daily.streakBonus, { n: bonus })}</em>` : ''}${GAUGE.perDaily ? `<em class="g">${icon('flame', 11)}${fillText(TEXT.daily.gauge, { n: GAUGE.perDaily })}</em>` : ''}</span>`}
     </div>
     <button class="btn-play" data-act="start">${icon('timer', 26)}${done ? TEXT.daily.retry : TEXT.daily.go}</button>
     ${teaser}
@@ -490,7 +472,6 @@ function playTab(save: SaveData): string {
   if (daily) return dailyPanel(save, modeRow);
   return `
   <div class="logo"><h1>${TEXT.title.logo}</h1><small>${TEXT.title.logoSub}</small></div>
-  ${titleRibbon(save)}
   <div class="card-panel play-panel">
     <div class="best">
       <div>${endless ? TEXT.play.bestEndless : TEXT.play.bestClear}<b>${endless ? `W${save.bestEndless ?? 0}` : best >= FINAL_WAVE && save.maxThreatCleared >= t ? TEXT.play.clearMark : `W${best}`}</b></div>
@@ -959,7 +940,6 @@ export function resultHtml(g: Game, rew: RunReward, save: SaveData, timeSec: num
         ${rew.dailyGold ? `<div><span>${fillText(TEXT.result.dailyBonus, { n: rew.dailyStreak })}</span><b>${fmt(rew.dailyGold)}</b></div>` : ''}
       </div>
       <div class="reward-total">${icon('coin', 26)}<span id="reward-count">0</span></div>
-      ${rew.newTitle ? `<div class="hint unlock">${icon('crown', 16)}${fillText(TEXT.titles.resultNew, { name: rew.newTitle })}</div>` : ''}
       ${rew.newBestHeat ? `<div class="hint">${icon('flame', 16)}${fillText(TEXT.result.newHeatBest, { threat: threatLabel(rew.threat), pts: rew.heat })}</div>` : ''}
       ${rew.gaugeGain > 0 ? `<div class="hint">${icon('flame', 16)}${fillText(TEXT.result.gauge, { n: rew.gaugeGain, gauge: rew.gauge })}</div>` : ''}
       ${rew.unlocked.map((u) => `<div class="hint unlock">${icon('star', 16)}${fillText(TEXT.result.gaugeItem, { name: `<b>${gaugeItemName(u.id, u.kind)}</b>` })}</div>`).join('')}
@@ -1018,7 +998,6 @@ export function settingsHtml(save: SaveData): string {
       </details>
       <div class="set-row"><span>${TEXT.settings.quality}</span>${tog('quality', s.quality === 'high')}</div>
       ${seasonSettings(save)}
-      <button class="btn-main ghost gift-btn" data-act="gift-code">${icon('chest', 16)}${TEXT.gift.button}</button>
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>${TEXT.settings.playTime}</span><span>${fillText(TEXT.settings.playTimeValue, { h, m })}</span></div>
       ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} ${TEXT.settings.debugOn}</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}
       ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ${TEXT.settings.coinDebugOn}</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}

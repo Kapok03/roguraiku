@@ -674,3 +674,25 @@ export const CODEX_ORDER: { skill: string[]; stat: string[]; evo: string[]; gaug
     'evo_mirrorcastle', // 鏡の城（刻印ゲージ）
   ],
 };
+
+/**
+ * ■ カードのタグ（CARD_TAGS）… レベルアップのカードなどに出る「スキル」「強化」「進化」「NEW」「Lv1→2」「相性◎」の札
+ *   cardSize : レベルアップのカードの上の文字の大きさ（px）
+ *   size     : 図鑑・英雄の選択・研究などその他の画面の文字の大きさ（px）
+ *   weight   : 文字の太さ（400 普通 〜 900 極太）
+ *   colors   : [背景の色, 文字の色]。背景を 'transparent' にすると札ではなく文字だけになる
+ */
+export const CARD_TAGS: { cardSize: number; size: number; weight: number; colors: Record<'skill' | 'stat' | 'evo' | 'new' | 'lv' | 'synergy' | 'evoHint', [string, string]> } = {
+  cardSize: 9.5,
+  size: 10,
+  weight: 800,
+  colors: {
+    skill: ['#2a6f97', '#ffffff'], // スキル
+    stat: ['#6c584c', '#ffffff'], // 強化
+    evo: ['#e2a634', '#140d08'], // 進化
+    new: ['#ef476f', '#ffffff'], // NEW（初めて取るカード）
+    lv: ['transparent', '#b5541d'], // Lv1→2
+    synergy: ['#cdeee2', '#0b7a55'], // 相性◎
+    evoHint: ['#ffe7b0', '#8a4f00'], // 進化に必要
+  },
+};

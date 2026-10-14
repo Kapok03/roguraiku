@@ -246,9 +246,8 @@ export interface SaveData {
   debugSeasonLog?: Record<string, 'on' | 'off'>;
   /** 最終難易度クリアの演出を見た（1度だけ出す） */
   finalClears?: number;
-  /** 称号: name → the date it was earned / 付けている称号 */
-  titles?: Record<string, string>;
-  titleOn?: string;
+  /** 記念日の試練をクリアした日: 'MM-DD' → the date (achievements of type special) */
+  specialClears?: Record<string, string>;
   /** プレゼントコード: used ones / cards and dice they unlocked */
   usedCodes?: string[];
   codeUnlocks?: Record<string, true>;

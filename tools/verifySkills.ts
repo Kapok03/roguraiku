@@ -15,6 +15,7 @@ import { snapshot } from './balance';
 import { CODES } from '../src/config/codes';
 import { redeemGift } from '../src/core/codes';
 import { SEASONS, SEASON_ORDER, autoSeason, seasonAt, upcomingSeason } from '../src/core/season';
+import { achDone } from '../src/core/achievements';
 import { ACHIEVEMENTS, ACHIEVEMENT_TYPES, badgeColor, achDesc, achHiddenFor, achState, countedAchievements, fmtMinutes, redeemCode, unclaimedCount, visibleAchievements, checkAchievements, claimAchievement, claimAllAchievements, forceAllAchievements, resetAllAchievements, forceAchievement, resetAchievement } from '../src/core/achievements';
 import { newSave, researchList } from '../src/core/meta';
 const researchListAll = () => researchList().map((r) => r.id);
@@ -860,33 +861,35 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   check('エンドレスには刻印が付かない（通常には付く）', en.endless === true && (en.mods?.heat ?? 0) === 0 && Object.keys(en.heat ?? {}).length === 0 && (nm.mods?.heat ?? 0) > 0);
 }
 
-// ── 称号・プレゼントコード ──
+// ── 記念日の試練の実績・プレゼントコード ──
 {
   const sv = snapshot(30);
   sv.maxThreatCleared = 5;
-  const key = Object.keys(DAILY.fixed).find((k) => /^\d{2}-\d{2}$/.test(k) && DAILY.fixed[k].title)!;
-  const g1: any = new Game(makeRunConfig(sv, undefined, { daily: `2027-${key}` }));
+  const sp = ACHIEVEMENTS.filter((a) => a.type === 'special');
+  const allDays = sp.every((a) => !!a.day && !!DAILY.fixed[a.day]?.name);
+  const a0 = sp[0];
+  const before = achDone(sv, a0);
+  const g1: any = new Game(makeRunConfig(sv, undefined, { daily: `2027-${a0.day}` }));
   g1.phase = 'victory';
-  const r1 = applyRunResult(sv, g1, 60);
-  const g2: any = new Game(makeRunConfig(sv, undefined, { daily: `2027-${key}` }));
-  g2.phase = 'victory';
-  const r2 = applyRunResult(sv, g2, 60);
-  check('称号: 記念日の試練をクリアすると称号がもらえる（同じ称号は1度だけ）', r1.newTitle === DAILY.fixed[key].title && !!sv.titles?.[r1.newTitle!] && r2.newTitle === undefined);
-  const nm = makeRunConfig(sv, undefined, { daily: '2027-06-10' });
-  const g3: any = new Game(nm);
+  applyRunResult(sv, g1, 60);
+  const g3: any = new Game(makeRunConfig(sv, undefined, { daily: '2027-06-10' }));
   g3.phase = 'victory';
-  check('称号: 普通の日替わりでは称号はもらえない', applyRunResult(sv, g3, 60).newTitle === undefined || !!dailyFixed('2027-06-10')?.title);
+  applyRunResult(sv, g3, 60);
+  check(`実績: 記念日の試練（${sp.length}種）をクリアすると対応する実績を達成（普通の日は対象外）`, allDays && !before && achDone(sv, a0) && sp.slice(1).every((a) => !achDone(sv, a)) && !sv.specialClears?.['06-10']);
 
   const s2 = newSave();
-  CODES.__TEST__ = { coins: 1234, unlock: ['evo_blackhole', 'shackle'], title: 'テスト称号' };
+  CODES.__TEST__ = { coins: 1234, unlock: ['evo_blackhole', 'shackle'] };
   const c0 = s2.coins;
   const a = redeemGift(s2, '__TEST__', '2026-10-14');
   const b = redeemGift(s2, '__TEST__', '2026-10-14');
-  check('プレゼントコード: コイン・カード（刻印ゲージの報酬も）・称号がもらえて、1度しか使えない', a?.kind === 'ok' && s2.coins === c0 + 1234 && isCardUnlocked(s2, 'evo_blackhole') && isCardUnlocked(s2, 'shackle') && !!s2.titles?.['テスト称号'] && b?.kind === 'used');
+  check('プレゼントコード: コイン・カード（刻印ゲージの報酬も）がもらえて、1度しか使えない', a?.kind === 'ok' && s2.coins === c0 + 1234 && isCardUnlocked(s2, 'evo_blackhole') && isCardUnlocked(s2, 'shackle') && b?.kind === 'used');
   CODES.__TEST2__ = { coins: 1, until: '2026-01-01' };
   check('プレゼントコード: 期限切れ・存在しないコード', redeemGift(s2, '__TEST2__', '2026-10-14')?.kind === 'expired' && redeemGift(s2, 'nope-nope', '2026-10-14') === null);
   delete CODES.__TEST__;
   delete CODES.__TEST2__;
+  const s3 = newSave();
+  const m0 = s3.coins;
+  check('プレゼントコード: michi で 10,000 コイン', redeemGift(s3, 'michi', '2026-10-14')?.kind === 'ok' && s3.coins === m0 + 10_000);
 }
 
 // ── 図鑑の並び順 ──

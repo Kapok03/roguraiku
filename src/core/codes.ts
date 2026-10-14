@@ -28,6 +28,5 @@ export function redeemGift(save: SaveData, text: string, today: string): GiftRes
     else (save.codeUnlocks ??= {})[id] = true;
     unlocked.push(CARD_MAP[id]?.name ?? DICE_MAP[id]?.name ?? id);
   }
-  if (gift.title) (save.titles ??= {})[gift.title] ??= today;
   return { kind: 'ok', code, gift, unlocked };
 }

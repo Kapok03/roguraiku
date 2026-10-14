@@ -43,7 +43,7 @@
  *     dice   : ダイス
  *     heat   : 刻印（デバフ）{ 刻印の名前: ランク }
  *     buffs  : 恩恵（バフ）[ 'might', ... ]
- *     title  : この試練をクリアするともらえる称号（実績の画面の「称号」で付けられる。同じ称号は1度だけ）
+ *     （記念日の試練をクリアした時の実績は config/achievements.ts の type: 'special'）
  *     例) '12-25': { name: '聖夜の試練', season: 'christmas', theme: 2, dice: 'd_gold', heat: { hp: 2, elite: 1 }, buffs: ['fortune'] }
  *
  * ■ DAILY_BUFFS … 日替わりの試練に付く恩恵（バフ）
@@ -151,8 +151,6 @@ export interface DailyFixed {
   dice?: string;
   heat?: Partial<Record<HeatId, number>>;
   buffs?: string[];
-  /** クリアでもらえる称号 */
-  title?: string;
 }
 
 export const DAILY: {
@@ -170,17 +168,17 @@ export const DAILY: {
   noRepeatDice: true,
   fixed: {
     // ── シーズンの特別な試練（毎年） ──
-    '01-01': { name: '初日の出の試練', season: 'newyear', theme: 6, dice: 'd_gold', heat: { boss: 2, hp: 1 }, buffs: ['fortune', 'wisdom'], title: '初日の出の覇者' }, // 元日：天空の盤・黄金のダイス・ボスが硬いぶんコインと経験値たっぷり
-    '01-02': { name: '書き初めの試練', season: 'newyear', theme: 0, heat: { choice: 1 }, buffs: ['might'], title: '書き初めの達人' },
-    '04-01': { name: 'エイプリルフールの試練', heat: { hp: 2 }, buffs: ['boundless', 'genius'], title: '大うそつき' }, // エイプリルフール：スキルをいくらでも持てて、経験値が3倍。そのかわり敵が硬い
-    '03-14': { name: 'ホワイトデーの試練', theme: 6, dice: 'd_mirror', heat: { dmg: 1, speed: 1 }, buffs: ['sweet', 'bulwark'], title: 'お返しの達人' }, // ホワイトデー：真っ白な天空の盤・鏡のダイスで「お返し」、コイン2倍
-    '02-14': { name: '甘い罠の試練', theme: 9, heat: { speed: 2, heal: 1 }, buffs: ['bulwark'], title: '甘い罠の生還者' }, // バレンタイン：毒沼・回復なし
-    '04-05': { name: '花吹雪の試練', season: 'sakura', theme: 0, heat: { speed: 1, elite: 2 }, buffs: ['giant'], title: '花吹雪の剣士' }, // お花見：精鋭が舞う草原
-    '08-15': { name: '大花火の試練', season: 'summer', theme: 3, heat: { dmg: 1, reload: 1 }, buffs: ['arcane', 'wide'], title: '大花火の主' }, // 夏祭り：火山の盤・スキルが主役
-    '10-31': { name: '百鬼夜行の試練', season: 'halloween', theme: 4, dice: 'd_chaos', heat: { elite: 3, hp: 1 }, buffs: ['slayer'], title: '百鬼夜行を払う者' }, // ハロウィン：墓地の盤・精鋭の大行進
-    '12-24': { name: '聖夜前夜の試練', season: 'christmas', theme: 2, heat: { speed: 1, life: 1 }, buffs: ['insight'], title: '聖夜の前触れ' }, // クリスマスイブ：氷雪の盤
-    '12-25': { name: '聖夜の試練', season: 'christmas', theme: 2, dice: 'd_gold', heat: { hp: 2, elite: 1 }, buffs: ['fortune', 'fate'], title: '聖夜の守り手' }, // クリスマス：氷雪の盤・黄金のダイス・精鋭たっぷり
-    '12-31': { name: '大晦日の試練', season: 'newyear', theme: 10, heat: { hp: 1, dmg: 1, boss: 1 }, buffs: ['might', 'haste'], title: '大晦日の勝者' }, // 大晦日：混沌の盤で1年の締めくくり
+    '01-01': { name: '初日の出の試練', season: 'newyear', theme: 6, dice: 'd_gold', heat: { boss: 2, hp: 1 }, buffs: ['fortune', 'wisdom'] }, // 元日：天空の盤・黄金のダイス・ボスが硬いぶんコインと経験値たっぷり
+    '01-02': { name: '書き初めの試練', season: 'newyear', theme: 0, heat: { choice: 1 }, buffs: ['might'] },
+    '04-01': { name: 'エイプリルフールの試練', heat: { hp: 2 }, buffs: ['boundless', 'genius'] }, // エイプリルフール：スキルをいくらでも持てて、経験値が3倍。そのかわり敵が硬い
+    '03-14': { name: 'ホワイトデーの試練', theme: 6, dice: 'd_mirror', heat: { dmg: 1, speed: 1 }, buffs: ['sweet', 'bulwark'] }, // ホワイトデー：真っ白な天空の盤・鏡のダイスで「お返し」、コイン2倍
+    '02-14': { name: '甘い罠の試練', theme: 9, heat: { speed: 2, heal: 1 }, buffs: ['bulwark'] }, // バレンタイン：毒沼・回復なし
+    '04-05': { name: '花吹雪の試練', season: 'sakura', theme: 0, heat: { speed: 1, elite: 2 }, buffs: ['giant'] }, // お花見：精鋭が舞う草原
+    '08-15': { name: '大花火の試練', season: 'summer', theme: 3, heat: { dmg: 1, reload: 1 }, buffs: ['arcane', 'wide'] }, // 夏祭り：火山の盤・スキルが主役
+    '10-31': { name: '百鬼夜行の試練', season: 'halloween', theme: 4, dice: 'd_chaos', heat: { elite: 3, hp: 1 }, buffs: ['slayer'] }, // ハロウィン：墓地の盤・精鋭の大行進
+    '12-24': { name: '聖夜前夜の試練', season: 'christmas', theme: 2, heat: { speed: 1, life: 1 }, buffs: ['insight'] }, // クリスマスイブ：氷雪の盤
+    '12-25': { name: '聖夜の試練', season: 'christmas', theme: 2, dice: 'd_gold', heat: { hp: 2, elite: 1 }, buffs: ['fortune', 'fate'] }, // クリスマス：氷雪の盤・黄金のダイス・精鋭たっぷり
+    '12-31': { name: '大晦日の試練', season: 'newyear', theme: 10, heat: { hp: 1, dmg: 1, boss: 1 }, buffs: ['might', 'haste'] }, // 大晦日：混沌の盤で1年の締めくくり
     // '2026-12-25': { theme: 0 }, // 年まで書くとその年だけ
   },
   xpBonus: 50,

@@ -1,6 +1,7 @@
 import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, forceAllAchievements, resetAllAchievements, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
 import { fillText } from './config/cards';
 import { TEXT as X } from './config/text';
+import { applyTagStyle } from './ui/tagStyle';
 import { icon } from './ui/icons';
 import './style.css';
 import { audio } from './audio';
@@ -500,19 +501,6 @@ class App {
         this.submitCoins();
         break;
       // developer mode: show any season / the 自動切り替え record starts over / back to the real date
-      case 'gift-code':
-        this.openCodeModal();
-        break;
-      case 'title-set': {
-        const name = d.title ?? '';
-        if (!this.save.titles?.[name]) break;
-        this.save.titleOn = this.save.titleOn === name ? undefined : name;
-        audio.play('click');
-        this.toast(this.save.titleOn ? fillText(X.titles.toastOn, { name }) : X.titles.toastOff);
-        this.persist();
-        this.refreshHub();
-        break;
-      }
       case 'season-pick':
         if (!this.save.debug) break;
         this.save.settings.season = d.season === 'none' ? 'none' : isSeasonId(d.season) ? d.season : 'none';
@@ -898,7 +886,6 @@ class App {
       const items = [
         gift.gift.coins ? fillText(G.coins, { n: fmt(gift.gift.coins) }) : '',
         gift.unlocked.length ? fillText(G.unlocked, { names: gift.unlocked.join('・') }) : '',
-        gift.gift.title ? fillText(G.title, { name: gift.gift.title }) : '',
       ].filter(Boolean);
       this.persist();
       this.closeModal();
@@ -1637,6 +1624,7 @@ function waveHint(w: number, threat: number): string {
 }
 
 document.title = X.misc.pageTitle;
+applyTagStyle();
 const app = new App();
 if (new URLSearchParams(location.search).has('debug')) Object.assign(window as unknown as Record<string, unknown>, { __app: app, __audio: audio });
 
