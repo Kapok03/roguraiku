@@ -246,6 +246,12 @@ export interface SaveData {
   debugSeasonLog?: Record<string, 'on' | 'off'>;
   /** 最終難易度クリアの演出を見た（1度だけ出す） */
   finalClears?: number;
+  /** 称号: name → the date it was earned / 付けている称号 */
+  titles?: Record<string, string>;
+  titleOn?: string;
+  /** プレゼントコード: used ones / cards and dice they unlocked */
+  usedCodes?: string[];
+  codeUnlocks?: Record<string, true>;
   /** 日替わりの試練 record */
   dailyLog?: { last?: string; streak: number; bestStreak: number; clears: number };
 }
@@ -287,6 +293,7 @@ export function newSave(): SaveData {
 export function isCardUnlocked(save: SaveData, id: string): boolean {
   const c = CARD_MAP[id];
   if (!c) return false;
+  if (save.codeUnlocks?.[id]) return true; // プレゼントコード
   if (gaugeAt(id) !== undefined) return gaugeUnlocked(save, id); // 刻印ゲージの報酬
   return !c.unlock || !!save.research[id];
 }
@@ -294,6 +301,7 @@ export function isCardUnlocked(save: SaveData, id: string): boolean {
 export function isDiceUnlocked(save: SaveData, id: string): boolean {
   const d = DICE_MAP[id];
   if (!d) return false;
+  if (save.codeUnlocks?.[id]) return true; // プレゼントコード
   if (gaugeAt(id) !== undefined) return gaugeUnlocked(save, id);
   return !d.unlock || !!save.research[id];
 }

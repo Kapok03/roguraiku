@@ -9,6 +9,7 @@ import { ENEMIES, FINAL_WAVE, MAX_THREAT, type EnemyKind } from './core/enemies'
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
 import { HEAT_MODS, MAX_HEAT, heatGauge, type HeatId } from './core/heat';
+import { redeemGift } from './core/codes';
 import { SEASONS, autoSeason, effectiveToday, isSeasonId, upcomingSeason, type SeasonId } from './core/season';
 import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, dailyDate, dailyLook, shiftDate, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
@@ -499,6 +500,19 @@ class App {
         this.submitCoins();
         break;
       // developer mode: show any season / the 自動切り替え record starts over / back to the real date
+      case 'gift-code':
+        this.openCodeModal();
+        break;
+      case 'title-set': {
+        const name = d.title ?? '';
+        if (!this.save.titles?.[name]) break;
+        this.save.titleOn = this.save.titleOn === name ? undefined : name;
+        audio.play('click');
+        this.toast(this.save.titleOn ? fillText(X.titles.toastOn, { name }) : X.titles.toastOff);
+        this.persist();
+        this.refreshHub();
+        break;
+      }
       case 'season-pick':
         if (!this.save.debug) break;
         this.save.settings.season = d.season === 'none' ? 'none' : isSeasonId(d.season) ? d.season : 'none';
@@ -753,6 +767,11 @@ class App {
     this.secretTaps.push(now);
     if (this.secretTaps.length < 3) return; // 総プレイ時間を3回タップでコード入力
     this.secretTaps = [];
+    this.openCodeModal();
+  }
+
+  /** コード入力の窓（プレゼントコード・隠しコード共通） */
+  private openCodeModal() {
     audio.play('chest');
     this.openModal(`
       <h2>${X.confirm.codeTitle}</h2>
@@ -867,6 +886,27 @@ class App {
     const input = document.getElementById('code-input') as HTMLInputElement | null;
     // codes are case-sensitive
     const code = (input?.value ?? '').trim();
+    // プレゼントコード (config/codes.ts): once per save
+    const gift = code === 'kapok' || code === 'kapokm' ? null : redeemGift(this.save, code, effectiveToday(this.save));
+    if (gift) {
+      const G = X.gift;
+      if (gift.kind !== 'ok') {
+        audio.play('error');
+        this.toast(gift.kind === 'used' ? G.used : G.expired);
+        return;
+      }
+      const items = [
+        gift.gift.coins ? fillText(G.coins, { n: fmt(gift.gift.coins) }) : '',
+        gift.unlocked.length ? fillText(G.unlocked, { names: gift.unlocked.join('・') }) : '',
+        gift.gift.title ? fillText(G.title, { name: gift.gift.title }) : '',
+      ].filter(Boolean);
+      this.persist();
+      this.closeModal();
+      audio.play('victory');
+      this.toast(gift.gift.message || fillText(G.got, { items: items.join('・') }));
+      this.screen(settingsHtml(this.save), 'dim', false);
+      return;
+    }
     const badge = code === 'kapok' || code === 'kapokm' ? null : redeemCode(this.save, code);
     if (code === 'kapokm') {
       // gold-only debug: nothing else changes

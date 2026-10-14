@@ -9,7 +9,7 @@ import type { Game, RunConfig } from './game';
 import {
   CLEAR_REWARD, DICE_MAP, DICE_TYPES, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
 } from './meta';
-import { DAILY, HEAT, applyDailyBuffs, applyHeatStats, dailyPlan, gaugeAt, gaugeUnlocked, heatGauge, GAUGE_UNLOCKS, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
+import { DAILY, HEAT, applyDailyBuffs, dailyFixed, applyHeatStats, dailyPlan, gaugeAt, gaugeUnlocked, heatGauge, GAUGE_UNLOCKS, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
 
 export interface RunOptions {
   dice?: string;
@@ -128,6 +128,8 @@ export interface RunReward {
   daily?: string;
   dailyGold: number;
   dailyStreak: number;
+  /** 称号 earned by this run (記念日の試練) */
+  newTitle?: string;
   /** 刻印ゲージ after the run and the rewards it unlocked just now */
   gauge: number;
   gaugeGain: number;
@@ -192,6 +194,13 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
     dailyStreak = log.streak;
     dailyGold = dailyReward(threat, log.streak);
   }
+  // 記念日の試練: its 称号 (once)
+  let newTitle: string | undefined;
+  const ttl = daily && cleared ? dailyFixed(daily)?.title : undefined;
+  if (ttl && !save.titles?.[ttl]) {
+    (save.titles ??= {})[ttl] = daily!;
+    newTitle = ttl;
+  }
   const prevBest = endless ? (save.bestEndless ?? 0) : save.bestWaveByThreat[threat] ?? 0;
   const newBest = reached > prevBest;
   if (newBest) {
@@ -208,7 +217,7 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
   creditRun(save, g.runProgress());
   const gauge = heatGauge(save);
   const unlocked = GAUGE_UNLOCKS.filter((u) => u.at > gauge0 && u.at <= gauge).map((u) => ({ id: u.id, kind: u.kind }));
-  return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat, heat, heatGold, newBestHeat, daily, dailyGold, dailyStreak, gauge, gaugeGain: gauge - gauge0, unlocked };
+  return { runGold, milestoneGold, clearGold, total, newBest, milestones, cleared, threat, newThreat, heat, heatGold, newBestHeat, daily, dailyGold, dailyStreak, gauge, gaugeGain: gauge - gauge0, unlocked, newTitle };
 }
 
 /** highest threat the player may pick (debug mode lets you jump ahead) */
