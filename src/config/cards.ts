@@ -284,7 +284,7 @@ export const EVOS = {
   goldrush: {
     name: 'ミダス王の宝庫',
     desc: '【進化】金の敵の被ダメージ増加×{vuln}。金の敵を倒すと金貨が弾け、半径{radius}mに最大HPの{pct}%のダメージ',
-    vulnMul: 2, radius: 4, burstPct: 70,
+    vulnMul: 1.25, radius: 4, burstPct: 25,
   },
   /** 大聖堂の鐘（聖域の鐘 + お守り） */
   cathedral: {
