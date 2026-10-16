@@ -1600,6 +1600,13 @@ document.title = X.misc.pageTitle;
 const app = new App();
 if (new URLSearchParams(location.search).has('debug')) Object.assign(window as unknown as Record<string, unknown>, { __app: app, __audio: audio });
 
+
+import { initLlmSpectator } from './ui/llmSpectator';
+initLlmSpectator(app);
+
+
+
+
 /** "1,500" / "1.5k" / "2M" / "3B" / "1e9" → a whole, non-negative number (null if unreadable) */
 function parseAmount(text: string): number | null {
   const t = text.trim().replace(/[,_\s]/g, '').toLowerCase();
