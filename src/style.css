@@ -1456,3 +1456,7 @@ button.dly-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--i
 .finale-ok { width: 100%; animation: finale-up 0.5s 2.5s both; }
 @keyframes finale-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .finale-rays, .finale-confetti i { animation: none; } }
+
+/* タグ（強化・NEW・相性◎ など）：見出しの太い字体を受け継がず、読みやすい丸ゴシックで（大きさ・色は config/cards.ts の CARD_TAGS → ui/tagStyle.ts） */
+.tag { font-family: var(--font); letter-spacing: 0.02em; line-height: 1.35; white-space: nowrap; }
+

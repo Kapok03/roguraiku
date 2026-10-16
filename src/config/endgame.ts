@@ -43,6 +43,7 @@
  *     dice   : ダイス
  *     heat   : 刻印（デバフ）{ 刻印の名前: ランク }
  *     buffs  : 恩恵（バフ）[ 'might', ... ]
+ *     （記念日の試練をクリアした時の実績は config/achievements.ts の type: 'special'）
  *     例) '12-25': { name: '聖夜の試練', season: 'christmas', theme: 2, dice: 'd_gold', heat: { hp: 2, elite: 1 }, buffs: ['fortune'] }
  *
  * ■ DAILY_BUFFS … 日替わりの試練に付く恩恵（バフ）

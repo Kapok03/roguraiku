@@ -222,7 +222,7 @@ function achievementsTab(save: SaveData): string {
       const rows = list
         .map((a) => {
           const st = achState(save, a.id);
-          const v = achValue(save, a.type);
+          const v = achValue(save, a.type, undefined, a);
           // ステージ / 隠し: reached or not; everything else: a progress bar
           const yesNo = a.type === 'clear' || a.type === 'debug';
           const prog = yesNo ? (st ? 1 : 0) : Math.min(1, Math.max(0, v) / Math.max(1, a.target));

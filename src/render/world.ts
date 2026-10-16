@@ -873,11 +873,13 @@ export class World {
     const sc = this.seasonCfg;
     if (sc) {
       // シーズン: every enemy wears the season's headwear (魔女帽子・サンタ帽・はちまき・花かんざし・麦わら帽子)
+      // worn on the body (not the root), so it sways, hops and lunges with the enemy, sitting on the top of its head
       const hat = this.seasonHat(sc.hat, sc.hatColor, sc.hatAccent);
-      const k = Math.max(0.6, Math.min(1.6, model.height * 0.45));
+      const top = headTop(e.kind, model);
+      const k = Math.max(0.5, Math.min(1.6, top.w * 1.25, model.height * 0.45));
       hat.scale.setScalar(k);
-      hat.position.y = model.height * 0.98;
-      model.root.add(hat);
+      hat.position.set(top.x, top.y - 0.04 * k, top.z);
+      model.body.add(hat);
     }
     let shield: THREE.Mesh | undefined;
     if (e.def.shield) {
@@ -1492,6 +1494,47 @@ export class World {
       }
     });
   }
+}
+
+/**
+ * Where a hat sits on an enemy model (in its body's space): the centre of the highest part of the
+ * model and how wide it is there. Measured once per kind from the model's own geometry.
+ */
+const headTops = new Map<string, { x: number; y: number; z: number; w: number }>();
+function headTop(kind: string, model: { body: THREE.Group; height: number }) {
+  const hit = headTops.get(kind);
+  if (hit) return hit;
+  const body = model.body;
+  body.updateMatrixWorld(true);
+  const inv = body.matrixWorld.clone().invert();
+  const pts: THREE.Vector3[] = [];
+  const v = new THREE.Vector3();
+  const mtx = new THREE.Matrix4();
+  body.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || o.userData.role === 'glow' || o.userData.role === 'trans' || o.userData.wing || o.parent?.userData.wing) return;
+    const pos = mesh.geometry.getAttribute('position');
+    if (!pos) return;
+    mtx.multiplyMatrices(inv, mesh.matrixWorld);
+    const step = Math.max(1, Math.floor(pos.count / 1500));
+    for (let i = 0; i < pos.count; i += step) pts.push(v.fromBufferAttribute(pos, i).applyMatrix4(mtx).clone());
+  });
+  let res = { x: 0, y: model.height * 0.98, z: 0, w: 0.6 };
+  if (pts.length) {
+    const maxY = pts.reduce((a, p) => Math.max(a, p.y), -Infinity);
+    // the top slice of the model (its head)
+    const band = pts.filter((p) => p.y > maxY - Math.max(0.12, model.height * 0.12));
+    const span = (arr: THREE.Vector3[], k: 'x' | 'z') => [arr.reduce((a, p) => Math.min(a, p[k]), Infinity), arr.reduce((a, p) => Math.max(a, p[k]), -Infinity)];
+    const [x0, x1] = span(band, 'x');
+    const [z0, z1] = span(band, 'z');
+    // how wide the head is just under the top (for the hat size)
+    const lower = pts.filter((p) => p.y > maxY - Math.max(0.3, model.height * 0.25));
+    const [lx0, lx1] = span(lower, 'x');
+    const [lz0, lz1] = span(lower, 'z');
+    res = { x: (x0 + x1) / 2, y: maxY, z: (z0 + z1) / 2, w: Math.max(0.3, Math.min(lx1 - lx0, lz1 - lz0)) };
+  }
+  headTops.set(kind, res);
+  return res;
 }
 
 export { fmt };

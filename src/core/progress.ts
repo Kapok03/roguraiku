@@ -9,7 +9,7 @@ import type { Game, RunConfig } from './game';
 import {
   CLEAR_REWARD, DICE_MAP, DICE_TYPES, META_MAP, WAVE_MILESTONES, isCardUnlocked, metaCost, metaStats, researchList, type SaveData,
 } from './meta';
-import { DAILY, HEAT, applyDailyBuffs, applyHeatStats, dailyPlan, gaugeAt, gaugeUnlocked, heatGauge, GAUGE_UNLOCKS, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
+import { DAILY, HEAT, applyDailyBuffs, dailyFixed, applyHeatStats, dailyPlan, gaugeAt, gaugeUnlocked, heatGauge, GAUGE_UNLOCKS, dayDiff, heatCoinMul, runMods, todayKey, type DailyPlan, type HeatRanks } from './heat';
 
 export interface RunOptions {
   dice?: string;
@@ -192,6 +192,8 @@ export function applyRunResult(save: SaveData, g: Game, playSeconds: number): Ru
     dailyStreak = log.streak;
     dailyGold = dailyReward(threat, log.streak);
   }
+  // 記念日の試練: remembered by 'MM-DD' (the type: 'special' achievements)
+  if (daily && cleared && dailyFixed(daily)?.name) (save.specialClears ??= {})[daily.slice(5)] ??= daily;
   const prevBest = endless ? (save.bestEndless ?? 0) : save.bestWaveByThreat[threat] ?? 0;
   const newBest = reached > prevBest;
   if (newBest) {

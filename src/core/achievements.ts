@@ -41,7 +41,7 @@ export function achState(save: SaveData, id: string): 0 | 1 | 2 {
 }
 
 /** the number an achievement compares with its target */
-export function achValue(save: SaveData, type: AchievementType, run?: RunProgress): number {
+export function achValue(save: SaveData, type: AchievementType, run?: RunProgress, a?: AchievementCfg): number {
   const L = lifetime(save);
   switch (type) {
     case 'clear':
@@ -84,6 +84,8 @@ export function achValue(save: SaveData, type: AchievementType, run?: RunProgres
       return save.dailyLog?.clears ?? 0;
     case 'streak':
       return save.dailyLog?.bestStreak ?? 0;
+    case 'special':
+      return a?.day && save.specialClears?.[a.day] ? 1 : 0; // 記念日の試練 (any year)
     case 'code':
       return 0; // only ever given by redeemCode
   }
@@ -91,7 +93,7 @@ export function achValue(save: SaveData, type: AchievementType, run?: RunProgres
 
 export function achDone(save: SaveData, a: AchievementCfg, run?: RunProgress): boolean {
   // 'clear' is "this threat cleared" (target 0 = 通常), so it compares with >= on maxThreatCleared (-1 = none)
-  return achValue(save, a.type, run) >= a.target;
+  return achValue(save, a.type, run, a) >= a.target;
 }
 
 /** badges on the wall: hidden ones only once reached */

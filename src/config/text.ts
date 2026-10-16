@@ -40,7 +40,7 @@ export const TEXT = {
 
   /** タイトル画面（上の部分・ロゴ） */
   title: {
-    version: '0.1.1012-01', // バージョン（タイトルの遊び方の下・設定のセーブデータ削除の下に出る）
+    version: '0.1.1015.02', // バージョン（タイトルの遊び方の下・設定のセーブデータ削除の下に出る）
     versionLabel: 'V.{v}', // {v} に version が入る
     betaShow: true, // true = タイトルのコインの横に「ベータ版」を出す / false = 出さない（開発者モードの時は DEBUG がその下に並ぶ）
     beta: 'ベータ版',
@@ -300,6 +300,15 @@ export const TEXT = {
   },
 
   /** 結果画面 */
+  /** プレゼントコード（config/codes.ts） */
+  gift: {
+    used: 'このコードはもう使われています',
+    expired: 'このコードは期限切れです',
+    coins: '{n}コイン',
+    unlocked: '{names}が解放された',
+    got: '{items}を受け取った！', // message を書いていない時
+  },
+
   /** 最終難易度（危険度20）を初めてクリアした時だけ出る大きな演出（2回目以降は出ない） */
   finale: {
     kicker: 'FINAL STAGE CLEAR', // 一番上の小さい文字

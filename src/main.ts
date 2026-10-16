@@ -1,6 +1,7 @@
 import { ACHIEVEMENT_TEXT, checkAchievements, claimAchievement, claimAllAchievements, forceAchievement, forceAllAchievements, resetAllAchievements, redeemCode, resetAchievement, type RunProgress } from './core/achievements';
 import { fillText } from './config/cards';
 import { TEXT as X } from './config/text';
+import { applyTagStyle } from './ui/tagStyle';
 import { icon } from './ui/icons';
 import './style.css';
 import { audio } from './audio';
@@ -9,6 +10,7 @@ import { ENEMIES, FINAL_WAVE, MAX_THREAT, type EnemyKind } from './core/enemies'
 import { Game, type GameEvent, type Phase } from './core/game';
 import { DICE_MAP, DICE_TYPES, isDiceUnlocked, type SaveData, type SavedRun } from './core/meta';
 import { HEAT_MODS, MAX_HEAT, heatGauge, type HeatId } from './core/heat';
+import { redeemGift } from './core/codes';
 import { SEASONS, autoSeason, effectiveToday, isSeasonId, upcomingSeason, type SeasonId } from './core/season';
 import { ENDLESS_THREAT, applyRunResult, buyResearch, buyUpgrade, dailyActive, dailyDate, dailyLook, shiftDate, todaysPlan, debugMaxAllUpgrades, debugResearchAll, debugResetAllResearch, debugResetAllUpgrades, endlessActive, makeRunConfig, maxSelectableThreat, undoResearch, undoUpgrade } from './core/progress';
 import { World, fmt } from './render/world';
@@ -753,6 +755,11 @@ class App {
     this.secretTaps.push(now);
     if (this.secretTaps.length < 3) return; // 総プレイ時間を3回タップでコード入力
     this.secretTaps = [];
+    this.openCodeModal();
+  }
+
+  /** コード入力の窓（プレゼントコード・隠しコード共通） */
+  private openCodeModal() {
     audio.play('chest');
     this.openModal(`
       <h2>${X.confirm.codeTitle}</h2>
@@ -867,6 +874,26 @@ class App {
     const input = document.getElementById('code-input') as HTMLInputElement | null;
     // codes are case-sensitive
     const code = (input?.value ?? '').trim();
+    // プレゼントコード (config/codes.ts): once per save
+    const gift = code === 'kapok' || code === 'kapokm' ? null : redeemGift(this.save, code, effectiveToday(this.save));
+    if (gift) {
+      const G = X.gift;
+      if (gift.kind !== 'ok') {
+        audio.play('error');
+        this.toast(gift.kind === 'used' ? G.used : G.expired);
+        return;
+      }
+      const items = [
+        gift.gift.coins ? fillText(G.coins, { n: fmt(gift.gift.coins) }) : '',
+        gift.unlocked.length ? fillText(G.unlocked, { names: gift.unlocked.join('・') }) : '',
+      ].filter(Boolean);
+      this.persist();
+      this.closeModal();
+      audio.play('victory');
+      this.toast(gift.gift.message || fillText(G.got, { items: items.join('・') }));
+      this.screen(settingsHtml(this.save), 'dim', false);
+      return;
+    }
     const badge = code === 'kapok' || code === 'kapokm' ? null : redeemCode(this.save, code);
     if (code === 'kapokm') {
       // gold-only debug: nothing else changes
@@ -1597,6 +1624,7 @@ function waveHint(w: number, threat: number): string {
 }
 
 document.title = X.misc.pageTitle;
+applyTagStyle();
 const app = new App();
 if (new URLSearchParams(location.search).has('debug')) Object.assign(window as unknown as Record<string, unknown>, { __app: app, __audio: audio });
 

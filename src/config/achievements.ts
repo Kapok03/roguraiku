@@ -18,6 +18,7 @@
  *   rainbow: true にするとバッジの枠が虹色になる
  *   color  : このバッジだけの色（例 color: '#ffd700'）。書かなければ ACHIEVEMENT_TYPES の type ごとの色になる
  *   text   : 絵（icon）の代わりにバッジに書く文字（例 text: 'sfjk'）
+ *   day    : type が special の時、その記念日の試練（config/endgame.ts の DAILY.fixed の 'MM-DD'）。どの年でもクリアすれば達成
  *   tier   : 枠の素材（0 銅・1 銀・2 金・3 翠玉・4 蒼玉・5 紅玉・6 紫水晶・7 ダイヤ）。書かなければ同じ type の中の順番で自動で決まる
  *
  * 数字の区切りに _ を使えます（1_000_000 = 100万）。
@@ -44,6 +45,7 @@ export type AchievementType =
   | 'streak' // 日替わりの試練の最長連続日数
   | 'playtime' // 総プレイ時間（target は分。説明文の {time} は「30分」「10時間」のように表示）
   | 'debug' // 開発者モードをONにした（target は 1）
+  | 'special' // 記念日の特別な試練をクリア（day に 'MM-DD'、target は 1）
   | 'code'; // コード入力で手に入る（code に入力する文字を書く）
 
 /** 実績タブの見出しとバッジの色（type ごと。'#rrggbb' の形。1つずつ変えたい時は各実績の color） */
@@ -68,6 +70,7 @@ export const ACHIEVEMENT_TYPES: Record<AchievementType, { label: string; color: 
   streak: { label: '連続挑戦', color: '#48cae4' },
   playtime: { label: 'プレイ時間', color: '#adb5bd' },
   debug: { label: '隠し', color: '#06d6a0' },
+  special: { label: '記念日の試練', color: '#e76f51' },
   code: { label: '特別', color: '#ff70a6' },
 };
 
@@ -86,6 +89,8 @@ export interface AchievementCfg {
   rainbow?: boolean;
   /** このバッジだけの色（'#ff0000' など。無ければ type の色） */
   color?: string;
+  /** type が special の時：記念日の試練の日付 'MM-DD' */
+  day?: string;
   /** 枠の素材 0〜7（無ければ同じ type の中の順番で自動） */
   tier?: number;
   /** 絵の代わりにバッジに書く文字（短い英数字） */
@@ -289,7 +294,19 @@ export const ACHIEVEMENTS: AchievementCfg[] = [
   { id: 'badge75', type: 'badges', target: 75, name: '博物館', desc: 'バッジを{n}個手に入れる', reward: 40_000, icon: 'trophy' },
   { id: 'badge100', type: 'badges', target: 100, name: '伝説の収集家', desc: 'バッジを{n}個手に入れる', reward: 150_000, icon: 'trophy' },
   { id: 'badge125', type: 'badges', target: 125, name: '殿堂入り', desc: 'バッジを{n}個手に入れる', reward: 1_000_000, icon: 'trophy' },
-  { id: 'badge150', type: 'badges', target: 157, name: 'コンプリート', desc: 'バッジを{n}個手に入れる（すべてのバッジ）', reward: 3_000_000, icon: 'trophy', rainbow: true },
+  { id: 'badge150', type: 'badges', target: 168, name: 'コンプリート', desc: 'バッジを{n}個手に入れる（すべてのバッジ）', reward: 3_000_000, icon: 'trophy', rainbow: true },
+  // 記念日の特別な試練（その日の日替わりの試練をクリア。どの年でもよい）
+  { id: 'sp_newyear', type: 'special', day: '01-01', target: 1, name: '初日の出の覇者', desc: '元日の「初日の出の試練」をクリアする', reward: 20_000, icon: 'star', tier: 2 },
+  { id: 'sp_kakizome', type: 'special', day: '01-02', target: 1, name: '書き初めの達人', desc: '1月2日の「書き初めの試練」をクリアする', reward: 10_000, icon: 'book', tier: 1 },
+  { id: 'sp_valentine', type: 'special', day: '02-14', target: 1, name: '甘い罠の生還者', desc: 'バレンタインの「甘い罠の試練」をクリアする', reward: 10_000, icon: 'heart', tier: 1 },
+  { id: 'sp_whiteday', type: 'special', day: '03-14', target: 1, name: 'お返しの達人', desc: 'ホワイトデーの「ホワイトデーの試練」をクリアする', reward: 10_000, icon: 'coin', tier: 1 },
+  { id: 'sp_aprilfool', type: 'special', day: '04-01', target: 1, name: '大うそつき', desc: 'エイプリルフールの試練をクリアする', reward: 10_000, icon: 'dice', tier: 1 },
+  { id: 'sp_sakura', type: 'special', day: '04-05', target: 1, name: '花吹雪の剣士', desc: 'お花見の「花吹雪の試練」をクリアする', reward: 15_000, icon: 'star', tier: 2 },
+  { id: 'sp_summer', type: 'special', day: '08-15', target: 1, name: '大花火の主', desc: '夏祭りの「大花火の試練」をクリアする', reward: 15_000, icon: 'flame', tier: 2 },
+  { id: 'sp_halloween', type: 'special', day: '10-31', target: 1, name: '百鬼夜行を払う者', desc: 'ハロウィンの「百鬼夜行の試練」をクリアする', reward: 25_000, icon: 'skull', tier: 3 },
+  { id: 'sp_xmaseve', type: 'special', day: '12-24', target: 1, name: '聖夜の前触れ', desc: 'クリスマスイブの「聖夜前夜の試練」をクリアする', reward: 15_000, icon: 'star', tier: 2 },
+  { id: 'sp_xmas', type: 'special', day: '12-25', target: 1, name: '聖夜の守り手', desc: 'クリスマスの「聖夜の試練」をクリアする', reward: 25_000, icon: 'crown', tier: 3 },
+  { id: 'sp_newyeareve', type: 'special', day: '12-31', target: 1, name: '大晦日の勝者', desc: '大晦日の「大晦日の試練」をクリアする', reward: 20_000, icon: 'trophy', tier: 2 },
   // 隠し（達成するまで一覧にも合計数にも出ない。達成したらバッジ一覧にだけ出る）
   { id: 'dev', type: 'debug', target: 1, name: '開発者の鍵', desc: '開発者モードを有効にする', reward: 0, icon: 'wrench', hidden: true, rainbow: true },
   { id: 'devm', type: 'code', target: 1, name: '開発者の力', desc: '開発者モード(コイン変更)を有効にする', reward: 0, icon: 'wrench', code: 'kapokm', hidden: true, rainbow: true },
