@@ -18,7 +18,7 @@ import { loadSave, resetSave, writeSave } from './save';
 import { Hud } from './ui/hud';
 import { DebugInfo } from './ui/debugInfo';
 import { lookIndex, themeIndex, themeOf } from './core/themes';
-import { dailyCountdown, toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, setHeroSel, resultHtml, settingsHtml, type HubTab } from './ui/screens';
+import { dailyCountdown, uiPrefs, toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, setHeroSel, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
 
@@ -96,6 +96,7 @@ class App {
     this.world.popupsEnabled = s.popups;
     if (this.world.quality !== s.quality) this.world.setQuality(s.quality);
     this.world.setSeason(this.shownSeason());
+    uiPrefs.tapButtons = s.holdButtons === false;
   }
 
   /** season on the board: a daily's own season (in that run / while it is picked in the hub), otherwise the setting */
@@ -364,6 +365,7 @@ class App {
       if (d.toggle === 'numbers') s.numbers = !s.numbers;
       if (d.toggle === 'faces') s.faces = !s.faces;
       if (d.toggle === 'popups') s.popups = !s.popups;
+      if (d.toggle === 'holdButtons') s.holdButtons = s.holdButtons === false;
       if (d.toggle === 'season' || d.toggle === 'seasonAuto') {
         if (d.toggle === 'season') {
           s.season = s.season && s.season !== 'none' ? 'none' : upcomingSeason(effectiveToday(this.save));
@@ -378,7 +380,7 @@ class App {
       if (d.toggle === 'quality') s.quality = s.quality === 'high' ? 'low' : 'high';
       this.applySettings();
       this.persist();
-      const on = d.toggle === 'quality' ? s.quality === 'high' : !!s[d.toggle as 'shake' | 'numbers' | 'faces' | 'popups'];
+      const on = d.toggle === 'quality' ? s.quality === 'high' : d.toggle === 'holdButtons' ? s.holdButtons !== false : !!s[d.toggle as 'shake' | 'numbers' | 'faces' | 'popups'];
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', String(on));
       // the count in the folded 表示の設定 header
@@ -1226,6 +1228,11 @@ class App {
       el.classList.add('holding');
       const id = el.dataset.card ?? '';
       const act = el.dataset.holdact;
+      // 設定でタップにした時: リロール・除外は click で決まる（長押しはカードだけ）
+      if (act && uiPrefs.tapButtons) {
+        el.classList.remove('holding');
+        return;
+      }
       const timer = window.setTimeout(() => {
         this.hold = null;
         el.classList.remove('holding');
@@ -1263,6 +1270,13 @@ class App {
       audio.play('click');
     };
     this.screens.addEventListener('pointerup', end);
+    // タップ設定: the リロール / 除外 buttons act on a plain tap
+    this.screens.addEventListener('click', (e) => {
+      if (!uiPrefs.tapButtons || this.mode !== 'choice') return;
+      const el = (e.target as HTMLElement).closest('[data-holdact]') as HTMLButtonElement | null;
+      if (!el || el.disabled || performance.now() - this.choiceShownAt < 250) return;
+      this.choiceAct(el.dataset.holdact!);
+    });
     this.screens.addEventListener('pointerleave', end);
     this.screens.addEventListener('contextmenu', (e) => {
       if ((e.target as HTMLElement).closest('[data-card],[data-buy]')) e.preventDefault();

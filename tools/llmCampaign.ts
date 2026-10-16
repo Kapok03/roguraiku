@@ -342,9 +342,9 @@ ${cardReport}
 
 これらのデータに基づき、ゲームバランス調整の提案レポートを日本語のMarkdownで作成してください。
 以下の項目を必ず含めてください：
-1. **進行ペースと経済バランスの評価**（コイン獲得量・強化コスト `src/config/balance.ts` の観点）
-2. **強すぎる（OP）カード／弱すぎる（死に枠）カードの特定と数値調整案**（`src/config/cards.ts` の具体的なパラメータ変更案）
-3. **詰まりやすいWave・強すぎる敵やボスの特定と調整案**（`src/config/enemies.ts` の具体的なパラメータ変更案）
+1. **進行ペースと経済バランスの評価**（コイン獲得量・強化コスト \`src/config/balance.ts\` の観点）
+2. **強すぎる（OP）カード／弱すぎる（死に枠）カードの特定と数値調整案**（\`src/config/cards.ts\` の具体的なパラメータ変更案）
+3. **詰まりやすいWave・強すぎる敵やボスの特定と調整案**（\`src/config/enemies.ts\` の具体的なパラメータ変更案）
 `.trim();
 
   const res = await callLlmJson<{ markdownReport: string }>(
