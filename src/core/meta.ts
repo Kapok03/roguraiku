@@ -212,7 +212,7 @@ export interface SaveData {
   milestones: Record<string, boolean>;
   selectedDice: string;
   selectedThreat: number;
-  settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; faces: boolean; popups: boolean; quality: 'high' | 'low'; season?: 'none' | SeasonId; seasonAuto?: boolean };
+  settings: { sfx: number; bgm: number; shake: boolean; numbers: boolean; faces: boolean; popups: boolean; quality: 'high' | 'low'; season?: 'none' | SeasonId; seasonAuto?: boolean; holdButtons?: boolean };
   seenTutorial: boolean;
   /** endless mode selected in the hub (unlocked by clearing 危険度5) */
   endless?: boolean;

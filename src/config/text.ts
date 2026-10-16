@@ -268,6 +268,7 @@ export const TEXT = {
     holdBanish: '除外するカードを長押し',
     holdStart: 'カードを長押しで決定',
     hold: 'カード・リロール・除外は長押しで決定',
+    holdTap: 'カードは長押し・リロールと除外はタップで決定', // 設定で「リロール・除外を長押しで決定」をOFFにした時
     hide: '非表示', // カードを隠して盤面を見るボタン
     reroll: 'リロール ({n})',
     banish: '除外 ({n})',
@@ -361,6 +362,8 @@ export const TEXT = {
 
   /** 設定 */
   settings: {
+    holdButtons: 'リロール・除外を長押しで決定', // 設定の項目
+    holdButtonsSub: 'OFFにするとタップで決定',
     title: '設定',
     sfx: '効果音',
     bgm: 'BGM',

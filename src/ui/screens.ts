@@ -31,6 +31,9 @@ function rich(s: string): string {
 }
 
 /** list filters on the research tab and the enemy codex (kept while the screen is redrawn) */
+/** settings the screens need (set by main.ts) */
+export const uiPrefs = { tapButtons: false };
+
 export const uiFilter = { research: 'all', enemy: 'all', badge: '', dice: '', badgeSeen: false, heatOpen: false, dailyInfo: 'dice' as 'dice' | 'stage' };
 /** 図鑑の敵の絞り込み（複数選択。同じ行の中はどれか、行どうしは全部を満たすもの） */
 export const enemyFilter = { type: new Set<string>(), stage: new Set<number>(), wave: new Set<string>() };
@@ -849,11 +852,11 @@ export function levelUpHtml(g: Game, banishMode: boolean): string {
     </div>
     <div class="cards-wrap"><div class="cards">${cards}</div></div>
     <div class="swipe-hint">${TEXT.levelUp.swipe}</div>
-    <div class="hold-hint">${banishMode ? TEXT.levelUp.holdBanish : offer.start ? TEXT.levelUp.holdStart : TEXT.levelUp.hold}</div>
+    <div class="hold-hint">${banishMode ? TEXT.levelUp.holdBanish : offer.start ? TEXT.levelUp.holdStart : uiPrefs.tapButtons ? TEXT.levelUp.holdTap : TEXT.levelUp.hold}</div>
     <div class="lv-actions">
       <button class="btn-sub" data-act="hide-choice">${icon('close', 16)}${TEXT.levelUp.hide}</button>
-      ${offer.start ? '' : `<button class="btn-sub hold-btn" data-holdact="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}${fillText(TEXT.levelUp.reroll, { n: g.rerollsLeft })}</button>
-      <button class="btn-sub hold-btn ${banishMode ? 'active' : ''}" data-holdact="banish" ${g.banishesLeft <= 0 && !banishMode ? 'disabled' : ''}>${icon('ban', 16)}${banishMode ? TEXT.levelUp.banishStop : fillText(TEXT.levelUp.banish, { n: g.banishesLeft })}</button>`}
+      ${offer.start ? '' : `<button class="btn-sub ${uiPrefs.tapButtons ? 'tap-btn' : 'hold-btn'}" data-holdact="reroll" ${g.rerollsLeft <= 0 ? 'disabled' : ''}>${icon('reroll', 16)}${fillText(TEXT.levelUp.reroll, { n: g.rerollsLeft })}</button>
+      <button class="btn-sub ${uiPrefs.tapButtons ? 'tap-btn' : 'hold-btn'} ${banishMode ? 'active' : ''}" data-holdact="banish" ${g.banishesLeft <= 0 && !banishMode ? 'disabled' : ''}>${icon('ban', 16)}${banishMode ? TEXT.levelUp.banishStop : fillText(TEXT.levelUp.banish, { n: g.banishesLeft })}</button>`}
     </div>
     <div class="build-row">${skillPips(g)}</div>
     <div class="stat-line">
@@ -996,6 +999,7 @@ export function settingsHtml(save: SaveData): string {
         <div class="set-row"><span>${TEXT.settings.faces}</span>${tog('faces', s.faces)}</div>
         <div class="set-row"><span>${TEXT.settings.popups}</span>${tog('popups', s.popups)}</div>
       </details>
+      <div class="set-row"><span>${TEXT.settings.holdButtons}<small class="set-sub">${TEXT.settings.holdButtonsSub}</small></span>${tog('holdButtons', s.holdButtons !== false)}</div>
       <div class="set-row"><span>${TEXT.settings.quality}</span>${tog('quality', s.quality === 'high')}</div>
       ${seasonSettings(save)}
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>${TEXT.settings.playTime}</span><span>${fillText(TEXT.settings.playTimeValue, { h, m })}</span></div>
