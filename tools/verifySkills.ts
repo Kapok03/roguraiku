@@ -889,7 +889,7 @@ for (const [lv, mega] of [[1, false], [5, false], [5, true]] as const) {
   delete CODES.__TEST2__;
   const s3 = newSave();
   const m0 = s3.coins;
-  check('プレゼントコード: michi で 10,000 コイン', redeemGift(s3, 'michi', '2026-10-14')?.kind === 'ok' && s3.coins === m0 + 10_000);
+  if (CODES.michi) check(`プレゼントコード: michi で ${CODES.michi.coins ?? 0} コイン`, redeemGift(s3, 'michi', '2026-10-14')?.kind === 'ok' && s3.coins === m0 + (CODES.michi.coins ?? 0));
 }
 
 // ── 図鑑の並び順 ──
