@@ -26,4 +26,5 @@ export interface GiftCode {
 
 export const CODES: Record<string, GiftCode> = {
   michi: { coins: 30_000 },
+  welcome: { coins: 10_000,},
 };
