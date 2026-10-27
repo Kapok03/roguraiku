@@ -251,6 +251,8 @@ export interface SaveData {
   /** プレゼントコード: used ones / cards and dice they unlocked */
   usedCodes?: string[];
   codeUnlocks?: Record<string, true>;
+  /** LLM観戦ツール（コード dbLM）を表示する */
+  llmTools?: boolean;
   /** 日替わりの試練 record */
   dailyLog?: { last?: string; streak: number; bestStreak: number; clears: number };
 }

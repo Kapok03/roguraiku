@@ -21,6 +21,8 @@ import { lookIndex, themeIndex, themeOf } from './core/themes';
 import { dailyCountdown, uiPrefs, toggleEnemyFilter, stripMarks, codexPageHtml, debugCardsHtml, debugMetaHtml, debugSpawnHtml, hubHtml, uiFilter, levelUpHtml, pauseHtml, setHeroSel, resultHtml, settingsHtml, type HubTab } from './ui/screens';
 
 const STEP = 1 / 60;
+/** コード入力でこれを入れると LLM観戦ツール が出る */
+const LLM_CODE = 'dbLM';
 
 type Mode = 'hub' | 'run' | 'paused' | 'choice' | 'result';
 
@@ -525,6 +527,12 @@ class App {
         this.persist();
         this.screen(settingsHtml(this.save), 'dim', false);
         break;
+      case 'llm-off':
+        // the panel may be driving a run: start clean without it
+        this.save.llmTools = false;
+        this.persist();
+        location.reload();
+        break;
       case 'debug-off':
         this.save.debug = false;
         this.persist();
@@ -876,6 +884,18 @@ class App {
     const input = document.getElementById('code-input') as HTMLInputElement | null;
     // codes are case-sensitive
     const code = (input?.value ?? '').trim();
+    // LLM観戦ツール（右下のパネル）を出す
+    if (code === LLM_CODE) {
+      const fresh = !this.save.llmTools;
+      this.save.llmTools = true;
+      this.persist();
+      this.closeModal();
+      audio.play(fresh ? 'victory' : 'click');
+      this.toast(fresh ? X.toast.llmOn : X.toast.llmAlready);
+      this.enableLlmTools();
+      this.screen(settingsHtml(this.save), 'dim', false);
+      return;
+    }
     // プレゼントコード (config/codes.ts): once per save
     const gift = code === 'kapok' || code === 'kapokm' ? null : redeemGift(this.save, code, effectiveToday(this.save));
     if (gift) {
@@ -1400,6 +1420,14 @@ class App {
     setTimeout(() => audio.play('victory'), 700);
   }
 
+  /** LLM観戦ツール: loaded only when switched on (normal play never downloads or shows it) */
+  private llmLoaded = false;
+  enableLlmTools() {
+    if (this.llmLoaded) return;
+    this.llmLoaded = true;
+    void import('./ui/llmSpectator').then((m) => m.initLlmSpectator(this));
+  }
+
   /** the FIRST clear of the last threat (normal mode, not a daily) — the grand finale plays only once */
   private isFinalClear(g: Game): boolean {
     return !g.cfg.endless && !g.cfg.daily && g.threat >= MAX_THREAT && this.save.maxThreatCleared < MAX_THREAT && !this.save.finalClears;
@@ -1642,9 +1670,8 @@ applyTagStyle();
 const app = new App();
 if (new URLSearchParams(location.search).has('debug')) Object.assign(window as unknown as Record<string, unknown>, { __app: app, __audio: audio });
 
-
-import { initLlmSpectator } from './ui/llmSpectator';
-initLlmSpectator(app);
+// LLM観戦ツール（Gemini / LM Studio）: only after the code 'dbLM' was entered on this save
+if (app.save.llmTools) app.enableLlmTools();
 
 
 

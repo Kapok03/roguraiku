@@ -383,6 +383,7 @@ export const TEXT = {
     playTimeValue: '{h}時間{m}分',
     debugOn: 'デバッグモード ON',
     coinDebugOn: 'ゴールド編集モード ON',
+    llmOn: 'LLM観戦ツール ON', // コード dbLM で表示
     off: 'OFFにする',
     reset: 'セーブデータを削除',
   },
@@ -448,6 +449,8 @@ export const TEXT = {
     hpSet: 'HPを {n} にしました',
     coinsSet: 'ゴールドを {n} にしました',
     debugOn: 'デバッグモードON',
+    llmOn: 'LLM観戦ツールをONにしました（右下）',
+    llmAlready: 'LLM観戦ツールはONになっています',
     debugOff: 'デバッグモードをOFFにしました',
     coinDebugOn: 'ゴールド編集モードON：メニューのゴールドをタップで編集',
     coinDebugOff: 'ゴールド編集モードをOFFにしました',

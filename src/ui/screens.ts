@@ -1004,6 +1004,7 @@ export function settingsHtml(save: SaveData): string {
       ${seasonSettings(save)}
       <div class="set-row secret-row" data-act="secret" style="color:var(--muted);font-size:12px"><span>${TEXT.settings.playTime}</span><span>${fillText(TEXT.settings.playTimeValue, { h, m })}</span></div>
       ${save.debug ? `<div class="set-row debug-row"><span>${icon('chip', 16)} ${TEXT.settings.debugOn}</span><button class="btn-sub" data-act="debug-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}
+      ${save.llmTools ? `<div class="set-row debug-row"><span>${icon('chip', 16)} ${TEXT.settings.llmOn}</span><button class="btn-sub" data-act="llm-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}
       ${save.coinDebug ? `<div class="set-row debug-row"><span>${icon('coin', 16)} ${TEXT.settings.coinDebugOn}</span><button class="btn-sub" data-act="coindebug-off" style="flex:none;padding:6px 12px">${TEXT.settings.off}</button></div>` : ''}
       <button class="btn-main" data-act="close-settings">${icon('check', 18)}${TEXT.common.close}</button>
       <button class="btn-main ghost" data-act="reset" style="color:#ff8fa3;font-size:13px">${icon('close', 16)}${TEXT.settings.reset}</button>
